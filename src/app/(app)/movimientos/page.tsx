@@ -73,22 +73,34 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/mov
 
       {result.pageCount > 1 ? (
         <nav className="mt-4 flex items-center justify-center gap-3" aria-label="Paginación">
-          <Button variant="outline" size="sm" asChild disabled={filters.page <= 1}>
-            <Link href={pageHref(Math.max(1, filters.page - 1))} aria-disabled={filters.page <= 1}>
-              <ChevronLeft /> Anterior
-            </Link>
-          </Button>
+          <PageLink href={filters.page > 1 ? pageHref(filters.page - 1) : null}>
+            <ChevronLeft /> Anterior
+          </PageLink>
           <span className="text-muted-foreground text-sm">
-            Página {filters.page} de {result.pageCount}
+            Página {Math.min(filters.page, result.pageCount)} de {result.pageCount}
           </span>
-          <Button variant="outline" size="sm" asChild>
-            <Link href={pageHref(Math.min(result.pageCount, filters.page + 1))} aria-disabled={filters.page >= result.pageCount}>
-              Siguiente <ChevronRight />
-            </Link>
-          </Button>
+          <PageLink href={filters.page < result.pageCount ? pageHref(filters.page + 1) : null}>
+            Siguiente <ChevronRight />
+          </PageLink>
         </nav>
       ) : null}
     </>
+  );
+}
+
+/** Enlace de paginación; sin `href` se muestra como botón deshabilitado (un <a> no se puede deshabilitar). */
+function PageLink({ href, children }: { href: string | null; children: React.ReactNode }) {
+  if (!href) {
+    return (
+      <Button variant="outline" size="sm" disabled>
+        {children}
+      </Button>
+    );
+  }
+  return (
+    <Button variant="outline" size="sm" asChild>
+      <Link href={href}>{children}</Link>
+    </Button>
   );
 }
 

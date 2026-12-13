@@ -47,19 +47,23 @@
 
 ## 2. Estado actual (resumen ejecutivo)
 
-**Commit existente:** `283f263 feat: base del proyecto, autenticación con 2FA y núcleo contable` (rama `main`).
+**Commits existentes** (rama `main`):
+- `283f263 feat: base del proyecto, autenticación con 2FA y núcleo contable`
+- `1f73b7b feat(telegram): …` — commit hecho por el usuario que guarda **todo el trabajo parcial** (Movimientos,
+  componentes de Configuración, Cajitas, CDTs sin UI, Fondos, Inversiones sin consultas ni UI, TRM, bot de
+  Telegram sin scripts ni tarjeta de configuración, calendario de Recurrentes) y este plan.
+- Commit del paso 0.5.1 (revisión y correcciones de Movimientos y Configuración).
 
-**Trabajo sin commit (escrito por mí y por 3 sub-agentes que se interrumpieron):** módulos de Movimientos,
-componentes de Configuración, Cajitas, CDTs (sin UI), Fondos, Inversiones (sin consultas ni UI), TRM,
-bot de Telegram (sin scripts ni tarjeta de configuración) y la lógica de calendario de Recurrentes.
+Las piezas 🟡 están en Git pero **no han sido revisadas a fondo ni probadas en el navegador** (las
+escribieron sub-agentes que se interrumpieron). Se revisan módulo por módulo en la Fase 0.5.
 
-**Verificación hecha el 2026-12-13 sobre TODO el árbol (incluido lo no commiteado):**
+**Verificación hecha el 2026-12-13 sobre TODO el árbol** (actualizada tras el paso 0.5.1):
 
 | Chequeo | Resultado |
 |---|---|
 | `npx tsc --noEmit` (tras `npx next typegen`) | ✅ 0 errores |
 | `npx eslint src scripts` | ✅ sin problemas |
-| `npx vitest run` | ✅ 12 archivos, 158 pruebas pasan |
+| `npx vitest run` | ✅ 13 archivos, 161 pruebas pasan |
 | `npm run build` | ⬜ **nunca se ha ejecutado** |
 | Prueba manual en navegador (`npm run dev`) | ⬜ **nunca se ha hecho** |
 
@@ -412,7 +416,7 @@ Funciones que otros módulos (sobre todo Resumen/Tableros) deben consumir. **Man
 |---|---|---|
 | accounts | `listAccounts(userId, {types?, includeArchived?, asOf?})`, `ledgerDeltas(userId, asOf)`, `monthlyLedgerDeltas(userId)`, `listAccountOptions(userId)`, `getAccount` | ✅ |
 | accounts/service | `assertOwnedAccount(client, userId, accountId, allowedTypes?)`, `assertOwnedInstitution` | ✅ |
-| transactions | `createTransaction(userId, input, {source?, recurringRuleId?})`, `updateTransaction`, `deleteTransaction`, `listTransactions(userId, filters)`, `exportTransactions`, `listRecentTransactions`, `listAccountTransactions`, `getTransaction` | ✅ / 🟡 (las de listado) |
+| transactions | `createTransaction(userId, input, {source?, recurringRuleId?})`, `updateTransaction`, `deleteTransaction`, `listTransactions(userId, filters)`, `exportTransactions`, `listRecentTransactions`, `listAccountTransactions`, `getTransaction` | ✅ |
 | categories | `listCategories`, `listCategoryOptions` | ✅ |
 | institutions | `listInstitutions` | ✅ |
 | pockets | `getPocketsOverview(userId)` → `{ pockets[{id,name,institution,balance,estimatedBalance,accruedYield,rateEa,goalAmount,goalDate,progressPct}], totalBalance, totalEstimated }`, `listPockets`, `getPocketDetail` | 🟡 |
@@ -441,18 +445,37 @@ Verificación estándar (en todos los pasos): `npx next typegen && npm run typec
 | 0.5 | Limpiar archivos generados no deseados (skills de Prisma, SVG de plantilla); `.gitattributes` (LF) | ✅ |
 | 0.6 | Scripts npm, `engines`, `.env.example` comentado, `.gitignore` | ✅ |
 
-### Fase 0.5 — Consolidar el trabajo parcial (⚠️ HACER PRIMERO) ⬜
+### Fase 0.5 — Consolidar el trabajo parcial (⚠️ HACER PRIMERO)
+
+> Nota: el usuario ya guardó todo el trabajo parcial en el commit `1f73b7b`. Por eso cada paso de esta fase
+> consiste en **revisar, corregir y hacer commit de las correcciones** (no en commitear archivos nuevos).
 
 | Paso | Descripción | Estado |
 |---|---|---|
-| 0.5.1 | Leer el `git diff` / archivos nuevos de Movimientos y Configuración (componentes de auth, entidades, categorías). Corregir lo que no encaje. Commit `feat: historial de movimientos y componentes de configuración`. | ⬜ |
+| 0.5.1 | Revisar Movimientos y Configuración (componentes de auth, entidades, categorías). Corregir lo que no encaje. Commit `fix: revisión de movimientos y componentes de configuración`. | ✅ (ver detalle abajo) |
 | 0.5.2 | Revisar módulo **Cajitas** (`src/modules/pockets`, `src/app/(app)/cajitas`). Commit aparte. | ⬜ |
 | 0.5.3 | Revisar módulo **Fondos** (`src/modules/funds`, `src/app/(app)/fondos`). Commit aparte. | ⬜ |
 | 0.5.4 | Revisar backend de **CDTs**, **Inversiones**, **TRM**, **Telegram** y dominio de **Recurrentes** (sin UI). Commit aparte por módulo. | ⬜ |
 | 0.5.5 | Crear una página temporal mínima `/resumen` (título + enlaces) para que el login no termine en 404, y hacer el **primer recorrido en navegador**: login, crear cuenta, registrar gasto, ver Movimientos, exportar CSV. Anotar bugs. | ⬜ |
 
-*Aceptación:* árbol de trabajo limpio (todo commiteado), la app arranca con `npm run dev` y se puede
-iniciar sesión. *Verificación:* estándar + recorrido manual.
+**Resultado de 0.5.1 (2026-12-13).** Correcciones hechas:
+- Filtros de Movimientos: al pulsar "Limpiar" con una búsqueda pendiente, la búsqueda reconstruía la URL con
+  parámetros viejos y **revivía los filtros borrados**. Ahora la búsqueda usa un temporizador cancelable y
+  cada cambio parte de la URL actual. Los campos de monto mín./máx. ahora se vacían al limpiar.
+- Esquema de filtros: valores inválidos en la URL (`?types=FOO`, `q` de más de 100 caracteres) causaban
+  error 500; ahora se ignoran. Prueba nueva: `src/modules/transactions/schemas.test.ts`.
+- Paginación: "Anterior/Siguiente" eran enlaces "deshabilitados" que igual navegaban; ahora son botones
+  realmente deshabilitados en los extremos.
+- 2FA: al activar, la revalidación desmontaba el componente y **los códigos de recuperación (que solo se
+  muestran una vez) desaparecían**. Ahora el estado vive en el componente padre y se muestran hasta que el
+  usuario confirma que los guardó.
+- Sin cambios necesarios: acciones/consultas/esquemas de auth, lista de sesiones, cambio de contraseña,
+  gestores de entidades y categorías, tabla de movimientos, exportación CSV.
+- Pendiente (no es de este paso): los componentes de Configuración aún no tienen página → Fase 8.
+  Nada de esto se ha probado en el navegador todavía → 0.5.5 y 8.2.
+
+*Aceptación de la fase:* la app arranca con `npm run dev` y se puede iniciar sesión.
+*Verificación:* estándar + recorrido manual.
 
 ### Fase 1 — Base técnica ✅
 
@@ -476,8 +499,8 @@ iniciar sesión. *Verificación:* estándar + recorrido manual.
 | 2.4 | `proxy.ts` + encabezados de seguridad | ✅ |
 | 2.5 | Pantallas `/login` y `/login/2fa` (OTP de 6 dígitos o código de recuperación) | ✅ |
 | 2.6 | Script `user:create` (crear, `--reset-password`, `--disable-2fa`) + datos por defecto | ✅ |
-| 2.7 | Esquemas de auth compartidos (`modules/auth/schemas.ts`) y refactor de acciones | 🟡 |
-| 2.8 | Componentes de configuración: cambiar contraseña, activar/desactivar 2FA con QR, regenerar códigos, sesiones activas, intentos de login (`modules/auth/components/*`, `modules/auth/queries.ts`) | 🟡 |
+| 2.7 | Esquemas de auth compartidos (`modules/auth/schemas.ts`) y refactor de acciones | ✅ |
+| 2.8 | Componentes de configuración: cambiar contraseña, activar/desactivar 2FA con QR, regenerar códigos, sesiones activas, intentos de login (`modules/auth/components/*`, `modules/auth/queries.ts`) | ✅ (falta la página → Fase 8) |
 
 ### Fase 3 — Núcleo contable
 
@@ -487,11 +510,11 @@ iniciar sesión. *Verificación:* estándar + recorrido manual.
 | 3.2 | Cuentas: consultas de saldo en SQL, servicio (crear, editar, archivar, eliminar, cuadrar saldo, predeterminada), acciones | ✅ |
 | 3.3 | Página **Cuentas** agrupada por entidad + diálogos (crear/editar, cuadrar saldo, acciones) | ✅ |
 | 3.4 | Entidades y categorías: servicio + acciones | ✅ |
-| 3.5 | Gestores de entidades y categorías (UI con ícono, color y palabras clave) | 🟡 |
+| 3.5 | Gestores de entidades y categorías (UI con ícono, color y palabras clave) | ✅ (falta la página → Fase 8) |
 | 3.6 | Movimientos: servicio (crear/editar/borrar con validaciones) + formulario + **registro rápido** global | ✅ |
 | 3.7 | Diálogo reutilizable "Agregar/Retirar dinero" (`MoveMoneyDialog`, soporta multimoneda) | ✅ |
-| 3.8 | **Página Movimientos**: filtros (presets de fecha, rango, tipo, cuenta, categoría, entidad, origen, monto, búsqueda), totales, tabla (escritorio) / lista (celular), editar/eliminar, paginación | 🟡 |
-| 3.9 | Exportar CSV (`/movimientos/exportar`) con los filtros actuales | 🟡 |
+| 3.8 | **Página Movimientos**: filtros (presets de fecha, rango, tipo, cuenta, categoría, entidad, origen, monto, búsqueda), totales, tabla (escritorio) / lista (celular), editar/eliminar, paginación | ✅ (sin prueba en navegador → 0.5.5) |
+| 3.9 | Exportar CSV (`/movimientos/exportar`) con los filtros actuales | ✅ (sin prueba en navegador → 0.5.5) |
 
 ### Fase 4 — Cajitas 🟡
 
@@ -622,7 +645,7 @@ iniciar sesión. *Verificación:* estándar + recorrido manual.
 
 | Paso | Descripción | Estado |
 |---|---|---|
-| 17.1 | `docs/DEVELOPMENT_PLAN.md` (este documento) | 🟡 (escrito, falta commit) |
+| 17.1 | `docs/DEVELOPMENT_PLAN.md` (este documento) | ✅ |
 | 17.2 | `docs/ARCHITECTURE.md` (capas, módulos, flujo de una request, diagramas Mermaid, ER) — puede partir de las secciones 6–10 | ⬜ |
 | 17.3 | `docs/DEPLOYMENT.md` (local paso a paso y Vercel + Neon) — puede partir de la sección 5 y la Fase 16 | ⬜ |
 | 17.4 | `docs/DATA_MODEL.md`, `docs/FINANCIAL_CALCULATIONS.md` (con ejemplos numéricos), `docs/SECURITY.md` (amenazas, 2FA, recuperación si pierdes el celular), `docs/TELEGRAM_BOT.md`, `docs/USER_GUIDE.md`, `docs/DESIGN_SYSTEM.md` (paleta y reglas de gráficas) | ⬜ |

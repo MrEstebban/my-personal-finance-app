@@ -27,7 +27,7 @@ export function buildTransactionWhere(userId: string, f: Partial<TransactionFilt
   if (f.from || f.to) {
     and.push({ date: { ...(f.from ? { gte: toDbDate(f.from) } : {}), ...(f.to ? { lte: toDbDate(f.to) } : {}) } });
   }
-  if (f.types?.length) and.push({ type: { in: f.types as TransactionType[] } });
+  if (f.types?.length) and.push({ type: { in: f.types } });
   if (f.accounts?.length) {
     and.push({ OR: [{ accountId: { in: f.accounts } }, { counterpartAccountId: { in: f.accounts } }] });
   }

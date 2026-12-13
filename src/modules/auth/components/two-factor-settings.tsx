@@ -20,7 +20,12 @@ import { passwordAndCodeInput } from "../schemas";
 
 /** Activa / desactiva la verificación en dos pasos (Google Authenticator, Authy, 1Password…). */
 export function TwoFactorSettings({ enabled, recoveryCodesLeft }: { enabled: boolean; recoveryCodesLeft: number }) {
-  if (!enabled) return <EnableTwoFactor />;
+  // Los códigos recién generados viven aquí (no en EnableTwoFactor): al activar 2FA la acción
+  // revalida la página, `enabled` pasa a true y EnableTwoFactor se desmonta. Solo se muestran una vez.
+  const [freshCodes, setFreshCodes] = useState<string[] | null>(null);
+
+  if (freshCodes) return <RecoveryCodes codes={freshCodes} onDone={() => setFreshCodes(null)} />;
+  if (!enabled) return <EnableTwoFactor onEnabled={setFreshCodes} />;
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -55,14 +60,11 @@ export function TwoFactorSettings({ enabled, recoveryCodesLeft }: { enabled: boo
   );
 }
 
-function EnableTwoFactor() {
-  const [step, setStep] = useState<"idle" | "scan" | "codes">("idle");
+function EnableTwoFactor({ onEnabled }: { onEnabled: (recoveryCodes: string[]) => void }) {
+  const [step, setStep] = useState<"idle" | "scan">("idle");
   const [setup, setSetup] = useState<{ qr: string; secret: string } | null>(null);
-  const [codes, setCodes] = useState<string[]>([]);
   const [code, setCode] = useState("");
   const [pending, startTransition] = useTransition();
-
-  if (step === "codes") return <RecoveryCodes codes={codes} onDone={() => setStep("idle")} />;
 
   if (step === "scan" && setup) {
     return (
@@ -99,8 +101,7 @@ function EnableTwoFactor() {
                   return;
                 }
                 toast.success("Verificación en dos pasos activada");
-                setCodes(result.data.recoveryCodes);
-                setStep("codes");
+                onEnabled(result.data.recoveryCodes);
               })
             }
           >

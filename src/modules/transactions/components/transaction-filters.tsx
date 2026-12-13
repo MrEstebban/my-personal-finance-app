@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { Fragment, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, Download, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -51,24 +51,40 @@ export function TransactionFilters({
   const params = useSearchParams();
   const [pending, startTransition] = useTransition();
   const [q, setQ] = useState(params.get("q") ?? "");
+  const searchTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  function navigate(next: URLSearchParams) {
+    const query = next.toString();
+    startTransition(() => router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false }));
+  }
 
   function update(changes: Record<string, string | null | undefined>) {
-    const next = new URLSearchParams(params.toString());
+    // Se parte de la URL actual (no de un render anterior) para no revivir filtros ya cambiados.
+    const next = new URLSearchParams(window.location.search);
     for (const [key, value] of Object.entries(changes)) {
       if (value) next.set(key, value);
       else next.delete(key);
     }
     next.delete("page");
-    startTransition(() => router.replace(`${pathname}?${next.toString()}`, { scroll: false }));
+    navigate(next);
   }
 
   // Búsqueda con espera de 350 ms para no recargar en cada tecla.
-  useEffect(() => {
-    if ((params.get("q") ?? "") === q) return;
-    const id = setTimeout(() => update({ q: q.trim() || null }), 350);
-    return () => clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q]);
+  function onSearchChange(value: string) {
+    setQ(value);
+    clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => update({ q: value.trim() || null }), 350);
+  }
+
+  function clearFilters() {
+    clearTimeout(searchTimer.current);
+    setQ("");
+    // Conserva solo el rango de fechas.
+    const next = new URLSearchParams();
+    if (from) next.set("from", from);
+    if (to) next.set("to", to);
+    navigate(next);
+  }
 
   const from = params.get("from") ?? "";
   const to = params.get("to") ?? "";
@@ -132,7 +148,7 @@ export function TransactionFilters({
             placeholder="Buscar en notas, categoría…"
             className="h-8 pl-8"
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => onSearchChange(e.target.value)}
           />
         </div>
 
@@ -184,8 +200,10 @@ export function TransactionFilters({
             <SelectItem value="SYSTEM">Automático</SelectItem>
           </SelectContent>
         </Select>
+        {/* `key` reinicia los campos no controlados cuando la URL cambia (p. ej. al limpiar). */}
         <div className="flex items-center gap-1.5">
           <Input
+            key={`min-${params.get("min") ?? ""}`}
             type="number"
             min={0}
             inputMode="numeric"
@@ -196,6 +214,7 @@ export function TransactionFilters({
             onBlur={(e) => update({ min: e.target.value || null })}
           />
           <Input
+            key={`max-${params.get("max") ?? ""}`}
             type="number"
             min={0}
             inputMode="numeric"
@@ -207,14 +226,7 @@ export function TransactionFilters({
           />
         </div>
         {hasFilters ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setQ("");
-              startTransition(() => router.replace(`${pathname}?${new URLSearchParams({ from, to }).toString()}`));
-            }}
-          >
+          <Button variant="ghost" size="sm" onClick={clearFilters}>
             <X /> Limpiar
           </Button>
         ) : null}
@@ -252,7 +264,7 @@ function MultiSelect({
         {options.map((o, i) => {
           const header = o.group && o.group !== options[i - 1]?.group;
           return (
-            <div key={o.value}>
+            <Fragment key={o.value}>
               {header ? (
                 <>
                   <DropdownMenuSeparator />
@@ -266,7 +278,7 @@ function MultiSelect({
               >
                 {o.label}
               </DropdownMenuCheckboxItem>
-            </div>
+            </Fragment>
           );
         })}
       </DropdownMenuContent>
