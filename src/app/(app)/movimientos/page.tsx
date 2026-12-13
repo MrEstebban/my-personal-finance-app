@@ -1,0 +1,102 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowLeftRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Amount } from "@/components/amount";
+import { EmptyState } from "@/components/empty-state";
+import { PageHeader } from "@/components/layout/page-header";
+import { requireUser } from "@/modules/auth/session";
+import { listAccountOptions } from "@/modules/accounts/queries";
+import { listCategoryOptions } from "@/modules/categories/service";
+import { listInstitutions } from "@/modules/institutions/service";
+import { listTransactions } from "@/modules/transactions/queries";
+import { transactionFiltersSchema } from "@/modules/transactions/schemas";
+import { TransactionFilters } from "@/modules/transactions/components/transaction-filters";
+import { TransactionsTable } from "@/modules/transactions/components/transactions-table";
+
+export const metadata: Metadata = { title: "Movimientos" };
+
+export default async function TransactionsPage({ searchParams }: PageProps<"/movimientos">) {
+  const user = await requireUser();
+  const raw = await searchParams;
+  const flat = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]));
+  const filters = transactionFiltersSchema.parse(flat);
+
+  const [result, accounts, categories, institutions] = await Promise.all([
+    listTransactions(user.id, filters),
+    listAccountOptions(user.id),
+    listCategoryOptions(user.id),
+    listInstitutions(user.id),
+  ]);
+
+  const pageHref = (page: number) => {
+    const params = new URLSearchParams(flat as Record<string, string>);
+    params.set("page", String(page));
+    return `/movimientos?${params.toString()}`;
+  };
+
+  return (
+    <>
+      <PageHeader title="Movimientos" description="Historial general de todas tus cuentas, cajitas, CDTs, fondos e inversiones." />
+
+      <Card className="mb-4">
+        <CardContent>
+          <TransactionFilters
+            accounts={accounts}
+            categories={categories}
+            institutions={institutions.map((i) => ({ id: i.id, name: i.name, color: i.color }))}
+          />
+        </CardContent>
+      </Card>
+
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Summary label="Movimientos" value={<span className="tabular">{result.total.toLocaleString("es-CO")}</span>} />
+        <Summary label="Ingresos" value={<Amount value={result.totals.income} signed />} />
+        <Summary label="Gastos" value={<Amount value={-result.totals.expense} signed />} />
+        <Summary label="Neto (ingresos − gastos)" value={<Amount value={result.totals.income - result.totals.expense} signed />} />
+      </div>
+
+      <Card>
+        <CardContent>
+          {result.rows.length ? (
+            <TransactionsTable rows={result.rows} accounts={accounts} categories={categories} />
+          ) : (
+            <EmptyState
+              icon={ArrowLeftRight}
+              title="No hay movimientos con estos filtros"
+              description="Cambia el rango de fechas o limpia los filtros. También puedes registrar uno con el botón Registrar."
+            />
+          )}
+        </CardContent>
+      </Card>
+
+      {result.pageCount > 1 ? (
+        <nav className="mt-4 flex items-center justify-center gap-3" aria-label="Paginación">
+          <Button variant="outline" size="sm" asChild disabled={filters.page <= 1}>
+            <Link href={pageHref(Math.max(1, filters.page - 1))} aria-disabled={filters.page <= 1}>
+              <ChevronLeft /> Anterior
+            </Link>
+          </Button>
+          <span className="text-muted-foreground text-sm">
+            Página {filters.page} de {result.pageCount}
+          </span>
+          <Button variant="outline" size="sm" asChild>
+            <Link href={pageHref(Math.min(result.pageCount, filters.page + 1))} aria-disabled={filters.page >= result.pageCount}>
+              Siguiente <ChevronRight />
+            </Link>
+          </Button>
+        </nav>
+      ) : null}
+    </>
+  );
+}
+
+function Summary({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <Card size="sm" className="gap-1 px-4 py-3">
+      <p className="text-muted-foreground text-xs">{label}</p>
+      <p className="font-semibold">{value}</p>
+    </Card>
+  );
+}

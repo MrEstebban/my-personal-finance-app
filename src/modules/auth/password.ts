@@ -2,7 +2,7 @@ import "server-only";
 import bcrypt from "bcryptjs";
 
 const COST = 12;
-export const PASSWORD_MIN_LENGTH = 10;
+export { PASSWORD_MIN_LENGTH } from "./schemas";
 
 /** Hash de relleno: si el usuario no existe igual se compara, para no revelar por tiempo de respuesta qué usuarios existen. */
 let dummyHash: Promise<string> | undefined;

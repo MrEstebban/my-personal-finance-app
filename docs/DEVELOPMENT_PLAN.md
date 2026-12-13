@@ -1,0 +1,681 @@
+# Plan de desarrollo — Mis Finanzas (app de finanzas personales)
+
+> **Documento maestro del proyecto.** Describe qué es la app, cómo está construida, por qué se tomaron
+> las decisiones de arquitectura, y el plan completo dividido en fases y pasos pequeños para avanzar de
+> forma incremental. Está pensado para que tú, otro desarrollador o un agente de IA puedan retomar el
+> trabajo sin contexto previo.
+>
+> **Última evaluación del estado:** 2026-12-13.
+
+---
+
+## Índice
+
+1. [Cómo usar este documento](#1-cómo-usar-este-documento)
+2. [Estado actual (resumen ejecutivo)](#2-estado-actual-resumen-ejecutivo)
+3. [Qué es la app (requisitos)](#3-qué-es-la-app-requisitos)
+4. [Stack tecnológico y versiones](#4-stack-tecnológico-y-versiones)
+5. [Entorno local: particularidades importantes](#5-entorno-local-particularidades-importantes)
+6. [Decisiones de arquitectura (ADR resumidas)](#6-decisiones-de-arquitectura-adr-resumidas)
+7. [Estructura del código y convenciones](#7-estructura-del-código-y-convenciones)
+8. [Modelo de datos](#8-modelo-de-datos)
+9. [Reglas financieras](#9-reglas-financieras)
+10. [Contratos entre módulos](#10-contratos-entre-módulos)
+11. [Fases y pasos (con estado)](#11-fases-y-pasos-con-estado)
+12. [Riesgos, deudas técnicas y cosas a vigilar](#12-riesgos-deudas-técnicas-y-cosas-a-vigilar)
+13. [Backlog futuro (ideas)](#13-backlog-futuro-ideas)
+14. [Plantilla para pedirle un paso a un agente de IA](#14-plantilla-para-pedirle-un-paso-a-un-agente-de-ia)
+
+---
+
+## 1. Cómo usar este documento
+
+- Ejecuta **un paso a la vez** (sección 11). Cada paso es pequeño, tiene archivos concretos, criterio de
+  aceptación y cómo verificarlo. Al terminar un paso: verifica, haz commit y marca el estado aquí.
+- Leyenda de estado:
+
+| Marca | Significado |
+|---|---|
+| ✅ | Implementado, verificado (tipos + lint + pruebas) y **en un commit** |
+| 🟡 | Código escrito y compila (tipos, lint y pruebas unitarias pasan), pero **sin commit y sin probar en el navegador**. Requiere revisión. |
+| ⬜ | Pendiente |
+
+- Regla de oro para no sobrecargar una sesión de trabajo (humana o de IA): **un paso = una sesión = un commit**.
+  Si un paso se siente grande, divídelo antes de empezar.
+
+---
+
+## 2. Estado actual (resumen ejecutivo)
+
+**Commit existente:** `283f263 feat: base del proyecto, autenticación con 2FA y núcleo contable` (rama `main`).
+
+**Trabajo sin commit (escrito por mí y por 3 sub-agentes que se interrumpieron):** módulos de Movimientos,
+componentes de Configuración, Cajitas, CDTs (sin UI), Fondos, Inversiones (sin consultas ni UI), TRM,
+bot de Telegram (sin scripts ni tarjeta de configuración) y la lógica de calendario de Recurrentes.
+
+**Verificación hecha el 2026-12-13 sobre TODO el árbol (incluido lo no commiteado):**
+
+| Chequeo | Resultado |
+|---|---|
+| `npx tsc --noEmit` (tras `npx next typegen`) | ✅ 0 errores |
+| `npx eslint src scripts` | ✅ sin problemas |
+| `npx vitest run` | ✅ 12 archivos, 158 pruebas pasan |
+| `npm run build` | ⬜ **nunca se ha ejecutado** |
+| Prueba manual en navegador (`npm run dev`) | ⬜ **nunca se ha hecho** |
+
+> ⚠️ Que compile y pasen las pruebas unitarias **no garantiza** que las pantallas funcionen. Las piezas
+> 🟡 fueron escritas por agentes que se cortaron antes de terminar su autoverificación. Por eso el
+> **primer paso pendiente (Fase 0.5)** es revisar y probar ese código antes de seguir construyendo encima.
+
+**Qué funciona hoy con seguridad (✅):** proyecto, BD, migraciones, script para crear usuario, login +
+2FA (backend y pantallas), layout responsive con navegación, registro rápido de movimientos,
+página de Cuentas, componentes compartidos (formularios, gráficas, KPI, etc.).
+
+**Pantallas que aún no existen (darán 404):** `/resumen` (destino del login), `/cdts`, `/inversiones`,
+`/tableros`, `/configuracion`.
+
+---
+
+## 3. Qué es la app (requisitos)
+
+App web **personal** (un usuario, preparada para varios), usada principalmente desde el computador y
+también desde el navegador del celular, desplegada en **Vercel**. Moneda principal COP, idioma español (Colombia).
+
+Requisitos funcionales (solicitados por el usuario):
+
+1. Registrar **ingresos y gastos** (diarios o mensuales) y visualizarlos.
+2. Registrar **cuentas** (Bancolombia, Nu, Tyba, Nequi, Daviplata…) y su saldo.
+3. **Cajitas** (estilo Nu) con nombre, ahorro y rentabilidad **E.A. que cambia mes a mes**, para estimar
+   de forma realista el saldo.
+4. **CDTs** en distintos bancos: monto, banco, inicio, plazo en días, tasa, y otra info relevante. Al
+   vencer, el usuario **liquida manualmente con un botón** y elige a dónde va el dinero (cajita o cuenta).
+5. **Fondos (FIC)**: seguimiento mensual con saldo total, perfil de riesgo, rentabilidad E.A.,
+   rendimientos acumulados, aportes y retiros históricos, comisión anual, historial de transacciones y entidad.
+6. **ETFs y acciones** (futuro; el usuario aún no tiene experiencia): registrar y hacer seguimiento.
+7. **Tableros** para visualizar y comparar información relevante.
+8. **Historial general de movimientos** filtrable por fechas y otros filtros.
+9. **Bot de Telegram** para registrar gastos/ingresos enviando un mensaje.
+10. **Seguridad**: usuario, contraseña y **2FA con Google Authenticator**.
+11. Colores de marca: Principal `#8847BA`, Secundario `#2D2327`, Terciario `#9BB1FF`, Cuaternario `#BFD7FF`.
+12. Carpeta `docs/` con `ARCHITECTURE.md`, `DEPLOYMENT.md` y demás documentación.
+
+Referencia visual: app con pestañas Resumen / Registrar / Historial / Configuración, KPIs en tarjetas,
+dona de gastos por categoría, barras ingresos vs gastos, línea de saldo y metas de ahorro con barra de
+progreso. Se usó como inspiración, no como copia.
+
+Decisiones tomadas con el usuario al planear:
+
+| Tema | Decisión |
+|---|---|
+| Base de datos | **Neon Postgres** (Vercel Marketplace) |
+| Bot de Telegram | **Parser de formato simple + IA opcional** (Claude, solo si hay `ANTHROPIC_API_KEY`) |
+| Usuarios | **Un solo usuario** creado por script, sin registro público; todo lleva `userId` |
+| Precios ETFs/acciones | **Manuales** ahora, con interfaz `PriceProvider` lista para una API |
+
+---
+
+## 4. Stack tecnológico y versiones
+
+| Capa | Tecnología (versión instalada) | Notas |
+|---|---|---|
+| Runtime | Node.js **24.24.0** (instalado con `fnm`) | `engines.node >= 22` en package.json |
+| Framework | **Next.js 16.5.1** (App Router, Turbopack) | `cacheComponents` **desactivado** a propósito |
+| UI | React 19.3, **Tailwind CSS 4.3**, **shadcn/ui** (estilo `radix-nova`, base Radix), lucide-react, sonner | componentes en `src/components/ui` |
+| Gráficas | **Recharts 3.11** | componentes propios en `src/components/charts` |
+| ORM / BD | **Prisma 7.10.1** + `@prisma/adapter-pg` + `pg`; PostgreSQL | Prisma 8 estaba en RC, no se usó |
+| Validación | **Zod 4.6** | mismos esquemas en cliente y servidor |
+| Auth | Propia: `bcryptjs`, `otplib` 13 (TOTP), `qrcode` | sin NextAuth |
+| Bot | **grammY 1.48** | webhook en producción, long-polling en local |
+| IA opcional | `@anthropic-ai/sdk`, modelo por defecto `claude-haiku-5-5` (`ANTHROPIC_MODEL`) | |
+| Tests | **Vitest 5** | Playwright previsto (no instalado) |
+| Calidad | ESLint 10 (`eslint-config-next`), Prettier 3 + plugin Tailwind, TypeScript 5 estricto | |
+| Utilidades | `date-fns` (instalado, casi no se usa), `next-themes` (modo oscuro), `tsx` (scripts), `dotenv` | |
+
+Dependencias que se instalaron y luego se **retiraron** por no usarse: `react-hook-form`,
+`@hookform/resolvers`, `decimal.js` (ver decisiones D-12 y D-7).
+
+---
+
+## 5. Entorno local: particularidades importantes
+
+Estas cosas costaron tiempo descubrirlas; tenlas presentes:
+
+1. **Node no está en el PATH del sistema.** Se instaló con `fnm` (ya existía vía Chocolatey). En Git Bash:
+   ```bash
+   export PATH="/c/Users/epedrazasolano/AppData/Roaming/fnm/node-versions/v24.24.0/installation:$PATH"
+   ```
+   (o configura `fnm env` en tu perfil y `fnm use 24`).
+2. **Proxy corporativo con certificado propio.** `npm install` funciona, pero otras descargas de Node
+   (CLI de shadcn, `prisma dev`, APIs externas) fallan con *self-signed certificate*. Solución:
+   anteponer `NODE_OPTIONS=--use-system-ca` (usa el almacén de certificados de Windows).
+3. **npm 11 bloquea scripts de instalación** salvo aprobación. Ya están aprobados en `package.json → allowScripts`
+   (prisma, @prisma/engines, esbuild). Si cambias de versión de Prisma, vuelve a aprobar
+   (`npm install-scripts approve <pkg>`) y ejecuta `npm rebuild <pkg>`.
+4. **Base de datos local sin Docker:** `npm run db:dev` (= `prisma dev -n finance`) levanta un Postgres local
+   (PGlite) en `localhost:51214` y una BD *shadow* en `51215`. Ambas URLs están en `.env`
+   (`DATABASE_URL` y `SHADOW_DATABASE_URL`, base `template1`). `prisma.config.ts` lee `SHADOW_DATABASE_URL`
+   para que `prisma migrate dev` funcione. Si el servidor se detiene: `npx prisma dev start finance`.
+5. **Usuario de prueba local:** `demo` / `ClaveDePrueba123` (solo en la BD local; nunca en producción).
+6. **Prisma bloquea `migrate reset` cuando lo ejecuta una IA** (pide consentimiento explícito del usuario).
+   Por eso quedaron **dos migraciones** (`init` y `user_totp_last_step`) en vez de una sola. Es correcto así.
+7. **El repo está dentro de OneDrive.** `node_modules` y `.next` generan mucha sincronización. Recomendado:
+   mover el repo fuera de OneDrive o excluir esas carpetas de la sincronización.
+8. **`AGENTS.md`** lo genera/actualiza `next dev`: indica que esta versión de Next.js tiene cambios
+   incompatibles y que la documentación correcta está en `node_modules/next/dist/docs/`. Consúltala antes
+   de usar APIs de Next.
+9. **Tipos de rutas:** al crear una página nueva, `PageProps<"/ruta">` falla hasta ejecutar
+   `npx next typegen` (o `next dev`/`next build`). No es un error de código.
+10. **Prisma 7 no regenera el cliente automáticamente** tras `migrate dev`: ejecuta `npx prisma generate`
+    (también corre en `postinstall`). El cliente generado vive en `src/generated/prisma` (ignorado por git).
+
+### Comandos (package.json)
+
+| Comando | Qué hace |
+|---|---|
+| `npm run dev` | Servidor de desarrollo |
+| `npm run build` / `npm start` | Build y ejecución de producción |
+| `npm run vercel-build` | `prisma generate && prisma migrate deploy && next build` (lo usa Vercel) |
+| `npm run typecheck` / `npm run lint` / `npm test` | Calidad |
+| `npm run db:dev` | Postgres local (Prisma) |
+| `npm run db:migrate` / `db:deploy` / `db:studio` | Migraciones / Prisma Studio |
+| `npm run user:create -- --username X --name "Y"` | Crea usuario (pide contraseña). Flags: `--reset-password`, `--disable-2fa` |
+| `npm run bot:dev` | Bot de Telegram en local por long-polling (**script aún no existe**, ver Paso 12.2) |
+| `npm run telegram:set-webhook` | Registra el webhook en Telegram (**script aún no existe**, ver Paso 12.2) |
+
+---
+
+## 6. Decisiones de arquitectura (ADR resumidas)
+
+Cada decisión con su **por qué**. Si vas a cambiar alguna, actualiza esta sección.
+
+**D-1. Monolito modular en Next.js (App Router).** Un solo proyecto con UI + backend (Server Components,
+Server Actions, Route Handlers). *Por qué:* uso personal, despliegue trivial en Vercel, sin infraestructura
+extra. La modularidad se logra por carpetas de dominio (`src/modules/<dominio>`), no por servicios.
+
+**D-2. `cacheComponents` desactivado.** Next 16 lo trae activo en la plantilla; obliga a envolver toda lectura
+de cookies en `<Suspense>` y a razonar sobre `use cache`. *Por qué:* el 100 % de la app es privada y
+dinámica (depende de la sesión), así que el beneficio es casi nulo y la complejidad alta. Todas las páginas
+son dinámicas y siempre muestran datos frescos.
+
+**D-3. `src/proxy.ts` (antes "middleware") solo revisa que exista la cookie de sesión**; la validación real
+contra BD la hace `requireUser()` en el layout privado y en **cada** Server Action / Route Handler
+(defensa en profundidad). Rutas públicas: `/login`, `/api/telegram`, `/api/cron`, manifest.
+
+**D-4. Prisma 7 con `@prisma/adapter-pg`** (no `adapter-neon`). *Por qué:* el mismo adaptador sirve para
+Postgres local y para Neon (cadena de conexión *pooled*), un solo camino de código.
+
+**D-5. Libro contable unificado (decisión central del modelo).** *Todo lo que guarda dinero es una
+`Account`* con un `type` (`BANK`, `WALLET`, `CASH`, `POCKET`, `CDT`, `FUND`, `BROKERAGE`), con tablas de
+detalle 1:1 (`PocketDetails`, `CdtDetails`, `FundDetails`). *Todo movimiento de dinero es una `Transaction`.*
+*Por qué:* el historial general, los saldos, las transferencias (p. ej. liquidar un CDT hacia una cajita)
+y el patrimonio funcionan igual para todos los productos, sin casos especiales.
+
+**D-6. Saldos calculados, no almacenados.** Saldo = `openingBalance` (si `openingDate ≤ fecha`) + suma de
+efectos de movimientos, agregada **en SQL** (`ledgerDeltas`, `monthlyLedgerDeltas` en
+`src/modules/accounts/queries.ts`). *Por qué:* nunca hay saldos desincronizados; editar o borrar un
+movimiento corrige todo automáticamente. "Cuadrar saldo" crea un `ADJUSTMENT` por la diferencia.
+
+**D-7. Dinero como `Decimal(18,2)` en BD y `number` en TypeScript.** Las sumas grandes se hacen en SQL
+(exactas); en el dominio se usa `number` y `round2`. *Por qué:* para montos personales (< 10^13) la
+precisión de double sobra y evita la fricción de `decimal.js` en toda la UI.
+
+**D-8. Convención de signos.** `amount` siempre positivo, excepto en `YIELD` y `ADJUSTMENT` (con signo,
+p. ej. un fondo puede tener rendimiento negativo). Efecto por tipo: `INCOME`, `INVESTMENT_SELL` suman;
+`EXPENSE`, `TAX`, `FEE`, `INVESTMENT_BUY` restan; `TRANSFER` resta en origen y suma
+`counterpartAmount ?? amount` en destino (soporta COP→USD). Implementado en
+`src/modules/transactions/domain/ledger.ts` (`accountDelta`, `SQL_ACCOUNT_DELTA` — mantener sincronizados).
+
+**D-9. Rendimientos (`YIELD`) e impuestos/comisiones separados de ingresos/gastos** para no inflar el
+"ingreso del mes". Los movimientos automáticos usan `source = SYSTEM` (los del bot `TELEGRAM`, los manuales `WEB`).
+
+**D-10. Fechas contables como strings ISO `YYYY-MM-DD`** (columnas `@db.Date`) y "hoy" calculado en
+`America/Bogota` (`src/lib/dates.ts`). *Por qué:* Vercel corre en UTC; un gasto a las 9 p. m. del 31 no debe
+quedar el día 1. Conversión en el borde: `toDbDate` / `fromDbDate` (medianoche UTC).
+
+**D-11. Tasas guardadas en porcentaje** (`9.25` = 9,25 % E.A.), `Decimal(9,4)`. Fórmulas en `src/lib/finance.ts`.
+
+**D-12. Autenticación propia (sin NextAuth).**
+- Contraseña con bcrypt (costo 12); comparación con hash de relleno si el usuario no existe (no revela usuarios por tiempo).
+- Sesión: token aleatorio en cookie `fin_session` (`httpOnly`, `Secure` en prod, `SameSite=Lax`), guardado
+  **hasheado (SHA-256)** en la tabla `Session`; expira a los 14 días con extensión deslizante; revocable.
+- 2FA TOTP: secreto cifrado con **AES-256-GCM** (`ENCRYPTION_KEY`), tolerancia ±30 s, **anti-replay** con
+  `totpLastStep`; 10 códigos de recuperación `XXXX-XXXX` guardados como hash.
+- Paso intermedio del login: cookie `fin_preauth` firmada con HMAC (`SESSION_SECRET`), 5 minutos.
+- Límite de intentos persistido en BD (`LoginAttempt`): 5 fallos por usuario o 20 por IP en 15 min (en
+  serverless un contador en memoria no sirve). Los intentos quedan como auditoría.
+- Sin registro público: usuarios por `npm run user:create`.
+- *Por qué propia:* control total del flujo 2FA y cero dependencias de terceros para algo tan sensible.
+
+**D-13. Server Actions con un envoltorio único `authedAction(schema, handler)`** (`src/lib/action.ts`):
+valida sesión → valida Zod → ejecuta → convierte errores en `ActionResult` → `revalidatePath("/", "layout")`.
+Errores esperados se lanzan como `UserError` (mensaje mostrable). *Por qué revalidar todo:* app personal;
+consistencia por encima de micro-optimizar caché.
+
+**D-14. Formularios con el hook propio `useFormAction`** (`src/hooks/use-form-action.ts`) en vez de
+react-hook-form: estado local + validación inmediata con **el mismo esquema Zod del servidor** + llamada a la
+acción + toasts. Envía los valores crudos y el servidor vuelve a validar/transformar.
+*Por qué:* las uniones discriminadas y `z.coerce` de Zod 4 son incómodas con RHF; esto es más simple y uniforme.
+
+**D-15. Separación de archivos por entorno.** `schemas.ts` (cliente+servidor, sin `server-only`),
+`service.ts`/`queries.ts` (`import "server-only"`), `actions.ts` (`"use server"`), `domain/*.ts` (funciones
+puras, sin BD, con pruebas). Los componentes cliente solo importan tipos (`import type`) de archivos server-only.
+
+**D-16. Scripts con `tsx --conditions=react-server`** para que los módulos con `import "server-only"`
+se puedan importar fuera de Next. En Vitest, `server-only` se reemplaza por un stub (`vitest.config.ts`).
+
+**D-17. Sistema visual.** Tokens en CSS variables (`src/app/globals.css`) mapeados a la paleta de marca;
+modo claro y oscuro (en oscuro, la superficie de tarjetas es el secundario `#2D2327`). Paleta de **gráficas
+validada para daltonismo** con la skill *dataviz*: 6 colores en orden fijo
+(`#8847BA, #1BAF7A, #EB6834, #2A78D6, #EDA100, #E87BA4`; variantes oscuras en el CSS) + gris "Otros";
+nunca ciclar colores, máximo 6 categorías + "Otros" (`topWithOther`). Reglas: un solo eje Y (nunca doble eje),
+barras ≤ 24 px con punta redondeada, líneas de 2 px, rejilla sólida tenue, tooltip en toda gráfica,
+leyenda solo con 2+ series, texto nunca en color de serie, montos con signo además de color (verde/rojo).
+Ingreso vs gasto en gráficas = morado vs naranja (seguros para daltonismo), no verde vs rojo.
+
+**D-18. Navegación responsive.** Escritorio: barra lateral oscura (secundario). Celular: barra inferior
+(Resumen, Movimientos, Cajitas, "Más") + botón flotante "+" para registrar. El registro rápido es un
+diálogo disponible en toda la app (`QuickAdd`).
+
+**D-19. Filtros del historial en la URL** (`?from=&to=&types=&accounts=…`): se pueden recargar, compartir y
+exportar exactamente lo que se ve. CSV con `;` y BOM UTF-8 (Excel en español) y protección contra
+inyección de fórmulas.
+
+**D-20. CDTs.** Interés bruto = `principal × ((1+EA)^(días/365) − 1)`; retención en la fuente 4 % por defecto
+(editable). **Liquidación manual**: en una transacción de BD se registran `YIELD` (+bruto) y `TAX`
+(−retención) **sobre la cuenta del CDT** (así el rendimiento queda atribuido al CDT) y luego una
+`TRANSFER` del saldo completo hacia la cuenta/cajita destino; el CDT queda `LIQUIDATED` y archivado.
+Se puede revertir y renovar.
+
+**D-21. Cajitas.** Historial de tasas (`PocketRate`: vigente = mayor `effectiveFrom ≤ día`). Saldo
+estimado = saldo registrado + interés compuesto **diario** calculado día a día con la tasa vigente cada día,
+desde el último `YIELD` registrado. "Registrar rendimientos" se pre-llena con el estimado y el usuario lo
+corrige con el valor real del banco.
+
+**D-22. Fondos (FIC).** Cada extracto mensual es un `FundSnapshot`; al guardarlo se crea un `YIELD`
+(con signo) por la diferencia entre el saldo del extracto y el saldo contable a esa fecha. Así el libro
+siempre cuadra con el extracto y los rendimientos aparecen en el historial.
+
+**D-23. Inversiones.** Cuenta `BROKERAGE` = efectivo en el broker (ledger). Cada `Trade` tiene una
+`Transaction` enlazada (`INVESTMENT_BUY` = qty×precio+comisión; `INVESTMENT_SELL` = qty×precio−comisión;
+dividendo = `YIELD`). Posiciones y costo promedio ponderado se calculan desde los trades. Valor de mercado
+con el último `PriceQuote` ≤ fecha. Precios y TRM (`ExchangeRate`) **manuales**; `PriceProvider` permite
+conectar una API después. Patrimonio en COP usa la TRM vigente.
+
+**D-24. Bot de Telegram.** Parser determinista primero (gratis, predecible); IA solo como respaldo y
+**nunca guarda sin confirmación** (borrador `TelegramDraft` + botones). Solo chats vinculados con código de
+un solo uso (`/vincular CODIGO`). Webhook verificado con `X-Telegram-Bot-Api-Secret-Token`. Usa el mismo
+`createTransaction` que la web (mismas reglas en todos los canales).
+
+**D-25. Tareas programadas** con un único cron diario de Vercel (`/api/cron/daily`, 11:00 UTC = 6:00 a. m.
+Bogotá) protegido con `CRON_SECRET`: genera recurrentes y envía recordatorios de CDTs por Telegram.
+(Vercel Hobby permite crons diarios.)
+
+**D-26. Seguridad HTTP.** Encabezados en `next.config.ts`: CSP (`'unsafe-inline'` necesario por
+next-themes/Recharts; `'unsafe-eval'` solo en desarrollo), `X-Frame-Options: DENY`, HSTS, `nosniff`,
+`Referrer-Policy`, `Permissions-Policy`. `robots: noindex`.
+
+---
+
+## 7. Estructura del código y convenciones
+
+```
+prisma/                 schema.prisma (comentado), migrations/
+prisma.config.ts        config de Prisma 7 (URL y shadow DB desde .env)
+scripts/                create-user.ts (+ scripts de Telegram pendientes)
+src/
+  proxy.ts              barrera de cookie (D-3)
+  app/
+    layout.tsx          raíz: fuentes, ThemeProvider, Toaster, TooltipProvider
+    page.tsx            redirige a /resumen
+    (auth)/             layout de login, /login, /login/2fa
+    (app)/              zona privada; layout.tsx valida sesión y monta navegación + QuickAdd
+      cuentas/ movimientos/ cajitas/ fondos/ (cdts/ inversiones/ resumen/ tableros/ configuracion/ pendientes)
+    api/telegram/webhook/route.ts   (api/cron/daily pendiente)
+  components/
+    ui/                 shadcn (no editar a mano salvo necesidad)
+    layout/             sidebar, mobile-nav, nav-items (agregar secciones aquí), page-header
+    forms/              Field, MoneyInput, AccountSelect, CategorySelect, InstitutionSelect
+    charts/             palette.ts, TimeSeriesChart, DonutChart, ChartTooltip/ChartLegend
+    amount.tsx stat-card.tsx empty-state.tsx confirm-action.tsx category-icon.tsx
+  hooks/use-form-action.ts
+  lib/                  env, db, dates, money, finance, crypto, validation, action, action-result, utils
+  modules/<dominio>/
+    domain/             lógica pura + *.test.ts
+    schemas.ts          Zod (cliente y servidor)
+    service.ts          casos de uso (server-only, por userId, transacciones de BD)
+    queries.ts          lecturas para Server Components (server-only)
+    actions.ts          "use server" + authedAction
+    components/         UI del módulo
+  generated/prisma/     cliente Prisma (generado, ignorado por git)
+  test/server-only-stub.ts
+docs/
+```
+
+**Receta para agregar un módulo/sección nueva:**
+1. Si necesita datos nuevos: cambia `prisma/schema.prisma` → `npm run db:migrate -- --name <cambio>` → `npx prisma generate`.
+2. Lógica pura en `modules/x/domain/` con pruebas.
+3. `schemas.ts` → `service.ts`/`queries.ts` → `actions.ts` con `authedAction`.
+4. Componentes cliente con `useFormAction` + `Field`/`MoneyInput`/selects.
+5. Página en `src/app/(app)/x/page.tsx`: `const user = await requireUser();` + queries + componentes.
+6. Agregar a `NAV_ITEMS` en `src/components/layout/nav-items.ts`.
+7. `npx next typegen && npm run typecheck && npm run lint && npm test`, probar en navegador, commit.
+
+**Convenciones:** UI en español (Colombia); identificadores en inglés; comentarios cortos en español;
+`formatMoney` / `<Amount>` para montos (con `signed` para ±); `formatDate` para fechas; nunca `float` en BD
+para dinero; toda consulta filtra por `userId`; errores para el usuario con `UserError`.
+
+---
+
+## 8. Modelo de datos
+
+Fuente de verdad: `prisma/schema.prisma` (está comentado). Resumen:
+
+| Grupo | Tablas |
+|---|---|
+| Autenticación | `User` (username, passwordHash, totpSecretEnc, totpEnabled, totpLastStep, defaultAccountId), `Session`, `RecoveryCode`, `LoginAttempt` |
+| Núcleo contable | `Institution`, `Account` (type, currency, openingBalance, openingDate, parentAccountId, archived), `Category` (kind, icon, color, keywords[]), `Transaction` (date, type, amount, accountId, counterpartAccountId, counterpartAmount, categoryId, note, source, recurringRuleId) |
+| Cajitas | `PocketDetails` (goalAmount, goalDate), `PocketRate` (effectiveFrom, rateEa) |
+| CDTs | `CdtDetails` (principal, startDate, termDays, maturityDate, rateEa, interestPayment, withholdingPct, certificateNumber, autoRenew, status, liquidatedAt, renewedToId) |
+| Fondos | `FundDetails` (fundName, riskProfile, annualFeePct), `FundSnapshot` (date, balance, rateEa, accumulatedReturns, totalContributions, totalWithdrawals, yieldTransactionId) |
+| Inversiones | `Instrument` (ticker, kind, currency), `Trade` (type, qty, price, fees, transactionId), `PriceQuote`, `ExchangeRate` |
+| Recurrentes | `RecurringRule` (type, amount, accountId, categoryId, frequency, nextDate, endDate, active) |
+| Telegram | `TelegramLink` (chatId), `TelegramLinkCode` (código temporal), `TelegramDraft` (borrador IA) |
+
+Migraciones existentes: `20261213043549_init`, `20261213044520_user_totp_last_step`.
+Datos por defecto al crear usuario (`src/modules/onboarding/defaults.ts`): 10 entidades colombianas y 24
+categorías (16 de gasto, 8 de ingreso) con palabras clave para el bot.
+
+---
+
+## 9. Reglas financieras
+
+| Concepto | Fórmula / regla | Dónde |
+|---|---|---|
+| Tasa diaria | `(1+EA)^(1/365) − 1` | `lib/finance.ts` |
+| Interés compuesto | `P × ((1+EA)^(días/365) − 1)` | `lib/finance.ts` |
+| E.A. implícita | `(fin/inicio)^(365/días) − 1` | `lib/finance.ts` |
+| Cajita estimada | día a día: `(saldo + interés acumulado) × tasa diaria vigente` | `modules/pockets/domain/estimate.ts` |
+| CDT | bruto, retención (4 % por defecto), neto, vencimiento, causado a la fecha | `modules/cdts/domain/cdt.ts` |
+| Fondo | rendimiento de snapshot = saldo extracto − saldo contable | `modules/funds/domain/fund-math.ts` |
+| Posiciones | costo promedio ponderado; ventas reducen a costo promedio; G/P realizada y no realizada | `modules/investments/domain/positions.ts` |
+| TRM | conversión a COP con la última tasa ≤ fecha | `modules/fx/domain/convert.ts` |
+
+Ejemplo verificado en pruebas: CDT de $10.000.000 a 90 días al 12 % E.A. → interés bruto ≈ $283.381,57.
+
+---
+
+## 10. Contratos entre módulos
+
+Funciones que otros módulos (sobre todo Resumen/Tableros) deben consumir. **Mantener nombres y formas.**
+
+| Módulo | Función | Estado |
+|---|---|---|
+| accounts | `listAccounts(userId, {types?, includeArchived?, asOf?})`, `ledgerDeltas(userId, asOf)`, `monthlyLedgerDeltas(userId)`, `listAccountOptions(userId)`, `getAccount` | ✅ |
+| accounts/service | `assertOwnedAccount(client, userId, accountId, allowedTypes?)`, `assertOwnedInstitution` | ✅ |
+| transactions | `createTransaction(userId, input, {source?, recurringRuleId?})`, `updateTransaction`, `deleteTransaction`, `listTransactions(userId, filters)`, `exportTransactions`, `listRecentTransactions`, `listAccountTransactions`, `getTransaction` | ✅ / 🟡 (las de listado) |
+| categories | `listCategories`, `listCategoryOptions` | ✅ |
+| institutions | `listInstitutions` | ✅ |
+| pockets | `getPocketsOverview(userId)` → `{ pockets[{id,name,institution,balance,estimatedBalance,accruedYield,rateEa,goalAmount,goalDate,progressPct}], totalBalance, totalEstimated }`, `listPockets`, `getPocketDetail` | 🟡 |
+| cdts | `listUpcomingMaturities(userId, withinDays=60)`, `getCdtsOverview(userId)` → `{activeCount,totalPrincipal,expectedNetInterest,accruedInterest}`, `listCdts` | 🟡 |
+| funds | `getFundsOverview(userId)` → `{ funds[{id,name,institution,balance,rateEa,lastSnapshotDate,yieldLast30d}], totalBalance }`, `listFunds`, `getFundDetail` | 🟡 |
+| investments | `getPositionsValueByAccount(userId, asOf?)` → `Map<accountId, valor>`; `getPositionsValueSeries(userId, monthEnds[])` → `Map<fecha, Map<accountId, valor>>`; `getPortfolio(userId)` | ⬜ (no existe `queries.ts`) |
+| fx | `getRateAsOf(userId, currency, date?)`, `listRates`, `listRecentRates` | 🟡 |
+| telegram | `listTelegramLinks`, `isTelegramBotConfigured`, `getTelegramBotUsername`, `sendCdtReminders`, `handleWebhookUpdate` | 🟡 |
+| recurring | `nextOccurrence`, `dueOccurrences`, `upcomingDates` (dominio); `listRecurringRules`, `runDueRecurring` | 🟡 dominio / ⬜ resto |
+
+---
+
+## 11. Fases y pasos (con estado)
+
+Formato de cada paso: **qué** · archivos · criterio de aceptación · verificación.
+Verificación estándar (en todos los pasos): `npx next typegen && npm run typecheck && npm run lint && npm test`.
+
+### Fase 0 — Entorno y scaffold ✅
+
+| Paso | Descripción | Estado |
+|---|---|---|
+| 0.1 | Instalar Node 24 con fnm; crear proyecto Next.js 16 (TS, Tailwind, ESLint, `src/`, alias `@/*`) | ✅ |
+| 0.2 | Instalar dependencias; aprobar install-scripts (npm 11) | ✅ |
+| 0.3 | Inicializar shadcn/ui (radix-nova) y agregar componentes base | ✅ |
+| 0.4 | Inicializar Prisma 7 (`prisma.config.ts`, cliente en `src/generated/prisma`), BD local con `prisma dev`, shadow DB | ✅ |
+| 0.5 | Limpiar archivos generados no deseados (skills de Prisma, SVG de plantilla); `.gitattributes` (LF) | ✅ |
+| 0.6 | Scripts npm, `engines`, `.env.example` comentado, `.gitignore` | ✅ |
+
+### Fase 0.5 — Consolidar el trabajo parcial (⚠️ HACER PRIMERO) ⬜
+
+| Paso | Descripción | Estado |
+|---|---|---|
+| 0.5.1 | Leer el `git diff` / archivos nuevos de Movimientos y Configuración (componentes de auth, entidades, categorías). Corregir lo que no encaje. Commit `feat: historial de movimientos y componentes de configuración`. | ⬜ |
+| 0.5.2 | Revisar módulo **Cajitas** (`src/modules/pockets`, `src/app/(app)/cajitas`). Commit aparte. | ⬜ |
+| 0.5.3 | Revisar módulo **Fondos** (`src/modules/funds`, `src/app/(app)/fondos`). Commit aparte. | ⬜ |
+| 0.5.4 | Revisar backend de **CDTs**, **Inversiones**, **TRM**, **Telegram** y dominio de **Recurrentes** (sin UI). Commit aparte por módulo. | ⬜ |
+| 0.5.5 | Crear una página temporal mínima `/resumen` (título + enlaces) para que el login no termine en 404, y hacer el **primer recorrido en navegador**: login, crear cuenta, registrar gasto, ver Movimientos, exportar CSV. Anotar bugs. | ⬜ |
+
+*Aceptación:* árbol de trabajo limpio (todo commiteado), la app arranca con `npm run dev` y se puede
+iniciar sesión. *Verificación:* estándar + recorrido manual.
+
+### Fase 1 — Base técnica ✅
+
+| Paso | Descripción | Estado |
+|---|---|---|
+| 1.1 | `lib/`: env (Zod, perezoso), db (singleton), dates, money (`parseAmountText`), finance, crypto (AES-GCM, HMAC, SHA-256), validation, action/action-result | ✅ |
+| 1.2 | Tema: tokens CSS con la paleta de marca, modo oscuro, paleta de gráficas validada | ✅ |
+| 1.3 | Layout raíz (fuentes, ThemeProvider, Toaster, TooltipProvider, metadata, viewport) | ✅ |
+| 1.4 | Layout privado: sidebar (escritorio), barra inferior + "Más" (celular), encabezado | ✅ |
+| 1.5 | Componentes compartidos: PageHeader, Amount, StatCard, EmptyState, ConfirmAction, CategoryIcon, Field, MoneyInput, selects | ✅ |
+| 1.6 | Gráficas compartidas: `TimeSeriesChart` (área/línea/barras, un eje), `DonutChart`, tooltip y leyenda | ✅ (no probadas aún en navegador) |
+| 1.7 | Vitest configurado + pruebas de money/dates/finance | ✅ |
+
+### Fase 2 — Autenticación y seguridad
+
+| Paso | Descripción | Estado |
+|---|---|---|
+| 2.1 | Contraseñas (bcrypt), sesiones en BD, cookie, `requireUser`, `getCurrentUser` (React `cache`) | ✅ |
+| 2.2 | 2FA TOTP (secreto cifrado, anti-replay), códigos de recuperación, cookie pre-auth | ✅ |
+| 2.3 | Límite de intentos y auditoría (`LoginAttempt`) | ✅ |
+| 2.4 | `proxy.ts` + encabezados de seguridad | ✅ |
+| 2.5 | Pantallas `/login` y `/login/2fa` (OTP de 6 dígitos o código de recuperación) | ✅ |
+| 2.6 | Script `user:create` (crear, `--reset-password`, `--disable-2fa`) + datos por defecto | ✅ |
+| 2.7 | Esquemas de auth compartidos (`modules/auth/schemas.ts`) y refactor de acciones | 🟡 |
+| 2.8 | Componentes de configuración: cambiar contraseña, activar/desactivar 2FA con QR, regenerar códigos, sesiones activas, intentos de login (`modules/auth/components/*`, `modules/auth/queries.ts`) | 🟡 |
+
+### Fase 3 — Núcleo contable
+
+| Paso | Descripción | Estado |
+|---|---|---|
+| 3.1 | Dominio del libro (`ledger.ts`): efectos por tipo, etiquetas | ✅ |
+| 3.2 | Cuentas: consultas de saldo en SQL, servicio (crear, editar, archivar, eliminar, cuadrar saldo, predeterminada), acciones | ✅ |
+| 3.3 | Página **Cuentas** agrupada por entidad + diálogos (crear/editar, cuadrar saldo, acciones) | ✅ |
+| 3.4 | Entidades y categorías: servicio + acciones | ✅ |
+| 3.5 | Gestores de entidades y categorías (UI con ícono, color y palabras clave) | 🟡 |
+| 3.6 | Movimientos: servicio (crear/editar/borrar con validaciones) + formulario + **registro rápido** global | ✅ |
+| 3.7 | Diálogo reutilizable "Agregar/Retirar dinero" (`MoveMoneyDialog`, soporta multimoneda) | ✅ |
+| 3.8 | **Página Movimientos**: filtros (presets de fecha, rango, tipo, cuenta, categoría, entidad, origen, monto, búsqueda), totales, tabla (escritorio) / lista (celular), editar/eliminar, paginación | 🟡 |
+| 3.9 | Exportar CSV (`/movimientos/exportar`) con los filtros actuales | 🟡 |
+
+### Fase 4 — Cajitas 🟡
+
+| Paso | Descripción | Estado |
+|---|---|---|
+| 4.1 | Dominio: tasa vigente, estimación diaria con cambios de tasa, metas, series (con pruebas) | 🟡 |
+| 4.2 | Servicio/acciones: crear (con saldo inicial o fondeo desde una cuenta), editar, tasas (agregar/borrar), registrar rendimiento, archivar/eliminar | 🟡 |
+| 4.3 | Consultas: `listPockets`, `getPocketsOverview`, `getPocketDetail` | 🟡 |
+| 4.4 | Página `/cajitas` (tarjetas con saldo, estimado, E.A., meta) y `/cajitas/[id]` (KPIs, gráfica, historial de tasas, movimientos) | 🟡 |
+| 4.5 | Prueba en navegador: crear cajita, cambiar tasa, registrar rendimiento, mover dinero | ⬜ |
+
+### Fase 5 — CDTs
+
+| Paso | Descripción | Estado |
+|---|---|---|
+| 5.1 | Dominio: vencimiento, interés bruto/neto, retención, causado, estado (activo/vencido/liquidado), pagos periódicos (con pruebas) | 🟡 |
+| 5.2 | Servicio/acciones: crear (con fondeo opcional), editar, **liquidar**, revertir, renovar, eliminar | 🟡 |
+| 5.3 | Consultas: `listCdts`, `listUpcomingMaturities`, `getCdtsOverview` | 🟡 |
+| 5.4 | Diálogo "Nuevo CDT" con vista previa en vivo (vencimiento e interés neto) | ⬜ |
+| 5.5 | Página `/cdts`: KPIs, lista de activos con barra de progreso y estado ("Vencido — pendiente por liquidar" con ícono + texto), historial de liquidados | ⬜ |
+| 5.6 | Diálogo **Liquidar**: destino (cuenta o cajita), fecha, interés y retención pre-llenados y editables, total a recibir, opción de renovar | ⬜ |
+| 5.7 | Prueba en navegador: crear CDT → liquidar hacia una cajita → verificar saldos y movimientos → revertir | ⬜ |
+
+### Fase 6 — Fondos (FIC) 🟡
+
+| Paso | Descripción | Estado |
+|---|---|---|
+| 6.1 | Dominio: rendimiento por extracto, E.A. implícita, costo de comisión (con pruebas) | 🟡 |
+| 6.2 | Servicio/acciones: crear, editar, guardar/borrar extracto (recalcula rendimientos de extractos posteriores) | 🟡 |
+| 6.3 | Consultas: `listFunds`, `getFundsOverview`, `getFundDetail` | 🟡 |
+| 6.4 | Páginas `/fondos` y `/fondos/[id]` (KPIs del extracto, gráfica de saldo y gráfica de E.A. **separadas**, tabla de extractos, movimientos) | 🟡 |
+| 6.5 | Prueba en navegador: crear fondo, aportar, registrar 2 extractos, editar el primero y verificar que el segundo se recalcula | ⬜ |
+
+### Fase 7 — Inversiones (ETFs/acciones) y TRM
+
+| Paso | Descripción | Estado |
+|---|---|---|
+| 7.1 | Dominio de posiciones: cantidad, costo promedio, G/P realizada/no realizada, dividendos (con pruebas) | 🟡 |
+| 7.2 | Servicio/acciones: cuentas de broker, instrumentos, operaciones (compra/venta/dividendo con su Transaction), precios | 🟡 |
+| 7.3 | `PriceProvider` + `ManualPriceProvider` (sin API externa) | 🟡 |
+| 7.4 | TRM: dominio de conversión, servicio, consultas (`getRateAsOf`), diálogo | 🟡 |
+| 7.5 | **`modules/investments/queries.ts`**: `getPortfolio`, `getPositionsValueByAccount`, `getPositionsValueSeries` | ⬜ |
+| 7.6 | Componentes: nueva cuenta de inversión, nuevo instrumento, registrar operación, actualizar precio (reusar `decimal-input.tsx`) | ⬜ |
+| 7.7 | Página `/inversiones`: KPIs en COP, efectivo + tabla de posiciones por cuenta, dona de distribución, operaciones recientes, TRM, tarjeta explicativa "¿Qué es un ETF?" | ⬜ |
+| 7.8 | Prueba en navegador: cuenta USD, depositar desde COP, comprar ETF, actualizar precio y TRM | ⬜ |
+
+### Fase 8 — Configuración ⬜
+
+| Paso | Descripción | Estado |
+|---|---|---|
+| 8.1 | Página `/configuracion` con pestañas: **Seguridad** (contraseña, 2FA, sesiones, intentos), **Entidades**, **Categorías**, **Preferencias** (cuenta predeterminada) | ⬜ |
+| 8.2 | Probar el flujo completo de 2FA con Google Authenticator (activar, cerrar sesión, entrar con código, entrar con código de recuperación, desactivar) | ⬜ |
+
+### Fase 9 — Resumen (dashboard principal) ⬜
+
+| Paso | Descripción | Estado |
+|---|---|---|
+| 9.1 | Módulo `modules/dashboard/queries.ts`: resumen del mes (ingresos, gastos, neto, tasa de ahorro), gastos por categoría, ingresos vs gastos últimos 12 meses | ⬜ |
+| 9.2 | Patrimonio: total actual en COP (saldos de todas las cuentas + valor de posiciones × TRM + estimado de cajitas), distribución por tipo y por entidad | ⬜ |
+| 9.3 | Patrimonio histórico mensual (con `monthlyLedgerDeltas` + `getPositionsValueSeries`) | ⬜ |
+| 9.4 | Página `/resumen`: selector de mes, KPIs, dona por categoría, barras ingresos vs gastos, área de patrimonio, distribución, próximos vencimientos de CDT, metas de cajitas, últimos movimientos | ⬜ |
+
+### Fase 10 — Tableros comparativos ⬜
+
+| Paso | Descripción | Estado |
+|---|---|---|
+| 10.1 | Comparar mes vs mes y año vs año por categoría (tabla + barras) | ⬜ |
+| 10.2 | Rentabilidad E.A. comparada entre cajitas, CDTs y fondos; rendimientos acumulados por producto | ⬜ |
+| 10.3 | Flujo de caja mensual y top de gastos; filtros en una fila arriba (rango de fechas primero) | ⬜ |
+| 10.4 | Página `/tableros` | ⬜ |
+
+### Fase 11 — Recurrentes (salario, arriendo, suscripciones)
+
+| Paso | Descripción | Estado |
+|---|---|---|
+| 11.1 | Dominio de calendario: `nextOccurrence`, `dueOccurrences` (recupera días perdidos), `upcomingDates` | 🟡 (sin pruebas) |
+| 11.2 | Pruebas del dominio (fin de mes, quincenal, fecha fin, tope de recuperación) | ⬜ |
+| 11.3 | Servicio: CRUD de reglas + `runDueRecurring(hoy)` idempotente (no duplica por regla/fecha) | ⬜ |
+| 11.4 | UI `RecurringSettingsCard` (crear/editar/pausar/borrar) y pestaña en Configuración | ⬜ |
+
+### Fase 12 — Bot de Telegram
+
+| Paso | Descripción | Estado |
+|---|---|---|
+| 12.1 | Parser (montos colombianos, fechas, `#categoría`, `@cuenta`), matching difuso, mensajes, IA opcional con borrador, servicio, bot (comandos `/gasto /ingreso /saldo /resumen /cuentas /categorias /ultimos /deshacer /ayuda /vincular`), webhook verificado | 🟡 |
+| 12.2 | Scripts `scripts/telegram-set-webhook.ts` (webhook + comandos, `--delete`) y `scripts/telegram-dev-polling.ts` | ⬜ |
+| 12.3 | `TelegramSettingsCard` (generar código de vinculación, chats vinculados, desvincular) + pestaña en Configuración | ⬜ |
+| 12.4 | Revisar `ai.ts` contra la guía oficial del SDK de Claude (tool use / salida estructurada, modelo por env) | ⬜ |
+| 12.5 | Prueba real con un bot de BotFather en local (`npm run bot:dev`): vincular, `g 25k almuerzo @nequi`, deshacer, cambiar categoría | ⬜ |
+
+### Fase 13 — Cron diario ⬜
+
+| Paso | Descripción | Estado |
+|---|---|---|
+| 13.1 | `src/app/api/cron/daily/route.ts` (Bearer `CRON_SECRET`): `runDueRecurring` + `sendCdtReminders` + limpieza de borradores/códigos vencidos | ⬜ |
+| 13.2 | `vercel.json` con el cron `0 11 * * *` | ⬜ |
+
+### Fase 14 — Pulido UX y PWA ⬜
+
+| Paso | Descripción | Estado |
+|---|---|---|
+| 14.1 | `loading.tsx`, `error.tsx` y `not-found.tsx` en la zona privada | ⬜ |
+| 14.2 | Manifest PWA (`app/manifest.ts`), íconos con la marca, `apple-icon` | ⬜ |
+| 14.3 | Revisión responsive en celular de todas las pantallas y en modo oscuro | ⬜ |
+| 14.4 | Accesibilidad: foco, etiquetas, contraste; tabla alternativa en gráficas clave | ⬜ |
+
+### Fase 15 — Calidad y CI ⬜
+
+| Paso | Descripción | Estado |
+|---|---|---|
+| 15.1 | `npm run build` limpio | ⬜ |
+| 15.2 | Pruebas de integración de servicios contra BD local (liquidación de CDT, snapshots de fondo, trades) | ⬜ |
+| 15.3 | Playwright: humo (login → registrar gasto → aparece en Movimientos y Resumen) | ⬜ |
+| 15.4 | GitHub Actions: typecheck, lint, test, build | ⬜ |
+| 15.5 | Configuración de Prettier y formateo inicial | ⬜ |
+
+### Fase 16 — Despliegue (Vercel + Neon) ⬜
+
+| Paso | Descripción | Estado |
+|---|---|---|
+| 16.1 | Subir el repo a GitHub (privado) | ⬜ |
+| 16.2 | Crear proyecto en Vercel, Node 24, conectar **Neon** desde el Marketplace (crea `DATABASE_URL`) | ⬜ |
+| 16.3 | Variables: `SESSION_SECRET`, `ENCRYPTION_KEY`, `APP_URL`, `CRON_SECRET`, `TELEGRAM_*`, `ANTHROPIC_API_KEY` (opcional) | ⬜ |
+| 16.4 | Primer deploy (`vercel-build` aplica migraciones); crear usuario de producción ejecutando `user:create` con la `DATABASE_URL` de Neon desde tu máquina | ⬜ |
+| 16.5 | Activar 2FA en producción; registrar webhook de Telegram; verificar el cron | ⬜ |
+
+### Fase 17 — Documentación ⬜
+
+| Paso | Descripción | Estado |
+|---|---|---|
+| 17.1 | `docs/DEVELOPMENT_PLAN.md` (este documento) | 🟡 (escrito, falta commit) |
+| 17.2 | `docs/ARCHITECTURE.md` (capas, módulos, flujo de una request, diagramas Mermaid, ER) — puede partir de las secciones 6–10 | ⬜ |
+| 17.3 | `docs/DEPLOYMENT.md` (local paso a paso y Vercel + Neon) — puede partir de la sección 5 y la Fase 16 | ⬜ |
+| 17.4 | `docs/DATA_MODEL.md`, `docs/FINANCIAL_CALCULATIONS.md` (con ejemplos numéricos), `docs/SECURITY.md` (amenazas, 2FA, recuperación si pierdes el celular), `docs/TELEGRAM_BOT.md`, `docs/USER_GUIDE.md`, `docs/DESIGN_SYSTEM.md` (paleta y reglas de gráficas) | ⬜ |
+| 17.5 | `docs/adr/` (una ADR por decisión clave de la sección 6) y `README.md` raíz (hoy es el de la plantilla de Next) | ⬜ |
+
+**Orden recomendado:** 0.5 → 8 → 9 → 5 → 7 → 11 → 12 → 13 → 10 → 14 → 15 → 16 → 17 (la documentación
+de despliegue puede adelantarse si quieres publicar antes).
+
+---
+
+## 12. Riesgos, deudas técnicas y cosas a vigilar
+
+1. **Código 🟡 sin revisión humana ni prueba en navegador** (≈ 8.300 líneas escritas por sub-agentes que se
+   interrumpieron). Compila y las pruebas pasan, pero puede haber flujos incompletos. → Fase 0.5.
+2. **`npm run build` nunca se ha ejecutado.** Puede revelar errores que el typecheck no detecta
+   (p. ej. límites cliente/servidor). → Paso 15.1 (o antes, en 0.5.5).
+3. `next/font/google` descarga Geist en build; detrás del proxy corporativo podría fallar en local
+   (en Vercel no). Si pasa, usar `NODE_OPTIONS=--use-system-ca`.
+4. HSTS se envía también en desarrollo (localhost); inofensivo pero se puede limitar a producción.
+5. CSP usa `'unsafe-inline'` para scripts (next-themes); mejora futura: nonces.
+6. `ENCRYPTION_KEY` **no debe cambiar** después de activar 2FA (los secretos quedarían ilegibles; habría que
+   usar `--disable-2fa` y reactivar).
+7. Monedas: solo COP y USD (enum). Agregar otra requiere migración.
+8. Un instrumento solo se puede operar desde una cuenta de broker de su misma moneda (simplificación,
+   validada en `modules/investments/service.ts`).
+9. Saldos históricos se recalculan en cada carga; con muchos años de datos podría requerir snapshots
+   mensuales precalculados (optimización futura).
+10. `date-fns` está instalado pero casi no se usa (todo está en `lib/dates.ts`); se puede quitar.
+
+---
+
+## 13. Backlog futuro (ideas)
+
+- API de precios (Alpha Vantage/Yahoo) vía `PriceProvider` + cron; TRM automática (datos abiertos del Banco de la República).
+- Presupuestos por categoría con alertas (y aviso por Telegram).
+- Importar extractos bancarios (CSV/PDF) y conciliación.
+- Tarjetas de crédito con corte y pago.
+- Adjuntar comprobantes (Vercel Blob).
+- Metas de ahorro independientes de cajitas.
+- Multiusuario real (registro por invitación, ya soportado por el modelo con `userId`).
+- Reporte anual para declaración de renta (rendimientos, retenciones, saldos a 31 de diciembre).
+- Notas de voz en Telegram (transcripción) para registrar gastos.
+
+---
+
+## 14. Plantilla para pedirle un paso a un agente de IA
+
+```text
+Lee docs/DEVELOPMENT_PLAN.md (secciones 5 a 10) y AGENTS.md.
+Ejecuta SOLO el paso <N.M> de la sección 11. No hagas otros pasos.
+Sigue las convenciones de la sección 7 y las decisiones de la sección 6.
+No cambies prisma/schema.prisma salvo que el paso lo pida.
+Antes de terminar: npx next typegen && npm run typecheck && npm run lint && npm test
+(Node: export PATH="/c/Users/epedrazasolano/AppData/Roaming/fnm/node-versions/v24.24.0/installation:$PATH").
+Al final: marca el paso como ✅ en este documento, resume qué cambiaste y propón el mensaje de commit.
+```

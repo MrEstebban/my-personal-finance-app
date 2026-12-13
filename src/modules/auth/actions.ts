@@ -5,7 +5,8 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { authedAction } from "@/lib/action";
 import { fail, UserError, type ActionResult } from "@/lib/action-result";
-import { hashPassword, PASSWORD_MIN_LENGTH, verifyPassword } from "./password";
+import { hashPassword, verifyPassword } from "./password";
+import { changePasswordInput, passwordAndCodeInput, totpCodeInput } from "./schemas";
 import { isLoginBlocked, recordLoginAttempt } from "./rate-limit";
 import {
   clearPreAuth,
@@ -106,16 +107,7 @@ export async function logoutAction(): Promise<void> {
 // ───────────── Contraseña ─────────────
 
 export const changePasswordAction = authedAction(
-  z
-    .object({
-      currentPassword: z.string().min(1, "Ingresa tu contraseña actual"),
-      newPassword: z.string().min(PASSWORD_MIN_LENGTH, `Mínimo ${PASSWORD_MIN_LENGTH} caracteres`),
-      confirmPassword: z.string(),
-    })
-    .refine((v) => v.newPassword === v.confirmPassword, {
-      message: "Las contraseñas no coinciden",
-      path: ["confirmPassword"],
-    }),
+  changePasswordInput,
   async (input, user) => {
     const record = await db.user.findUniqueOrThrow({ where: { id: user.id } });
     if (!(await verifyPassword(input.currentPassword, record.passwordHash))) {
@@ -140,7 +132,7 @@ export const startTotpSetupAction = authedAction(z.object({}), async (_input, us
 });
 
 export const confirmTotpSetupAction = authedAction(
-  z.object({ code: z.string().trim().length(6, "El código tiene 6 dígitos") }),
+  totpCodeInput,
   async ({ code }, user) => {
     const record = await db.user.findUniqueOrThrow({ where: { id: user.id } });
     if (!record.totpSecretEnc) throw new UserError("Primero genera el código QR");
@@ -157,11 +149,6 @@ export const confirmTotpSetupAction = authedAction(
   },
 );
 
-const passwordAndCode = z.object({
-  password: z.string().min(1, "Ingresa tu contraseña"),
-  code: z.string().trim().length(6, "El código tiene 6 dígitos"),
-});
-
 async function assertPasswordAndCode(userId: string, password: string, code: string) {
   const record = await db.user.findUniqueOrThrow({ where: { id: userId } });
   if (!(await verifyPassword(password, record.passwordHash))) throw new UserError("Contraseña incorrecta");
@@ -170,7 +157,7 @@ async function assertPasswordAndCode(userId: string, password: string, code: str
   }
 }
 
-export const disableTotpAction = authedAction(passwordAndCode, async ({ password, code }, user) => {
+export const disableTotpAction = authedAction(passwordAndCodeInput, async ({ password, code }, user) => {
   await assertPasswordAndCode(user.id, password, code);
   await db.$transaction([
     db.user.update({
@@ -181,7 +168,7 @@ export const disableTotpAction = authedAction(passwordAndCode, async ({ password
   ]);
 });
 
-export const regenerateRecoveryCodesAction = authedAction(passwordAndCode, async ({ password, code }, user) => {
+export const regenerateRecoveryCodesAction = authedAction(passwordAndCodeInput, async ({ password, code }, user) => {
   await assertPasswordAndCode(user.id, password, code);
   const { plain, hashes } = generateRecoveryCodes();
   await db.$transaction([
