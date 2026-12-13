@@ -1,0 +1,473 @@
+// Modelo de datos de la app de finanzas personales.
+// Documentación detallada: docs/DATA_MODEL.md
+//
+// Convenciones:
+// - Dinero: Decimal(18,2) en la moneda de la cuenta (COP por defecto).
+// - Tasas: porcentaje E.A. (9.25 = 9,25 % efectivo anual), Decimal(9,4).
+// - Fechas contables (movimientos, CDTs, snapshots): @db.Date, sin hora, en hora de Colombia.
+// - Todo pertenece a un usuario (userId) para soportar multiusuario a futuro.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Autenticación ─────────────────────────────
+
+model User {
+  id               String   @id @default(cuid())
+  username         String   @unique
+  displayName      String
+  passwordHash     String
+  /// Secreto TOTP cifrado (AES-256-GCM). Null si 2FA nunca se configuró.
+  totpSecretEnc    String?
+  totpEnabled      Boolean  @default(false)
+  /// Último time-step TOTP aceptado (evita reutilizar un mismo código).
+  totpLastStep     Int?
+  /// Cuenta usada por defecto en el registro rápido y el bot de Telegram.
+  defaultAccountId String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  sessions       Session[]
+  recoveryCodes  RecoveryCode[]
+  institutions   Institution[]
+  accounts       Account[]
+  categories     Category[]
+  transactions   Transaction[]
+  recurringRules RecurringRule[]
+  instruments    Instrument[]
+  exchangeRates  ExchangeRate[]
+  telegramLinks  TelegramLink[]
+  telegramCodes  TelegramLinkCode[]
+  telegramDrafts TelegramDraft[]
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  userId     String
+  /// SHA-256 del token de la cookie. El token en claro nunca se guarda.
+  tokenHash  String   @unique
+  userAgent  String?
+  ip         String?
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  expiresAt  DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model RecoveryCode {
+  id       String    @id @default(cuid())
+  userId   String
+  codeHash String
+  usedAt   DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Registro de intentos de login: auditoría + limitación de intentos.
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  username  String
+  ip        String?
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([username, createdAt])
+  @@index([ip, createdAt])
+}
+
+// ───────────────────────────── Núcleo contable ─────────────────────────────
+
+/// Banco, billetera o plataforma (Bancolombia, Nu, Tyba, Nequi, Trii...).
+model Institution {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  color     String?
+  createdAt DateTime @default(now())
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accounts Account[]
+
+  @@unique([userId, name])
+}
+
+enum AccountType {
+  BANK // cuenta de ahorros / corriente
+  WALLET // billetera digital (Nequi, Daviplata)
+  CASH // efectivo
+  POCKET // cajita / bolsillo con rentabilidad
+  CDT
+  FUND // fondo de inversión colectiva (FIC)
+  BROKERAGE // cuenta en plataforma de inversión (ETFs, acciones)
+}
+
+enum Currency {
+  COP
+  USD
+}
+
+/// Todo lo que guarda dinero es una Account. El saldo se calcula a partir
+/// de openingBalance + movimientos (ver src/modules/accounts/domain).
+model Account {
+  id              String      @id @default(cuid())
+  userId          String
+  institutionId   String?
+  /// Cuenta "madre" (ej. la cajita vive dentro de la cuenta Nu).
+  parentAccountId String?
+  type            AccountType
+  name            String
+  currency        Currency    @default(COP)
+  openingBalance  Decimal     @default(0) @db.Decimal(18, 2)
+  openingDate     DateTime    @default(now()) @db.Date
+  color           String?
+  notes           String?
+  archived        Boolean     @default(false)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  institution   Institution? @relation(fields: [institutionId], references: [id], onDelete: SetNull)
+  parentAccount Account?     @relation("AccountChildren", fields: [parentAccountId], references: [id], onDelete: SetNull)
+  children      Account[]    @relation("AccountChildren")
+
+  transactions         Transaction[] @relation("TransactionAccount")
+  incomingTransactions Transaction[] @relation("TransactionCounterpart")
+
+  pocket         PocketDetails?
+  cdt            CdtDetails?
+  fund           FundDetails?
+  trades         Trade[]
+  recurringRules RecurringRule[]
+
+  @@index([userId, type])
+}
+
+enum CategoryKind {
+  INCOME
+  EXPENSE
+}
+
+model Category {
+  id        String       @id @default(cuid())
+  userId    String
+  kind      CategoryKind
+  name      String
+  icon      String?
+  color     String?
+  /// Palabras clave para que el bot de Telegram adivine la categoría.
+  keywords  String[]     @default([])
+  archived  Boolean      @default(false)
+  createdAt DateTime     @default(now())
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions   Transaction[]
+  recurringRules RecurringRule[]
+
+  @@unique([userId, kind, name])
+}
+
+enum TransactionType {
+  INCOME // + entra a accountId
+  EXPENSE // - sale de accountId
+  TRANSFER // - sale de accountId, + entra a counterpartAccountId
+  YIELD // ± rendimiento sobre accountId (con signo: un fondo puede perder)
+  TAX // - retención / impuesto (ej. retención en la fuente de un CDT)
+  FEE // - comisión
+  ADJUSTMENT // ± ajuste para cuadrar con el saldo real del banco (con signo)
+  INVESTMENT_BUY // - compra de un activo (ver Trade)
+  INVESTMENT_SELL // + venta de un activo (ver Trade)
+}
+
+enum TransactionSource {
+  WEB
+  TELEGRAM
+  SYSTEM
+}
+
+/// Libro contable único. Cada movimiento de dinero de la app es una fila aquí.
+/// `amount` es siempre positivo excepto en YIELD y ADJUSTMENT (con signo).
+model Transaction {
+  id                   String            @id @default(cuid())
+  userId               String
+  date                 DateTime          @db.Date
+  type                 TransactionType
+  amount               Decimal           @db.Decimal(18, 2)
+  accountId            String
+  counterpartAccountId String?
+  /// Monto recibido en la cuenta destino si tiene otra moneda (COP→USD).
+  counterpartAmount    Decimal?          @db.Decimal(18, 2)
+  categoryId           String?
+  note                 String?
+  source               TransactionSource @default(WEB)
+  recurringRuleId      String?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  user               User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account            Account        @relation("TransactionAccount", fields: [accountId], references: [id], onDelete: Cascade)
+  counterpartAccount Account?       @relation("TransactionCounterpart", fields: [counterpartAccountId], references: [id], onDelete: Cascade)
+  category           Category?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  recurringRule      RecurringRule? @relation(fields: [recurringRuleId], references: [id], onDelete: SetNull)
+  trade              Trade?
+  fundSnapshot       FundSnapshot?
+
+  @@index([userId, date])
+  @@index([accountId, date])
+  @@index([counterpartAccountId, date])
+  @@index([categoryId])
+}
+
+// ───────────────────────────── Cajitas ─────────────────────────────
+
+model PocketDetails {
+  accountId  String    @id
+  goalAmount Decimal?  @db.Decimal(18, 2)
+  goalDate   DateTime? @db.Date
+
+  account Account      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  rates   PocketRate[]
+}
+
+/// Historial de tasas E.A. de una cajita. La tasa vigente en un día es la
+/// de mayor effectiveFrom <= ese día.
+model PocketRate {
+  id            String   @id @default(cuid())
+  pocketId      String
+  effectiveFrom DateTime @db.Date
+  rateEa        Decimal  @db.Decimal(9, 4)
+
+  pocket PocketDetails @relation(fields: [pocketId], references: [accountId], onDelete: Cascade)
+
+  @@unique([pocketId, effectiveFrom])
+}
+
+// ───────────────────────────── CDTs ─────────────────────────────
+
+enum CdtStatus {
+  ACTIVE
+  LIQUIDATED
+}
+
+enum InterestPayment {
+  AT_MATURITY
+  MONTHLY
+  QUARTERLY
+  SEMIANNUAL
+}
+
+model CdtDetails {
+  accountId         String          @id
+  principal         Decimal         @db.Decimal(18, 2)
+  startDate         DateTime        @db.Date
+  termDays          Int
+  maturityDate      DateTime        @db.Date
+  rateEa            Decimal         @db.Decimal(9, 4)
+  interestPayment   InterestPayment @default(AT_MATURITY)
+  /// Retención en la fuente sobre rendimientos, en porcentaje (4 = 4 %).
+  withholdingPct    Decimal         @default(4) @db.Decimal(5, 2)
+  certificateNumber String?
+  autoRenew         Boolean         @default(false)
+  status            CdtStatus       @default(ACTIVE)
+  liquidatedAt      DateTime?       @db.Date
+  /// CDT que nació de renovar este.
+  renewedToId       String?
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+// ───────────────────────────── Fondos (FIC) ─────────────────────────────
+
+enum RiskProfile {
+  CONSERVATIVE
+  MODERATE
+  AGGRESSIVE
+}
+
+model FundDetails {
+  accountId    String      @id
+  fundName     String?
+  riskProfile  RiskProfile @default(MODERATE)
+  /// Comisión de administración anual, en porcentaje.
+  annualFeePct Decimal?    @db.Decimal(6, 3)
+
+  account   Account        @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  snapshots FundSnapshot[]
+}
+
+/// Foto del extracto del fondo en una fecha (normalmente fin de mes).
+/// Al guardarla se crea un YIELD por la diferencia con el saldo contable.
+model FundSnapshot {
+  id                 String   @id @default(cuid())
+  fundId             String
+  date               DateTime @db.Date
+  balance            Decimal  @db.Decimal(18, 2)
+  rateEa             Decimal? @db.Decimal(9, 4)
+  accumulatedReturns Decimal? @db.Decimal(18, 2)
+  totalContributions Decimal? @db.Decimal(18, 2)
+  totalWithdrawals   Decimal? @db.Decimal(18, 2)
+  yieldTransactionId String?  @unique
+  createdAt          DateTime @default(now())
+
+  fund             FundDetails  @relation(fields: [fundId], references: [accountId], onDelete: Cascade)
+  yieldTransaction Transaction? @relation(fields: [yieldTransactionId], references: [id], onDelete: SetNull)
+
+  @@unique([fundId, date])
+}
+
+// ───────────────────────────── Inversiones ─────────────────────────────
+
+enum InstrumentKind {
+  ETF
+  STOCK
+  BOND
+  CRYPTO
+  OTHER
+}
+
+enum PriceSource {
+  MANUAL
+  API
+}
+
+model Instrument {
+  id        String         @id @default(cuid())
+  userId    String
+  ticker    String
+  name      String
+  kind      InstrumentKind @default(ETF)
+  currency  Currency       @default(USD)
+  exchange  String?
+  createdAt DateTime       @default(now())
+
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trades Trade[]
+  prices PriceQuote[]
+
+  @@unique([userId, ticker])
+}
+
+enum TradeType {
+  BUY
+  SELL
+  DIVIDEND
+}
+
+/// Operación sobre un instrumento. Su efecto en efectivo es una Transaction
+/// enlazada (INVESTMENT_BUY / INVESTMENT_SELL / YIELD).
+model Trade {
+  id            String    @id @default(cuid())
+  accountId     String
+  instrumentId  String
+  type          TradeType
+  date          DateTime  @db.Date
+  quantity      Decimal   @db.Decimal(20, 8)
+  price         Decimal   @db.Decimal(20, 6)
+  fees          Decimal   @default(0) @db.Decimal(18, 2)
+  transactionId String    @unique
+  createdAt     DateTime  @default(now())
+
+  account     Account     @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  instrument  Instrument  @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, date])
+}
+
+model PriceQuote {
+  id           String      @id @default(cuid())
+  instrumentId String
+  date         DateTime    @db.Date
+  price        Decimal     @db.Decimal(20, 6)
+  source       PriceSource @default(MANUAL)
+
+  instrument Instrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+
+  @@unique([instrumentId, date])
+}
+
+/// TRM: cuántos COP vale 1 unidad de `currency` en una fecha.
+model ExchangeRate {
+  id       String   @id @default(cuid())
+  userId   String
+  currency Currency
+  date     DateTime @db.Date
+  rate     Decimal  @db.Decimal(18, 4)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, currency, date])
+}
+
+// ───────────────────────────── Recurrentes ─────────────────────────────
+
+enum RecurrenceFrequency {
+  DAILY
+  WEEKLY
+  BIWEEKLY
+  MONTHLY
+}
+
+/// Plantilla de ingreso/gasto que se repite (salario, arriendo, suscripciones).
+/// El cron diario crea los movimientos cuando nextDate <= hoy.
+model RecurringRule {
+  id         String              @id @default(cuid())
+  userId     String
+  name       String
+  type       TransactionType
+  amount     Decimal             @db.Decimal(18, 2)
+  accountId  String
+  categoryId String?
+  frequency  RecurrenceFrequency
+  nextDate   DateTime            @db.Date
+  endDate    DateTime?           @db.Date
+  active     Boolean             @default(true)
+  createdAt  DateTime            @default(now())
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account      Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  category     Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  transactions Transaction[]
+}
+
+// ───────────────────────────── Telegram ─────────────────────────────
+
+model TelegramLink {
+  id        String   @id @default(cuid())
+  userId    String
+  chatId    String   @unique
+  username  String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Código de un solo uso para vincular un chat (`/vincular CODIGO`).
+model TelegramLinkCode {
+  code      String   @id
+  userId    String
+  expiresAt DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Movimiento interpretado (por IA) pendiente de confirmación en el chat.
+model TelegramDraft {
+  id        String   @id @default(cuid())
+  userId    String
+  chatId    String
+  payload   Json
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

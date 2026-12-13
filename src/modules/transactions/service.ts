@@ -1,0 +1,72 @@
+import "server-only";
+import type { TransactionSource } from "@/generated/prisma/enums";
+import { db, type Tx } from "@/lib/db";
+import { UserError } from "@/lib/action-result";
+import { toDbDate } from "@/lib/dates";
+import { assertOwnedAccount } from "@/modules/accounts/service";
+import type { TransactionData } from "./schemas";
+
+/**
+ * Casos de uso de movimientos manuales. Lo usan la web, el bot de Telegram y
+ * los recurrentes, para que las reglas sean las mismas en todos los canales.
+ */
+
+async function validate(tx: Tx, userId: string, input: TransactionData) {
+  await assertOwnedAccount(tx, userId, input.accountId);
+  if (input.type === "TRANSFER") {
+    if (input.counterpartAccountId === input.accountId) {
+      throw new UserError("La cuenta origen y destino deben ser distintas");
+    }
+    await assertOwnedAccount(tx, userId, input.counterpartAccountId);
+  } else if (input.categoryId) {
+    const category = await tx.category.findFirst({ where: { id: input.categoryId, userId } });
+    if (!category) throw new UserError("La categoría no existe");
+    if (category.kind !== input.type) {
+      throw new UserError(input.type === "INCOME" ? "Elige una categoría de ingreso" : "Elige una categoría de gasto");
+    }
+  }
+}
+
+function toData(input: TransactionData) {
+  return {
+    type: input.type,
+    date: toDbDate(input.date),
+    amount: input.amount,
+    accountId: input.accountId,
+    note: input.note,
+    categoryId: input.type === "TRANSFER" ? null : input.categoryId,
+    counterpartAccountId: input.type === "TRANSFER" ? input.counterpartAccountId : null,
+    counterpartAmount: input.type === "TRANSFER" ? (input.counterpartAmount ?? null) : null,
+  };
+}
+
+export async function createTransaction(
+  userId: string,
+  input: TransactionData,
+  meta: { source?: TransactionSource; recurringRuleId?: string } = {},
+) {
+  return db.$transaction(async (tx) => {
+    await validate(tx, userId, input);
+    const created = await tx.transaction.create({
+      data: { ...toData(input), userId, source: meta.source ?? "WEB", recurringRuleId: meta.recurringRuleId },
+    });
+    return { id: created.id };
+  });
+}
+
+export async function updateTransaction(userId: string, id: string, input: TransactionData) {
+  await db.$transaction(async (tx) => {
+    const existing = await tx.transaction.findFirst({ where: { id, userId } });
+    if (!existing) throw new UserError("El movimiento no existe");
+    if (!["INCOME", "EXPENSE", "TRANSFER"].includes(existing.type)) {
+      throw new UserError("Este movimiento se edita desde su sección (cajitas, CDTs, fondos o inversiones)");
+    }
+    await validate(tx, userId, input);
+    await tx.transaction.update({ where: { id }, data: toData(input) });
+  });
+}
+
+export async function deleteTransaction(userId: string, id: string) {
+  const deleted = await db.transaction.deleteMany({ where: { id, userId } });
+  if (!deleted.count) throw new UserError("El movimiento no existe");
+}
