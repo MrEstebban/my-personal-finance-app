@@ -57,13 +57,13 @@
 Las piezas 🟡 están en Git pero **no han sido revisadas a fondo ni probadas en el navegador** (las
 escribieron sub-agentes que se interrumpieron). Se revisan módulo por módulo en la Fase 0.5.
 
-**Verificación hecha el 2026-12-13 sobre TODO el árbol** (actualizada tras el paso 0.5.3):
+**Verificación hecha el 2026-12-13 sobre TODO el árbol** (actualizada tras el paso 0.5.4):
 
 | Chequeo | Resultado |
 |---|---|
 | `npx tsc --noEmit` (tras `npx next typegen`) | ✅ 0 errores |
 | `npx eslint src scripts` | ✅ sin problemas |
-| `npx vitest run` | ✅ 14 archivos, 169 pruebas pasan |
+| `npx vitest run` | ✅ 15 archivos, 180 pruebas pasan |
 | `npm run build` | ⬜ **nunca se ha ejecutado** |
 | Prueba manual en navegador (`npm run dev`) | ⬜ **nunca se ha hecho** |
 
@@ -420,12 +420,12 @@ Funciones que otros módulos (sobre todo Resumen/Tableros) deben consumir. **Man
 | categories | `listCategories`, `listCategoryOptions` | ✅ |
 | institutions | `listInstitutions` | ✅ |
 | pockets | `getPocketsOverview(userId)` → `{ pockets[{id,name,institution,balance,estimatedBalance,accruedYield,rateEa,goalAmount,goalDate,progressPct}], totalBalance, totalEstimated }`, `listPockets`, `getPocketDetail` | ✅ |
-| cdts | `listUpcomingMaturities(userId, withinDays=60)`, `getCdtsOverview(userId)` → `{activeCount,totalPrincipal,expectedNetInterest,accruedInterest}`, `listCdts` | 🟡 |
+| cdts | `listUpcomingMaturities(userId, withinDays=60)`, `getCdtsOverview(userId)` → `{activeCount,totalPrincipal,expectedNetInterest,accruedInterest}`, `listCdts` | ✅ |
 | funds | `getFundsOverview(userId)` → `{ funds[{id,name,institution,balance,rateEa,lastSnapshotDate,yieldLast30d}], totalBalance }`, `listFunds`, `getFundDetail` | ✅ |
 | investments | `getPositionsValueByAccount(userId, asOf?)` → `Map<accountId, valor>`; `getPositionsValueSeries(userId, monthEnds[])` → `Map<fecha, Map<accountId, valor>>`; `getPortfolio(userId)` | ⬜ (no existe `queries.ts`) |
-| fx | `getRateAsOf(userId, currency, date?)`, `listRates`, `listRecentRates` | 🟡 |
-| telegram | `listTelegramLinks`, `isTelegramBotConfigured`, `getTelegramBotUsername`, `sendCdtReminders`, `handleWebhookUpdate` | 🟡 |
-| recurring | `nextOccurrence`, `dueOccurrences`, `upcomingDates` (dominio); `listRecurringRules`, `runDueRecurring` | 🟡 dominio / ⬜ resto |
+| fx | `getRateAsOf(userId, currency, date?)`, `listRates`, `listRecentRates` | ✅ |
+| telegram | `listTelegramLinks`, `isTelegramBotConfigured`, `getTelegramBotUsername`, `sendCdtReminders`, `handleWebhookUpdate` | ✅ |
+| recurring | `nextOccurrence`, `dueOccurrences`, `upcomingDates` (dominio); `listRecurringRules`, `runDueRecurring` | ✅ dominio / ⬜ resto |
 
 ---
 
@@ -455,7 +455,7 @@ Verificación estándar (en todos los pasos): `npx next typegen && npm run typec
 | 0.5.1 | Revisar Movimientos y Configuración (componentes de auth, entidades, categorías). Corregir lo que no encaje. Commit `fix: revisión de movimientos y componentes de configuración`. | ✅ (ver detalle abajo) |
 | 0.5.2 | Revisar módulo **Cajitas** (`src/modules/pockets`, `src/app/(app)/cajitas`). Commit aparte. | ✅ (ver detalle abajo) |
 | 0.5.3 | Revisar módulo **Fondos** (`src/modules/funds`, `src/app/(app)/fondos`). Commit aparte. | ✅ (ver detalle abajo) |
-| 0.5.4 | Revisar backend de **CDTs**, **Inversiones**, **TRM**, **Telegram** y dominio de **Recurrentes** (sin UI). Commit aparte por módulo. | ⬜ |
+| 0.5.4 | Revisar backend de **CDTs**, **Inversiones**, **TRM**, **Telegram** y dominio de **Recurrentes** (sin UI). Commit aparte por módulo. | ✅ (ver detalle abajo) |
 | 0.5.5 | Crear una página temporal mínima `/resumen` (título + enlaces) para que el login no termine en 404, y hacer el **primer recorrido en navegador**: login, crear cuenta, registrar gasto, ver Movimientos, exportar CSV. Anotar bugs. | ⬜ |
 
 **Resultado de 0.5.1 (2026-12-13).** Correcciones hechas:
@@ -515,6 +515,27 @@ un extracto intermedio reajusta los siguientes) estaba bien. Correcciones y agre
 - Sin cambios necesarios: esquemas, gráficas (saldo y E.A. en gráficas separadas), tabla y diálogo de
   extractos, insignia de riesgo, formulario de fondo.
 
+**Resultado de 0.5.4 (2026-12-13).** Un commit por módulo; cada uno probado contra la BD local con scripts
+temporales (ya borrados) y datos que se limpiaron al final.
+- **CDTs** (`c556a79`): servicio, consultas y dominio correctos. Única corrección: no se puede liquidar con
+  fecha futura. Probado el ciclo crear (con fondeo) → editar principal (ajusta el traslado) → liquidar (YIELD +
+  TAX sobre el CDT y traslado del saldo al destino; CDT en 0 y archivado) → doble liquidación rechazada →
+  revertir (saldos restaurados) → liquidar y renovar → revertir bloqueado mientras exista el renovado →
+  eliminar renovado → revertir → eliminar (el banco vuelve exacto a su saldo inicial).
+- **Inversiones** (`1edfb71`): la lógica de posiciones es correcta. Correcciones: (1) **una operación ya no se
+  puede borrar desde Movimientos** (se saltaba la validación de ventas y podía dejar posiciones negativas):
+  `deleteTransaction` lo rechaza y la tabla oculta el botón; (2) operaciones y precios con fecha futura
+  rechazados. Probado: depósito COP→USD, 2 compras, venta parcial, dividendo, costo promedio 507, G/P
+  realizada 106,5, efectivo 1.861,5 USD, sobreventa / borrado que la causaría / moneda distinta rechazados.
+  Nota para 7.6: archivar o eliminar una cuenta de broker puede reutilizar las acciones genéricas de cuentas.
+- **TRM**: sin cambios. Probado: reemplazo por fecha y "última TRM ≤ fecha" (null si no hay; COP = 1).
+- **Recurrentes** (`278691d`): dominio sin cambios; se agregaron sus pruebas (= paso 11.2).
+- **Telegram**: sin cambios. Probado: códigos de vinculación (inválido y reutilizado rechazados), mensajes
+  `g 25k almuerzo @cuenta`, `gasto 18.500 uber`, `+1,5M freelance ayer`, `25000 en cine`, saludo no entendido,
+  `#categoría` inexistente con aviso, cambiar categoría, deshacer por botón y `/deshacer`, `/saldo` y
+  `/resumen`. Falta (pasos propios): scripts del bot (12.2), tarjeta de Configuración (12.3) y validar
+  `ai.ts` contra la guía oficial del SDK de Claude (12.4; hoy compila con salida estructurada Zod).
+
 *Aceptación de la fase:* la app arranca con `npm run dev` y se puede iniciar sesión.
 *Verificación:* estándar + recorrido manual.
 
@@ -571,9 +592,9 @@ un extracto intermedio reajusta los siguientes) estaba bien. Correcciones y agre
 
 | Paso | Descripción | Estado |
 |---|---|---|
-| 5.1 | Dominio: vencimiento, interés bruto/neto, retención, causado, estado (activo/vencido/liquidado), pagos periódicos (con pruebas) | 🟡 |
-| 5.2 | Servicio/acciones: crear (con fondeo opcional), editar, **liquidar**, revertir, renovar, eliminar | 🟡 |
-| 5.3 | Consultas: `listCdts`, `listUpcomingMaturities`, `getCdtsOverview` | 🟡 |
+| 5.1 | Dominio: vencimiento, interés bruto/neto, retención, causado, estado (activo/vencido/liquidado), pagos periódicos (con pruebas) | ✅ |
+| 5.2 | Servicio/acciones: crear (con fondeo opcional), editar, **liquidar**, revertir, renovar, eliminar | ✅ |
+| 5.3 | Consultas: `listCdts`, `listUpcomingMaturities`, `getCdtsOverview` | ✅ |
 | 5.4 | Diálogo "Nuevo CDT" con vista previa en vivo (vencimiento e interés neto) | ⬜ |
 | 5.5 | Página `/cdts`: KPIs, lista de activos con barra de progreso y estado ("Vencido — pendiente por liquidar" con ícono + texto), historial de liquidados | ⬜ |
 | 5.6 | Diálogo **Liquidar**: destino (cuenta o cajita), fecha, interés y retención pre-llenados y editables, total a recibir, opción de renovar | ⬜ |
@@ -593,10 +614,10 @@ un extracto intermedio reajusta los siguientes) estaba bien. Correcciones y agre
 
 | Paso | Descripción | Estado |
 |---|---|---|
-| 7.1 | Dominio de posiciones: cantidad, costo promedio, G/P realizada/no realizada, dividendos (con pruebas) | 🟡 |
-| 7.2 | Servicio/acciones: cuentas de broker, instrumentos, operaciones (compra/venta/dividendo con su Transaction), precios | 🟡 |
-| 7.3 | `PriceProvider` + `ManualPriceProvider` (sin API externa) | 🟡 |
-| 7.4 | TRM: dominio de conversión, servicio, consultas (`getRateAsOf`), diálogo | 🟡 |
+| 7.1 | Dominio de posiciones: cantidad, costo promedio, G/P realizada/no realizada, dividendos (con pruebas) | ✅ |
+| 7.2 | Servicio/acciones: cuentas de broker, instrumentos, operaciones (compra/venta/dividendo con su Transaction), precios | ✅ |
+| 7.3 | `PriceProvider` + `ManualPriceProvider` (sin API externa) | ✅ |
+| 7.4 | TRM: dominio de conversión, servicio, consultas (`getRateAsOf`), diálogo | ✅ |
 | 7.5 | **`modules/investments/queries.ts`**: `getPortfolio`, `getPositionsValueByAccount`, `getPositionsValueSeries` | ⬜ |
 | 7.6 | Componentes: nueva cuenta de inversión, nuevo instrumento, registrar operación, actualizar precio (reusar `decimal-input.tsx`) | ⬜ |
 | 7.7 | Página `/inversiones`: KPIs en COP, efectivo + tabla de posiciones por cuenta, dona de distribución, operaciones recientes, TRM, tarjeta explicativa "¿Qué es un ETF?" | ⬜ |
@@ -631,8 +652,8 @@ un extracto intermedio reajusta los siguientes) estaba bien. Correcciones y agre
 
 | Paso | Descripción | Estado |
 |---|---|---|
-| 11.1 | Dominio de calendario: `nextOccurrence`, `dueOccurrences` (recupera días perdidos), `upcomingDates` | 🟡 (sin pruebas) |
-| 11.2 | Pruebas del dominio (fin de mes, quincenal, fecha fin, tope de recuperación) | ⬜ |
+| 11.1 | Dominio de calendario: `nextOccurrence`, `dueOccurrences` (recupera días perdidos), `upcomingDates` | ✅ |
+| 11.2 | Pruebas del dominio (fin de mes, quincenal, fecha fin, tope de recuperación) | ✅ (hecho en 0.5.4) |
 | 11.3 | Servicio: CRUD de reglas + `runDueRecurring(hoy)` idempotente (no duplica por regla/fecha) | ⬜ |
 | 11.4 | UI `RecurringSettingsCard` (crear/editar/pausar/borrar) y pestaña en Configuración | ⬜ |
 
@@ -640,7 +661,7 @@ un extracto intermedio reajusta los siguientes) estaba bien. Correcciones y agre
 
 | Paso | Descripción | Estado |
 |---|---|---|
-| 12.1 | Parser (montos colombianos, fechas, `#categoría`, `@cuenta`), matching difuso, mensajes, IA opcional con borrador, servicio, bot (comandos `/gasto /ingreso /saldo /resumen /cuentas /categorias /ultimos /deshacer /ayuda /vincular`), webhook verificado | 🟡 |
+| 12.1 | Parser (montos colombianos, fechas, `#categoría`, `@cuenta`), matching difuso, mensajes, IA opcional con borrador, servicio, bot (comandos `/gasto /ingreso /saldo /resumen /cuentas /categorias /ultimos /deshacer /ayuda /vincular`), webhook verificado | ✅ (IA: validación funcional en 12.4) |
 | 12.2 | Scripts `scripts/telegram-set-webhook.ts` (webhook + comandos, `--delete`) y `scripts/telegram-dev-polling.ts` | ⬜ |
 | 12.3 | `TelegramSettingsCard` (generar código de vinculación, chats vinculados, desvincular) + pestaña en Configuración | ⬜ |
 | 12.4 | Revisar `ai.ts` contra la guía oficial del SDK de Claude (tool use / salida estructurada, modelo por env) | ⬜ |
@@ -699,8 +720,8 @@ de despliegue puede adelantarse si quieres publicar antes).
 
 ## 12. Riesgos, deudas técnicas y cosas a vigilar
 
-1. **Código 🟡 sin revisión humana ni prueba en navegador** (≈ 8.300 líneas escritas por sub-agentes que se
-   interrumpieron). Compila y las pruebas pasan, pero puede haber flujos incompletos. → Fase 0.5.
+1. **Nada se ha probado todavía en el navegador.** El código de los sub-agentes ya se revisó y la lógica de
+   servidor se probó contra la BD local (pasos 0.5.1–0.5.4), pero las pantallas y diálogos no. → 0.5.5.
 2. **`npm run build` nunca se ha ejecutado.** Puede revelar errores que el typecheck no detecta
    (p. ej. límites cliente/servidor). → Paso 15.1 (o antes, en 0.5.5).
 3. `next/font/google` descarga Geist en build; detrás del proxy corporativo podría fallar en local
