@@ -2,7 +2,7 @@ import "server-only";
 import type { z } from "zod";
 import { db, type Tx } from "@/lib/db";
 import { UserError } from "@/lib/action-result";
-import { fromDbDate, toDbDate } from "@/lib/dates";
+import { fromDbDate, todayIso, toDbDate } from "@/lib/dates";
 import { round2, toNumber } from "@/lib/money";
 import { assertOwnedAccount } from "@/modules/accounts/service";
 import { accountDelta, counterpartDelta } from "@/modules/transactions/domain/ledger";
@@ -133,6 +133,7 @@ export async function liquidateCdt(userId: string, input: z.output<typeof liquid
     if (input.date < fromDbDate(cdt.cdt.startDate)) {
       throw new UserError("La fecha de liquidación no puede ser anterior a la apertura del CDT");
     }
+    if (input.date > todayIso()) throw new UserError("La fecha de liquidación no puede ser futura");
     const date = toDbDate(input.date);
     const base = { userId, accountId: cdt.id, date, source: "SYSTEM" as const };
 
