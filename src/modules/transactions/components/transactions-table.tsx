@@ -75,22 +75,21 @@ export function TransactionsTable({
           <Pencil />
         </Button>
       ) : null}
-      <ConfirmAction
-        title="¿Eliminar este movimiento?"
-        description={
-          row.isTrade
-            ? "También se eliminará la operación de inversión asociada."
-            : "El saldo de las cuentas involucradas se recalculará."
-        }
-        confirmLabel="Eliminar"
-        successMessage="Movimiento eliminado"
-        onConfirm={() => deleteTransactionAction({ id: row.id })}
-        trigger={
-          <Button variant="ghost" size="icon-sm" aria-label="Eliminar" className="text-expense">
-            <Trash2 />
-          </Button>
-        }
-      />
+      {/* Las operaciones de inversión se editan y borran desde Inversiones (valida las ventas). */}
+      {row.isTrade ? null : (
+        <ConfirmAction
+          title="¿Eliminar este movimiento?"
+          description="El saldo de las cuentas involucradas se recalculará."
+          confirmLabel="Eliminar"
+          successMessage="Movimiento eliminado"
+          onConfirm={() => deleteTransactionAction({ id: row.id })}
+          trigger={
+            <Button variant="ghost" size="icon-sm" aria-label="Eliminar" className="text-expense">
+              <Trash2 />
+            </Button>
+          }
+        />
+      )}
     </div>
   );
 

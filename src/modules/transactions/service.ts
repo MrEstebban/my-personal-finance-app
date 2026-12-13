@@ -67,6 +67,10 @@ export async function updateTransaction(userId: string, id: string, input: Trans
 }
 
 export async function deleteTransaction(userId: string, id: string) {
-  const deleted = await db.transaction.deleteMany({ where: { id, userId } });
-  if (!deleted.count) throw new UserError("El movimiento no existe");
+  const existing = await db.transaction.findFirst({ where: { id, userId }, select: { trade: { select: { id: true } } } });
+  if (!existing) throw new UserError("El movimiento no existe");
+  // Una operación de inversión se borra desde Inversiones: allí se valida que ninguna venta
+  // posterior quede vendiendo unidades que ya no se tienen.
+  if (existing.trade) throw new UserError("Este movimiento es una operación de inversión. Elimínala desde Inversiones.");
+  await db.transaction.delete({ where: { id } });
 }

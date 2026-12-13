@@ -124,6 +124,7 @@ function assertNoOversell(trades: TradeLike[], ticker: string) {
  *  DIVIDEND → YIELD (monto bruto − retención)
  */
 export async function saveTrade(userId: string, input: TradeData) {
+  if (input.date > todayIso()) throw new UserError("La fecha de la operación no puede ser futura");
   return db.$transaction(async (tx) => {
     const account = await assertOwnedAccount(tx, userId, input.accountId, ["BROKERAGE"]);
     const instrument = await tx.instrument.findFirst({ where: { id: input.instrumentId, userId } });
@@ -195,6 +196,7 @@ export async function deleteTrade(userId: string, tradeId: string) {
 // ───────────── Precios ─────────────
 
 export async function upsertPriceQuote(userId: string, input: z.output<typeof priceQuoteInput>) {
+  if (input.date > todayIso()) throw new UserError("La fecha del precio no puede ser futura");
   const instrument = await db.instrument.findFirst({ where: { id: input.instrumentId, userId } });
   if (!instrument) throw new UserError("El instrumento no existe");
   const date = toDbDate(input.date);
