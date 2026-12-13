@@ -226,12 +226,22 @@ function CreatePocketForm({
             />
           </Field>
         )}
-        <Field label="Fecha de apertura" htmlFor="pk-opening-date" error={form.errors.openingDate}>
+        <Field
+          label="Fecha de apertura"
+          htmlFor="pk-opening-date"
+          error={form.errors.openingDate}
+          hint="Si la cajita es antigua, pon la fecha real: la tasa se aplica desde ahí."
+        >
           <Input
             id="pk-opening-date"
             type="date"
             value={v.openingDate ?? ""}
-            onChange={(e) => set("openingDate", e.target.value)}
+            onChange={(e) => {
+              // Mientras la tasa no se haya cambiado a mano, su vigencia sigue a la apertura;
+              // si no, los días entre la apertura y la tasa no generarían intereses estimados.
+              if (v.rateFrom === v.openingDate) set("rateFrom", e.target.value);
+              set("openingDate", e.target.value);
+            }}
           />
         </Field>
       </div>

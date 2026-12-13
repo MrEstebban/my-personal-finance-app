@@ -122,7 +122,8 @@ export async function deletePocketRate(userId: string, rateId: string) {
 
 /**
  * Registra el rendimiento real que pagó la entidad (YIELD con signo).
- * Desde esta fecha arranca la siguiente estimación.
+ * Desde esta fecha arranca la siguiente estimación. Origen WEB: lo escribe el
+ * usuario (SYSTEM queda para lo que la app crea sola).
  */
 export async function registerPocketYield(userId: string, input: z.output<typeof registerPocketYieldInput>) {
   const pocket = await assertOwnedPocket(db, userId, input.pocketId);
@@ -134,7 +135,7 @@ export async function registerPocketYield(userId: string, input: z.output<typeof
       amount: input.amount,
       accountId: pocket.id,
       note: input.note ?? "Rendimientos de la cajita",
-      source: "SYSTEM",
+      source: "WEB",
     },
   });
   return { id: created.id };

@@ -57,13 +57,13 @@
 Las piezas 🟡 están en Git pero **no han sido revisadas a fondo ni probadas en el navegador** (las
 escribieron sub-agentes que se interrumpieron). Se revisan módulo por módulo en la Fase 0.5.
 
-**Verificación hecha el 2026-12-13 sobre TODO el árbol** (actualizada tras el paso 0.5.1):
+**Verificación hecha el 2026-12-13 sobre TODO el árbol** (actualizada tras el paso 0.5.2):
 
 | Chequeo | Resultado |
 |---|---|
 | `npx tsc --noEmit` (tras `npx next typegen`) | ✅ 0 errores |
 | `npx eslint src scripts` | ✅ sin problemas |
-| `npx vitest run` | ✅ 13 archivos, 161 pruebas pasan |
+| `npx vitest run` | ✅ 14 archivos, 166 pruebas pasan |
 | `npm run build` | ⬜ **nunca se ha ejecutado** |
 | Prueba manual en navegador (`npm run dev`) | ⬜ **nunca se ha hecho** |
 
@@ -419,7 +419,7 @@ Funciones que otros módulos (sobre todo Resumen/Tableros) deben consumir. **Man
 | transactions | `createTransaction(userId, input, {source?, recurringRuleId?})`, `updateTransaction`, `deleteTransaction`, `listTransactions(userId, filters)`, `exportTransactions`, `listRecentTransactions`, `listAccountTransactions`, `getTransaction` | ✅ |
 | categories | `listCategories`, `listCategoryOptions` | ✅ |
 | institutions | `listInstitutions` | ✅ |
-| pockets | `getPocketsOverview(userId)` → `{ pockets[{id,name,institution,balance,estimatedBalance,accruedYield,rateEa,goalAmount,goalDate,progressPct}], totalBalance, totalEstimated }`, `listPockets`, `getPocketDetail` | 🟡 |
+| pockets | `getPocketsOverview(userId)` → `{ pockets[{id,name,institution,balance,estimatedBalance,accruedYield,rateEa,goalAmount,goalDate,progressPct}], totalBalance, totalEstimated }`, `listPockets`, `getPocketDetail` | ✅ |
 | cdts | `listUpcomingMaturities(userId, withinDays=60)`, `getCdtsOverview(userId)` → `{activeCount,totalPrincipal,expectedNetInterest,accruedInterest}`, `listCdts` | 🟡 |
 | funds | `getFundsOverview(userId)` → `{ funds[{id,name,institution,balance,rateEa,lastSnapshotDate,yieldLast30d}], totalBalance }`, `listFunds`, `getFundDetail` | 🟡 |
 | investments | `getPositionsValueByAccount(userId, asOf?)` → `Map<accountId, valor>`; `getPositionsValueSeries(userId, monthEnds[])` → `Map<fecha, Map<accountId, valor>>`; `getPortfolio(userId)` | ⬜ (no existe `queries.ts`) |
@@ -453,7 +453,7 @@ Verificación estándar (en todos los pasos): `npx next typegen && npm run typec
 | Paso | Descripción | Estado |
 |---|---|---|
 | 0.5.1 | Revisar Movimientos y Configuración (componentes de auth, entidades, categorías). Corregir lo que no encaje. Commit `fix: revisión de movimientos y componentes de configuración`. | ✅ (ver detalle abajo) |
-| 0.5.2 | Revisar módulo **Cajitas** (`src/modules/pockets`, `src/app/(app)/cajitas`). Commit aparte. | ⬜ |
+| 0.5.2 | Revisar módulo **Cajitas** (`src/modules/pockets`, `src/app/(app)/cajitas`). Commit aparte. | ✅ (ver detalle abajo) |
 | 0.5.3 | Revisar módulo **Fondos** (`src/modules/funds`, `src/app/(app)/fondos`). Commit aparte. | ⬜ |
 | 0.5.4 | Revisar backend de **CDTs**, **Inversiones**, **TRM**, **Telegram** y dominio de **Recurrentes** (sin UI). Commit aparte por módulo. | ⬜ |
 | 0.5.5 | Crear una página temporal mínima `/resumen` (título + enlaces) para que el login no termine en 404, y hacer el **primer recorrido en navegador**: login, crear cuenta, registrar gasto, ver Movimientos, exportar CSV. Anotar bugs. | ⬜ |
@@ -473,6 +473,23 @@ Verificación estándar (en todos los pasos): `npx next typegen && npm run typec
   gestores de entidades y categorías, tabla de movimientos, exportación CSV.
 - Pendiente (no es de este paso): los componentes de Configuración aún no tienen página → Fase 8.
   Nada de esto se ha probado en el navegador todavía → 0.5.5 y 8.2.
+
+**Resultado de 0.5.2 (2026-12-13).** El módulo estaba bien construido; correcciones hechas:
+- Formulario "Nueva cajita": si se cambiaba la fecha de apertura a una fecha pasada, la tasa quedaba vigente
+  desde hoy y **no se estimaban intereses** de los días anteriores. Ahora la vigencia de la tasa sigue a la
+  fecha de apertura mientras el usuario no la cambie a mano (con texto de ayuda).
+- El rendimiento que registra el usuario quedaba con origen `SYSTEM` ("Automático"); ahora es `WEB`,
+  como define D-9 (el traslado de apertura sí sigue siendo `SYSTEM`, porque lo crea la app).
+- Tabla de movimientos de la cajita: ahora muestra cada monto en la moneda de su cuenta.
+- Pruebas nuevas para las series de las gráficas: `src/modules/pockets/domain/series.test.ts`.
+- **Prueba de humo contra la BD local** (script temporal, ya borrado): crear cajita con saldo y con traslado,
+  cambiar tasa, registrar rendimiento, listar, resumen, detalle y reglas (no borrar la única tasa ni una
+  cajita con movimientos). Cifras verificadas a mano: $1.000.000 por 60 días (30 al 9,25 % y 30 al 8,5 % E.A.)
+  → $14.075 estimados.
+- Sin cambios necesarios: dominio de estimación y metas, consultas, acciones, páginas, diálogos de tasa y
+  rendimiento, tarjetas, gráficas.
+- Observación para 0.5.5: los diálogos "Editar" viven dentro de menús desplegables (mismo patrón que en
+  Cuentas); confirmar en el navegador que abren y guardan bien.
 
 *Aceptación de la fase:* la app arranca con `npm run dev` y se puede iniciar sesión.
 *Verificación:* estándar + recorrido manual.
@@ -516,15 +533,15 @@ Verificación estándar (en todos los pasos): `npx next typegen && npm run typec
 | 3.8 | **Página Movimientos**: filtros (presets de fecha, rango, tipo, cuenta, categoría, entidad, origen, monto, búsqueda), totales, tabla (escritorio) / lista (celular), editar/eliminar, paginación | ✅ (sin prueba en navegador → 0.5.5) |
 | 3.9 | Exportar CSV (`/movimientos/exportar`) con los filtros actuales | ✅ (sin prueba en navegador → 0.5.5) |
 
-### Fase 4 — Cajitas 🟡
+### Fase 4 — Cajitas
 
 | Paso | Descripción | Estado |
 |---|---|---|
-| 4.1 | Dominio: tasa vigente, estimación diaria con cambios de tasa, metas, series (con pruebas) | 🟡 |
-| 4.2 | Servicio/acciones: crear (con saldo inicial o fondeo desde una cuenta), editar, tasas (agregar/borrar), registrar rendimiento, archivar/eliminar | 🟡 |
-| 4.3 | Consultas: `listPockets`, `getPocketsOverview`, `getPocketDetail` | 🟡 |
-| 4.4 | Página `/cajitas` (tarjetas con saldo, estimado, E.A., meta) y `/cajitas/[id]` (KPIs, gráfica, historial de tasas, movimientos) | 🟡 |
-| 4.5 | Prueba en navegador: crear cajita, cambiar tasa, registrar rendimiento, mover dinero | ⬜ |
+| 4.1 | Dominio: tasa vigente, estimación diaria con cambios de tasa, metas, series (con pruebas) | ✅ |
+| 4.2 | Servicio/acciones: crear (con saldo inicial o fondeo desde una cuenta), editar, tasas (agregar/borrar), registrar rendimiento, archivar/eliminar | ✅ |
+| 4.3 | Consultas: `listPockets`, `getPocketsOverview`, `getPocketDetail` | ✅ |
+| 4.4 | Página `/cajitas` (tarjetas con saldo, estimado, E.A., meta) y `/cajitas/[id]` (KPIs, gráfica, historial de tasas, movimientos) | ✅ |
+| 4.5 | Prueba en navegador: crear cajita, cambiar tasa, registrar rendimiento, mover dinero | ⬜ (servicio y consultas ya probados contra la BD local en 0.5.2) |
 
 ### Fase 5 — CDTs
 

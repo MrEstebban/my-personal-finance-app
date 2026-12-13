@@ -21,6 +21,7 @@ export function AccountTransactionsTable({ accountId, rows }: { accountId: strin
         {rows.map((t) => {
           const isMain = t.account.id === accountId;
           const delta = isMain ? accountDelta(t.type, t.amount) : counterpartDelta(t.amount, t.counterpartAmount);
+          const currency = isMain ? t.account.currency : (t.counterpartAccount?.currency ?? t.account.currency);
           const other = isMain ? t.counterpartAccount?.name : t.account.name;
           const detail =
             t.type === "TRANSFER" && other ? `${isMain ? "Hacia" : "Desde"} ${other}` : (t.category?.name ?? null);
@@ -35,7 +36,7 @@ export function AccountTransactionsTable({ accountId, rows }: { accountId: strin
                 {detail && t.note ? <p className="text-muted-foreground truncate text-xs">{t.note}</p> : null}
               </TableCell>
               <TableCell className="text-right">
-                <Amount value={delta} signed />
+                <Amount value={delta} currency={currency} signed />
               </TableCell>
             </TableRow>
           );
