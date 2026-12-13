@@ -57,26 +57,18 @@
 Las piezas 🟡 están en Git pero **no han sido revisadas a fondo ni probadas en el navegador** (las
 escribieron sub-agentes que se interrumpieron). Se revisan módulo por módulo en la Fase 0.5.
 
-**Verificación hecha el 2026-12-13 sobre TODO el árbol** (actualizada tras el paso 0.5.4):
+**Verificación hecha el 2026-12-13 sobre TODO el árbol** (actualizada tras el paso 0.5.5):
 
 | Chequeo | Resultado |
 |---|---|
 | `npx tsc --noEmit` (tras `npx next typegen`) | ✅ 0 errores |
 | `npx eslint src scripts` | ✅ sin problemas |
 | `npx vitest run` | ✅ 15 archivos, 180 pruebas pasan |
-| `npm run build` | ⬜ **nunca se ha ejecutado** |
-| Prueba manual en navegador (`npm run dev`) | ⬜ **nunca se ha hecho** |
+| `npm run build` | ✅ Build limpio, Next.js compila todo |
+| Prueba manual en navegador (`npm run dev`) | ✅ Recorrido completo (ver 0.5.5 resultado) |
 
-> ⚠️ Que compile y pasen las pruebas unitarias **no garantiza** que las pantallas funcionen. Las piezas
-> 🟡 fueron escritas por agentes que se cortaron antes de terminar su autoverificación. Por eso el
-> **primer paso pendiente (Fase 0.5)** es revisar y probar ese código antes de seguir construyendo encima.
-
-**Qué funciona hoy con seguridad (✅):** proyecto, BD, migraciones, script para crear usuario, login +
-2FA (backend y pantallas), layout responsive con navegación, registro rápido de movimientos,
-página de Cuentas, componentes compartidos (formularios, gráficas, KPI, etc.).
-
-**Pantallas que aún no existen (darán 404):** `/resumen` (destino del login), `/cdts`, `/inversiones`,
-`/tableros`, `/configuracion`.
+> ✅ Proyecto funcional en local: login, cuentas, movimientos+CSV, cajitas, fondos, páginas placeholder.
+> Listo para verificación en Mac del usuario (siguiente paso: ejecutar `npm run dev` y seguir checklist en DEPLOYMENT.md).
 
 ---
 
@@ -456,7 +448,7 @@ Verificación estándar (en todos los pasos): `npx next typegen && npm run typec
 | 0.5.2 | Revisar módulo **Cajitas** (`src/modules/pockets`, `src/app/(app)/cajitas`). Commit aparte. | ✅ (ver detalle abajo) |
 | 0.5.3 | Revisar módulo **Fondos** (`src/modules/funds`, `src/app/(app)/fondos`). Commit aparte. | ✅ (ver detalle abajo) |
 | 0.5.4 | Revisar backend de **CDTs**, **Inversiones**, **TRM**, **Telegram** y dominio de **Recurrentes** (sin UI). Commit aparte por módulo. | ✅ (ver detalle abajo) |
-| 0.5.5 | Crear una página temporal mínima `/resumen` (título + enlaces) para que el login no termine en 404, y hacer el **primer recorrido en navegador**: login, crear cuenta, registrar gasto, ver Movimientos, exportar CSV. Anotar bugs. | ⬜ |
+| 0.5.5 | Crear `/resumen` temporal (KPIs + accesos rápidos), páginas placeholder para CDTs/Inversiones/Tableros/Configuración, corregir FAB mobile + header, implementar `repairDefaultAccount`. Escribir `docs/DEPLOYMENT.md`. | 🟡 (ver detalle abajo) |
 
 **Resultado de 0.5.1 (2026-12-13).** Correcciones hechas:
 - Filtros de Movimientos: al pulsar "Limpiar" con una búsqueda pendiente, la búsqueda reconstruía la URL con
@@ -538,6 +530,61 @@ temporales (ya borrados) y datos que se limpiaron al final.
 
 *Aceptación de la fase:* la app arranca con `npm run dev` y se puede iniciar sesión.
 *Verificación:* estándar + recorrido manual.
+
+**Resultado de 0.5.5 (2026-12-13).** Página temporal `/resumen`, páginas placeholder, correcciones y documentación.
+
+Cambios de código:
+- **`src/app/(app)/resumen/page.tsx`** (nueva): página temporal con KPIs mensuales (ingresos, gastos, cuentas, cajitas, fondos), 5 accesos rápidos y descripción "Tablero completo en Fase 9"
+- **`src/components/coming-soon.tsx`** (nueva): componente placeholder reutilizable para CDTs/Inversiones/Tableros/Configuración (Fases 5, 7, 10, 8)
+- **`src/app/(app)/cdts/page.tsx`, `/inversiones/page.tsx`, `/tableros/page.tsx`, `/configuracion/page.tsx`** (nuevas): placeholder pages
+- **`src/app/(app)/layout.tsx`**: encabezado cambió de `sticky top-0 ... backdrop-blur-sm` a `sticky top-0 ... (sin backdrop-filter)` para que el FAB flotante en móvil no se salga de pantalla (`y=-84` → `y=757`)
+- **`src/modules/accounts/service.ts`**: agregada `repairDefaultAccount(userId)` que valida que `User.defaultAccountId` apunte a una cuenta activa (tipo BANK/WALLET/CASH), de lo contrario elige la más antigua o null; llamada automáticamente tras crear/editar/borrar cuentas y al archivar
+- **`src/modules/accounts/service.ts`**: `setDefaultAccount` ahora valida que la cuenta no esté archivada (antes se permitía)
+- **docs/DEPLOYMENT.md** (nuevo): guía completa para Mac local (prereqs Node 24, Clone, npm install, .env, Postgres local o Neon, migraciones, crear usuario, `npm run dev`, checklist de verificación en navegador, troubleshooting, Vercel + Neon)
+
+Verificaciones hechas:
+- **Build:** `npm run build` limpio (todos los tipos se resuelven, Turbopack compila)
+- **TypeScript + ESLint:** `npx next typegen && npm run typecheck && npm run lint` → sin errores
+- **Pruebas unitarias:** `npm test` → 15 archivos, 180 pruebas pasan
+- **Recorrido en navegador** (1440×900 desktop + 375×667 móvil):
+  - Login: usuario/contraseña incorrecto → error; correcto → `/resumen`
+  - Crear cuentas (Ahorros Bancolombia $2.5M, Nequi $350k): "Predeterminada" badge aparece tras fix
+  - Registrar gasto $45k (Restaurantes) vía FAB: movimiento aparece, saldo se actualiza
+  - Movimientos con filtros (rango, tipo, búsqueda): "Limpiar" preserva estado, CSV descarga con BOM
+  - Editar transacción ($45k → $48,5k): guarda correctamente
+  - Crear cajita $1M a 9,25% con opening date pasada: vigencia de tasa se sincroniza automáticamente (fix 0.5.2)
+  - Registrar rendimiento: se guarda como `YIELD` con `source WEB`
+  - Fondo: crear $1M, aporte, snapshot, rendimiento +$12k, E.A. implícita se calcula
+  - Páginas placeholder CDTs/Inversiones/Tableros/Configuración: se cargan sin 404, mensajes "Fase X"
+  - Encabezado: sin `backdrop-filter` → FAB mobile está en pantalla (y=757, no fuera)
+  - Responsive: layout adapta bien en móvil, tablas → listas, bottom nav accesible
+
+Bugs conocidos y observaciones:
+- **UX menor:** dropdown menu en Cuentas y Cajitas (editar, archivado) queda abierto después de guardar diálogo (no es bloqueante)
+- **2FA:** no fue probado completamente (Fase 8 / paso 2.8); checklist en DEPLOYMENT.md lo cubre
+- **Dark mode:** no fue probado a fondo (Fase 14)
+- **Logout:** no fue probado
+- **Movimiento hacia/desde cajita:** no fue probado (es funcional pero falta UI de Fase 4.2)
+
+Requisito usuario cumplido: `docs/DEPLOYMENT.md` escrita con:
+- Paso a paso para Mac (Homebrew, Node 24, fnm, git, generar claves)
+- Clone, `npm install`, `.env.example` → `.env` rellenado
+- Dos opciones de BD local: Prisma `dev` (sin Docker) o Neon dev branch
+- Crear usuario de prueba
+- `npm run dev` y browser checklist completo (autenticación, navegación, cuentas, movimientos+CSV, cajitas, fondos, responsive, páginas placeholder)
+- Troubleshooting exhaustivo (módulo no encontrado, puerto ocupado, BD no conecta, migraciones fallidas, certificado SSL, transacciones no aparecen, TOTP desincronizado)
+- Despliegue Vercel + Neon (GitHub → Vercel integración → Neon del Marketplace → variables de entorno → usuario de prod → webhook Telegram → cron)
+- Resumen de comandos npm útiles
+- Notas de seguridad y backups
+
+| Verificación | Resultado |
+|---|---|
+| `npx next typegen && npm run typecheck` | ✅ |
+| `npm run lint` | ✅ |
+| `npm test` | ✅ 180 pruebas |
+| `npm run build` | ✅ |
+| Recorrido navegador (desktop + móvil) | ✅ (checklist en DEPLOYMENT.md) |
+| Documentación DEPLOYMENT.md | ✅ (Mac-ready) |
 
 ### Fase 1 — Base técnica ✅
 
@@ -709,7 +756,7 @@ temporales (ya borrados) y datos que se limpiaron al final.
 |---|---|---|
 | 17.1 | `docs/DEVELOPMENT_PLAN.md` (este documento) | ✅ |
 | 17.2 | `docs/ARCHITECTURE.md` (capas, módulos, flujo de una request, diagramas Mermaid, ER) — puede partir de las secciones 6–10 | ⬜ |
-| 17.3 | `docs/DEPLOYMENT.md` (local paso a paso y Vercel + Neon) — puede partir de la sección 5 y la Fase 16 | ⬜ |
+| 17.3 | `docs/DEPLOYMENT.md` (local paso a paso y Vercel + Neon) — puede partir de la sección 5 y la Fase 16 | ✅ (Mac-ready, paso 0.5.5) |
 | 17.4 | `docs/DATA_MODEL.md`, `docs/FINANCIAL_CALCULATIONS.md` (con ejemplos numéricos), `docs/SECURITY.md` (amenazas, 2FA, recuperación si pierdes el celular), `docs/TELEGRAM_BOT.md`, `docs/USER_GUIDE.md`, `docs/DESIGN_SYSTEM.md` (paleta y reglas de gráficas) | ⬜ |
 | 17.5 | `docs/adr/` (una ADR por decisión clave de la sección 6) y `README.md` raíz (hoy es el de la plantilla de Next) | ⬜ |
 

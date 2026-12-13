@@ -5,6 +5,7 @@ import { db, type Tx } from "@/lib/db";
 import { UserError } from "@/lib/action-result";
 import { toDbDate } from "@/lib/dates";
 import { round2 } from "@/lib/money";
+import { BASIC_ACCOUNT_TYPES } from "@/modules/transactions/domain/ledger";
 import { ledgerDeltas } from "./queries";
 import type { accountInput, adjustBalanceInput, updateAccountInput } from "./schemas";
 
@@ -34,9 +35,25 @@ export async function createAccount(userId: string, input: z.output<typeof accou
   const account = await db.account.create({
     data: { ...input, userId, openingDate: toDbDate(input.openingDate) },
   });
-  // La primera cuenta queda como predeterminada para registro rápido y Telegram.
-  await db.user.updateMany({ where: { id: userId, defaultAccountId: null }, data: { defaultAccountId: account.id } });
+  // La primera cuenta (o la primera tras perder la predeterminada) queda como predeterminada.
+  await repairDefaultAccount(userId);
   return { id: account.id };
+}
+
+/**
+ * Garantiza que `User.defaultAccountId` apunte a una cuenta propia activa de tipo
+ * banco, billetera o efectivo (no hay llave foránea: si se borra o archiva esa
+ * cuenta, el valor quedaría colgando). Si no es válida, elige la más antigua o null.
+ */
+export async function repairDefaultAccount(userId: string) {
+  const user = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { defaultAccountId: true } });
+  const where = { userId, archived: false, type: { in: [...BASIC_ACCOUNT_TYPES] } };
+  if (user.defaultAccountId) {
+    const valid = await db.account.count({ where: { ...where, id: user.defaultAccountId } });
+    if (valid) return;
+  }
+  const fallback = await db.account.findFirst({ where, orderBy: { createdAt: "asc" }, select: { id: true } });
+  await db.user.update({ where: { id: userId }, data: { defaultAccountId: fallback?.id ?? null } });
 }
 
 export async function updateAccount(userId: string, input: z.output<typeof updateAccountInput>) {
@@ -49,6 +66,7 @@ export async function updateAccount(userId: string, input: z.output<typeof updat
 export async function setAccountArchived(userId: string, accountId: string, archived: boolean) {
   await assertOwnedAccount(db, userId, accountId);
   await db.account.update({ where: { id: accountId }, data: { archived } });
+  await repairDefaultAccount(userId);
 }
 
 /** Solo se puede borrar una cuenta sin movimientos; si tiene historia, se archiva. */
@@ -59,6 +77,7 @@ export async function deleteAccount(userId: string, accountId: string) {
   });
   if (used) throw new UserError("La cuenta tiene movimientos. Archívala en lugar de borrarla.");
   await db.account.delete({ where: { id: accountId } });
+  await repairDefaultAccount(userId);
 }
 
 /**
@@ -86,6 +105,7 @@ export async function adjustBalance(userId: string, input: z.output<typeof adjus
 }
 
 export async function setDefaultAccount(userId: string, accountId: string) {
-  await assertOwnedAccount(db, userId, accountId);
+  const account = await assertOwnedAccount(db, userId, accountId, [...BASIC_ACCOUNT_TYPES]);
+  if (account.archived) throw new UserError("No puedes usar una cuenta archivada por defecto");
   await db.user.update({ where: { id: userId }, data: { defaultAccountId: accountId } });
 }

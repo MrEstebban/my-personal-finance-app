@@ -20,7 +20,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     <div className="flex min-h-dvh">
       <AppSidebar displayName={user.displayName} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="bg-background/85 sticky top-0 z-30 flex items-center justify-between gap-3 border-b px-4 py-3 backdrop-blur lg:px-8">
+        {/* Sin backdrop-filter: haría del header el contenedor de los elementos `fixed`
+            (el botón flotante "+" del celular quedaría fuera de la pantalla). */}
+        <header className="bg-background sticky top-0 z-30 flex items-center justify-between gap-3 border-b px-4 py-3 lg:px-8">
           <p className="font-semibold lg:hidden">Mis Finanzas</p>
           <div className="ml-auto">
             <QuickAdd accounts={accounts} categories={categories} defaultAccountId={user.defaultAccountId} />
