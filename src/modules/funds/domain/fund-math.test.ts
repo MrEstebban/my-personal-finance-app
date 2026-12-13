@@ -6,6 +6,7 @@ import {
   ledgerBalanceAt,
   movementDelta,
   netContributions,
+  outOfSyncSnapshots,
   periodReturn,
   snapshotYield,
   type FundMovement,
@@ -172,5 +173,33 @@ describe("netContributions", () => {
       mv({ id: "y", date: "2026-02-28", amount: 5_000, type: "YIELD", incoming: false }),
     ];
     expect(netContributions(movements, "2026-01-31", "2026-02-28")).toBe(200_000);
+  });
+});
+
+describe("outOfSyncSnapshots", () => {
+  const opening = { balance: 1_000_000, date: "2026-01-01" };
+  const snapshots = [
+    { date: "2026-01-31", balance: 1_010_000 },
+    { date: "2026-02-28", balance: 1_120_000 },
+  ];
+  // Libro cuadrado: rendimiento de enero, aporte y rendimiento de febrero.
+  const synced = [
+    mv({ id: "y1", date: "2026-01-31", amount: 10_000, type: "YIELD", incoming: false }),
+    mv({ id: "a1", date: "2026-02-10", amount: 100_000 }),
+    mv({ id: "y2", date: "2026-02-28", amount: 10_000, type: "YIELD", incoming: false }),
+  ];
+
+  it("sin descuadres cuando el libro coincide con cada extracto", () => {
+    expect(outOfSyncSnapshots(opening, synced, snapshots)).toEqual([]);
+  });
+
+  it("detecta un aporte registrado después con fecha anterior a los extractos", () => {
+    const late = [...synced, mv({ id: "a0", date: "2026-01-15", amount: 50_000 })];
+    expect(outOfSyncSnapshots(opening, late, snapshots)).toEqual(["2026-01-31", "2026-02-28"]);
+  });
+
+  it("tolera diferencias de centavos por redondeo", () => {
+    const cents = [...synced, mv({ id: "c", date: "2026-02-20", amount: 0.4, type: "ADJUSTMENT", incoming: false })];
+    expect(outOfSyncSnapshots(opening, cents, snapshots)).toEqual([]);
   });
 });

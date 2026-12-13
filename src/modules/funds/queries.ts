@@ -19,6 +19,7 @@ import {
   impliedEaBetween,
   ledgerBalanceAt,
   netContributions,
+  outOfSyncSnapshots,
   periodReturn,
   type FundMovement,
 } from "./domain/fund-math";
@@ -79,6 +80,7 @@ export type FundCardData = {
   name: string;
   fundName: string | null;
   notes: string | null;
+  archived: boolean;
   currency: "COP" | "USD";
   institution: AccountSummary["institution"];
   riskProfile: RiskProfile;
@@ -88,19 +90,21 @@ export type FundCardData = {
   rateEa: number | null;
   yieldLast30d: number;
   totalYield: number;
+  /** El libro no cuadra con algún extracto: hay que recalcular rendimientos. */
+  outOfSync: boolean;
 };
 
-/** Fondos activos con su saldo contable, último extracto y rendimientos. */
-export async function listFunds(userId: string): Promise<FundCardData[]> {
+/** Fondos (activos por defecto) con su saldo contable, último extracto y rendimientos. */
+export async function listFunds(userId: string, options: { includeArchived?: boolean } = {}): Promise<FundCardData[]> {
   const today = todayIso();
-  const accounts = await listAccounts(userId, { types: ["FUND"] });
+  const accounts = await listAccounts(userId, { types: ["FUND"], includeArchived: options.includeArchived });
   const ids = accounts.map((a) => a.id);
   if (!ids.length) return [];
 
   const [details, movementsByFund] = await Promise.all([
     db.fundDetails.findMany({
       where: { accountId: { in: ids } },
-      include: { snapshots: { orderBy: { date: "desc" }, take: 2 } },
+      include: { snapshots: { orderBy: { date: "asc" }, select: { date: true, balance: true, rateEa: true } } },
     }),
     loadMovementsByFund(db, userId, ids),
   ]);
@@ -110,19 +114,19 @@ export async function listFunds(userId: string): Promise<FundCardData[]> {
   return accounts.map((a) => {
     const d = detailsById.get(a.id);
     const movements = movementsByFund.get(a.id) ?? [];
-    const snapshots: SnapshotLite[] = (d?.snapshots ?? [])
-      .map((s) => ({
-        date: fromDbDate(s.date),
-        balance: toNumber(s.balance),
-        rateEa: s.rateEa === null ? null : toNumber(s.rateEa),
-      }))
-      .reverse();
+    const snapshots: SnapshotLite[] = (d?.snapshots ?? []).map((s) => ({
+      date: fromDbDate(s.date),
+      balance: toNumber(s.balance),
+      rateEa: s.rateEa === null ? null : toNumber(s.rateEa),
+    }));
     const yields = movements.filter((m) => m.type === "YIELD" && m.date <= today);
+    const opening = { balance: a.openingBalance, date: a.openingDate };
     return {
       id: a.id,
       name: a.name,
       fundName: d?.fundName ?? null,
       notes: a.notes,
+      archived: a.archived,
       currency: a.currency,
       institution: a.institution,
       riskProfile: d?.riskProfile ?? "MODERATE",
@@ -132,6 +136,7 @@ export async function listFunds(userId: string): Promise<FundCardData[]> {
       rateEa: latestRate(snapshots, movements),
       yieldLast30d: round2(yields.filter((m) => m.date > since).reduce((s, m) => s + m.amount, 0)),
       totalYield: round2(yields.reduce((s, m) => s + m.amount, 0)),
+      outOfSync: outOfSyncSnapshots(opening, movements, snapshots).length > 0,
     };
   });
 }
@@ -246,6 +251,8 @@ export async function getFundDetail(userId: string, fundId: string) {
     annualFeePct: details.annualFeePct === null ? null : toNumber(details.annualFeePct),
     snapshots,
     latest,
+    /** Fechas de extractos con los que el libro no cuadra (vacío = todo bien). */
+    outOfSyncDates: outOfSyncSnapshots(opening, movements, snapshots),
     rateEa: latestRate(snapshots, movements),
     totalYield: round2(movements.filter((m) => m.type === "YIELD").reduce((s, m) => s + m.amount, 0)),
     balanceSeries,

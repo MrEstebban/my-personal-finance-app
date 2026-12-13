@@ -99,6 +99,22 @@ export function impliedEaBetween(
   return (Math.pow(1 + returnPct / 100, DAYS_PER_YEAR / days) - 1) * 100;
 }
 
+/**
+ * Extractos con los que el libro ya no cuadra (saldo contable a su fecha ≠ saldo
+ * del extracto). Pasa si, después de guardar un extracto, se registra o borra un
+ * aporte/retiro con fecha anterior. Se corrige recalculando los rendimientos.
+ * Tolerancia de 1 peso por redondeos.
+ */
+export function outOfSyncSnapshots(
+  opening: { balance: number; date: IsoDate },
+  movements: FundMovement[],
+  snapshots: readonly { date: IsoDate; balance: number }[],
+): IsoDate[] {
+  return snapshots
+    .filter((s) => Math.abs(ledgerBalanceAt(opening, movements, s.date) - s.balance) >= 1)
+    .map((s) => s.date);
+}
+
 /** Costo estimado de la comisión de administración (sobre el saldo actual). */
 export function feeCostEstimate(balance: number, annualFeePct: number | null): { yearly: number; monthly: number } | null {
   if (annualFeePct === null || balance <= 0) return null;

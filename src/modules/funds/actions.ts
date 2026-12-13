@@ -1,5 +1,6 @@
 "use server";
 
+import { z } from "zod";
 import { authedAction } from "@/lib/action";
 import { deleteSnapshotInput, fundInput, fundSnapshotInput, updateFundInput } from "./schemas";
 import * as service from "./service";
@@ -14,4 +15,17 @@ export const saveFundSnapshotAction = authedAction(fundSnapshotInput, (input, us
 
 export const deleteFundSnapshotAction = authedAction(deleteSnapshotInput, ({ snapshotId }, user) =>
   service.deleteFundSnapshot(user.id, snapshotId),
+);
+
+export const resyncFundAction = authedAction(z.object({ id: z.string() }), ({ id }, user) =>
+  service.resyncFund(user.id, id),
+);
+
+export const archiveFundAction = authedAction(
+  z.object({ id: z.string(), archived: z.boolean() }),
+  ({ id, archived }, user) => service.setFundArchived(user.id, id, archived),
+);
+
+export const deleteFundAction = authedAction(z.object({ id: z.string() }), ({ id }, user) =>
+  service.deleteFund(user.id, id),
 );

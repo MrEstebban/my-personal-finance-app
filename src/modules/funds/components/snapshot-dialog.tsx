@@ -9,7 +9,7 @@ import { Field } from "@/components/forms/field";
 import { MoneyInput } from "@/components/forms/money-input";
 import { useFormAction } from "@/hooks/use-form-action";
 import { formatMoney } from "@/lib/money";
-import { DecimalInput } from "@/modules/investments/components/decimal-input";
+import { DecimalInput } from "@/components/forms/decimal-input";
 import { saveFundSnapshotAction } from "../actions";
 import { fundSnapshotInput } from "../schemas";
 

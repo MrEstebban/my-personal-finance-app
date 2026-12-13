@@ -14,8 +14,8 @@ import { requireUser } from "@/modules/auth/session";
 import { listAccountOptions } from "@/modules/accounts/queries";
 import { listInstitutions } from "@/modules/institutions/service";
 import { listAccountTransactions } from "@/modules/transactions/queries";
+import { AccountTransactionsList } from "@/modules/transactions/components/account-transactions-list";
 import { getPocketDetail } from "@/modules/pockets/queries";
-import { AccountTransactionsTable } from "@/modules/pockets/components/account-transactions-table";
 import { GoalBar } from "@/modules/pockets/components/goal-bar";
 import { PocketActions } from "@/modules/pockets/components/pocket-actions";
 import { PocketQuickActions } from "@/modules/pockets/components/pocket-card";
@@ -177,11 +177,11 @@ export default async function PocketDetailPage({ params }: PageProps<"/cajitas/[
           </CardAction>
         </CardHeader>
         <CardContent>
-          {transactions.length ? (
-            <AccountTransactionsTable accountId={pocket.id} rows={transactions} />
-          ) : (
-            <p className="text-muted-foreground text-sm">Esta cajita aún no tiene movimientos.</p>
-          )}
+          <AccountTransactionsList
+            accountId={pocket.id}
+            rows={transactions}
+            emptyText="Esta cajita aún no tiene movimientos."
+          />
         </CardContent>
       </Card>
     </>

@@ -28,7 +28,8 @@ import { listInstitutions } from "@/modules/institutions/service";
 import { MoveMoneyDialog } from "@/modules/transactions/components/move-money-dialog";
 import { feeCostEstimate } from "@/modules/funds/domain/fund-math";
 import { getFundDetail, suggestSnapshotDate } from "@/modules/funds/queries";
-import { AccountTransactionList } from "@/modules/funds/components/account-transaction-list";
+import { AccountTransactionsList } from "@/modules/transactions/components/account-transactions-list";
+import { FundManageActions, FundSyncAlert } from "@/modules/funds/components/fund-admin";
 import { FundBalanceChart, FundRateChart } from "@/modules/funds/components/fund-charts";
 import { FundFormDialog } from "@/modules/funds/components/fund-form-dialog";
 import { RiskBadge } from "@/modules/funds/components/risk-badge";
@@ -76,6 +77,7 @@ export default async function FundDetailPage({ params }: PageProps<"/fondos/[id]
           <span className="flex flex-wrap items-center gap-2">
             {account.institution?.name ?? "Sin entidad"}
             {fund.fundName ? ` · ${fund.fundName}` : ""}
+            {account.archived ? " · Archivado" : ""}
             <RiskBadge profile={fund.riskProfile} />
           </span>
         }
@@ -121,9 +123,12 @@ export default async function FundDetailPage({ params }: PageProps<"/fondos/[id]
                 </Button>
               }
             />
+            <FundManageActions fund={{ id: account.id, name: account.name, archived: account.archived }} />
           </>
         }
       />
+
+      <FundSyncAlert fundId={account.id} dates={fund.outOfSyncDates} />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard
@@ -228,7 +233,11 @@ export default async function FundDetailPage({ params }: PageProps<"/fondos/[id]
             <CardTitle>Movimientos</CardTitle>
           </CardHeader>
           <CardContent>
-            <AccountTransactionList accountId={account.id} rows={fund.transactions} />
+            <AccountTransactionsList
+              accountId={account.id}
+              rows={fund.transactions}
+              transferLabels={{ in: "Aporte desde", out: "Retiro hacia" }}
+            />
           </CardContent>
         </Card>
       </div>

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowDownToLine, ArrowUpFromLine, Eye, FileText, LineChart, PiggyBank, Plus, Sparkles, Wallet } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Eye, FileText, LineChart, PiggyBank, Plus, Sparkles, TriangleAlert, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Amount } from "@/components/amount";
@@ -23,11 +23,13 @@ export const metadata: Metadata = { title: "Fondos" };
 
 export default async function FundsPage() {
   const user = await requireUser();
-  const [funds, institutions, accounts] = await Promise.all([
-    listFunds(user.id),
+  const [allFunds, institutions, accounts] = await Promise.all([
+    listFunds(user.id, { includeArchived: true }),
     listInstitutions(user.id),
     listAccountOptions(user.id),
   ]);
+  const funds = allFunds.filter((f) => !f.archived);
+  const archived = allFunds.filter((f) => f.archived);
   const institutionChoices = institutions.map((i) => ({ id: i.id, name: i.name, color: i.color }));
   const totalBalance = funds.reduce((s, f) => s + f.balance, 0);
   const yieldLastMonth = funds.reduce((s, f) => s + f.yieldLast30d, 0);
@@ -129,6 +131,18 @@ export default async function FundsPage() {
                         </dd>
                       </div>
                     </dl>
+                    {fund.outOfSync ? (
+                      <p className="bg-accent text-accent-foreground flex items-start gap-2 rounded-lg px-3 py-2 text-xs">
+                        <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                        <span>
+                          El saldo no cuadra con un extracto.{" "}
+                          <Link href={`/fondos/${fund.id}`} className="font-medium underline">
+                            Abre el detalle para recalcular
+                          </Link>
+                          .
+                        </span>
+                      </p>
+                    ) : null}
                     <div className="flex flex-wrap gap-2">
                       <SnapshotDialog
                         fund={{ id: fund.id, name: fund.name, balance: fund.balance }}
@@ -174,6 +188,25 @@ export default async function FundsPage() {
           </div>
         </>
       )}
+
+      {archived.length ? (
+        <section className="mt-8">
+          <h2 className="text-muted-foreground mb-3 text-sm font-medium">Archivados</h2>
+          <Card>
+            <CardContent className="divide-y">
+              {archived.map((fund) => (
+                <div key={fund.id} className="flex items-center justify-between gap-3 py-3 opacity-70 first:pt-0 last:pb-0">
+                  <Link href={`/fondos/${fund.id}`} className="truncate hover:underline">
+                    {fund.name}
+                    <span className="text-muted-foreground"> · {fund.institution?.name ?? "Sin entidad"}</span>
+                  </Link>
+                  <Amount value={fund.balance} currency={fund.currency} />
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </section>
+      ) : null}
     </>
   );
 }

@@ -14,7 +14,7 @@ import { InstitutionSelect, type InstitutionChoice } from "@/components/forms/in
 import { useFormAction } from "@/hooks/use-form-action";
 import { todayIso } from "@/lib/dates";
 import { cn } from "@/lib/utils";
-import { DecimalInput } from "@/modules/investments/components/decimal-input";
+import { DecimalInput } from "@/components/forms/decimal-input";
 import { createFundAction, updateFundAction } from "../actions";
 import { fundInput, RISK_PROFILE_LABELS, RISK_PROFILES, updateFundInput, type RiskProfileValue } from "../schemas";
 

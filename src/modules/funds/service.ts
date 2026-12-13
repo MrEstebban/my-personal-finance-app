@@ -2,7 +2,7 @@ import "server-only";
 import type { z } from "zod";
 import { db, type Tx } from "@/lib/db";
 import { UserError } from "@/lib/action-result";
-import { fromDbDate, toDbDate } from "@/lib/dates";
+import { fromDbDate, todayIso, toDbDate } from "@/lib/dates";
 import { round2, toNumber } from "@/lib/money";
 import { assertOwnedAccount, assertOwnedInstitution } from "@/modules/accounts/service";
 import { computeSnapshotYields, ledgerBalanceAt } from "./domain/fund-math";
@@ -24,6 +24,7 @@ export async function createFund(userId: string, input: z.output<typeof fundInpu
     const byTransfer = input.openingMode === "transfer";
     if (byTransfer) {
       const funding = await assertOwnedAccount(tx, userId, input.fundingAccountId!);
+      if (funding.archived) throw new UserError("La cuenta de origen está archivada");
       if (funding.currency !== "COP") throw new UserError("La cuenta de origen debe estar en pesos (COP)");
     }
     const account = await tx.account.create({
@@ -51,6 +52,7 @@ export async function createFund(userId: string, input: z.output<typeof fundInpu
           accountId: input.fundingAccountId!,
           counterpartAccountId: account.id,
           note: `Apertura de ${input.name}`,
+          source: "SYSTEM",
         },
       });
     }
@@ -138,6 +140,7 @@ export async function saveFundSnapshot(userId: string, input: z.output<typeof fu
     if (input.date < fromDbDate(account.openingDate)) {
       throw new UserError("La fecha del extracto no puede ser anterior a la apertura del fondo");
     }
+    if (input.date > todayIso()) throw new UserError("La fecha del extracto no puede ser futura");
     const lookupDate = input.originalDate ?? input.date;
     const existing = await tx.fundSnapshot.findUnique({
       where: { fundId_date: { fundId: input.fundId, date: toDbDate(lookupDate) } },
@@ -178,5 +181,43 @@ export async function deleteFundSnapshot(userId: string, snapshotId: string) {
     if (snapshot.yieldTransactionId) await tx.transaction.delete({ where: { id: snapshot.yieldTransactionId } });
     await tx.fundSnapshot.delete({ where: { id: snapshot.id } });
     await syncSnapshotYields(tx, userId, snapshot.fundId);
+  });
+}
+
+/**
+ * Vuelve a cuadrar el libro con todos los extractos. Se ofrece en la UI cuando se
+ * detecta un descuadre (p. ej. un aporte registrado después con fecha anterior).
+ */
+export async function resyncFund(userId: string, fundId: string) {
+  await db.$transaction(async (tx) => {
+    await assertOwnedFund(tx, userId, fundId);
+    await syncSnapshotYields(tx, userId, fundId);
+  });
+}
+
+export async function setFundArchived(userId: string, fundId: string, archived: boolean) {
+  await assertOwnedFund(db, userId, fundId);
+  await db.account.update({ where: { id: fundId }, data: { archived } });
+}
+
+/**
+ * Solo se borra un fondo sin aportes ni retiros; si tiene historia, se archiva.
+ * Los extractos y sus rendimientos se borran con él.
+ */
+export async function deleteFund(userId: string, fundId: string) {
+  await db.$transaction(async (tx) => {
+    await assertOwnedFund(tx, userId, fundId);
+    const snapshotYieldIds = (
+      await tx.fundSnapshot.findMany({ where: { fundId }, select: { yieldTransactionId: true } })
+    ).flatMap((s) => (s.yieldTransactionId ? [s.yieldTransactionId] : []));
+    const otherMovements = await tx.transaction.count({
+      where: {
+        OR: [{ accountId: fundId }, { counterpartAccountId: fundId }],
+        id: { notIn: snapshotYieldIds },
+      },
+    });
+    if (otherMovements) throw new UserError("El fondo tiene aportes o retiros. Archívalo en lugar de borrarlo.");
+    // La cuenta arrastra en cascada detalle, extractos y sus rendimientos.
+    await tx.account.delete({ where: { id: fundId } });
   });
 }

@@ -57,13 +57,13 @@
 Las piezas 🟡 están en Git pero **no han sido revisadas a fondo ni probadas en el navegador** (las
 escribieron sub-agentes que se interrumpieron). Se revisan módulo por módulo en la Fase 0.5.
 
-**Verificación hecha el 2026-12-13 sobre TODO el árbol** (actualizada tras el paso 0.5.2):
+**Verificación hecha el 2026-12-13 sobre TODO el árbol** (actualizada tras el paso 0.5.3):
 
 | Chequeo | Resultado |
 |---|---|
 | `npx tsc --noEmit` (tras `npx next typegen`) | ✅ 0 errores |
 | `npx eslint src scripts` | ✅ sin problemas |
-| `npx vitest run` | ✅ 14 archivos, 166 pruebas pasan |
+| `npx vitest run` | ✅ 14 archivos, 169 pruebas pasan |
 | `npm run build` | ⬜ **nunca se ha ejecutado** |
 | Prueba manual en navegador (`npm run dev`) | ⬜ **nunca se ha hecho** |
 
@@ -338,7 +338,7 @@ src/
   components/
     ui/                 shadcn (no editar a mano salvo necesidad)
     layout/             sidebar, mobile-nav, nav-items (agregar secciones aquí), page-header
-    forms/              Field, MoneyInput, AccountSelect, CategorySelect, InstitutionSelect
+    forms/              Field, MoneyInput, DecimalInput, AccountSelect, CategorySelect, InstitutionSelect
     charts/             palette.ts, TimeSeriesChart, DonutChart, ChartTooltip/ChartLegend
     amount.tsx stat-card.tsx empty-state.tsx confirm-action.tsx category-icon.tsx
   hooks/use-form-action.ts
@@ -421,7 +421,7 @@ Funciones que otros módulos (sobre todo Resumen/Tableros) deben consumir. **Man
 | institutions | `listInstitutions` | ✅ |
 | pockets | `getPocketsOverview(userId)` → `{ pockets[{id,name,institution,balance,estimatedBalance,accruedYield,rateEa,goalAmount,goalDate,progressPct}], totalBalance, totalEstimated }`, `listPockets`, `getPocketDetail` | ✅ |
 | cdts | `listUpcomingMaturities(userId, withinDays=60)`, `getCdtsOverview(userId)` → `{activeCount,totalPrincipal,expectedNetInterest,accruedInterest}`, `listCdts` | 🟡 |
-| funds | `getFundsOverview(userId)` → `{ funds[{id,name,institution,balance,rateEa,lastSnapshotDate,yieldLast30d}], totalBalance }`, `listFunds`, `getFundDetail` | 🟡 |
+| funds | `getFundsOverview(userId)` → `{ funds[{id,name,institution,balance,rateEa,lastSnapshotDate,yieldLast30d}], totalBalance }`, `listFunds`, `getFundDetail` | ✅ |
 | investments | `getPositionsValueByAccount(userId, asOf?)` → `Map<accountId, valor>`; `getPositionsValueSeries(userId, monthEnds[])` → `Map<fecha, Map<accountId, valor>>`; `getPortfolio(userId)` | ⬜ (no existe `queries.ts`) |
 | fx | `getRateAsOf(userId, currency, date?)`, `listRates`, `listRecentRates` | 🟡 |
 | telegram | `listTelegramLinks`, `isTelegramBotConfigured`, `getTelegramBotUsername`, `sendCdtReminders`, `handleWebhookUpdate` | 🟡 |
@@ -454,7 +454,7 @@ Verificación estándar (en todos los pasos): `npx next typegen && npm run typec
 |---|---|---|
 | 0.5.1 | Revisar Movimientos y Configuración (componentes de auth, entidades, categorías). Corregir lo que no encaje. Commit `fix: revisión de movimientos y componentes de configuración`. | ✅ (ver detalle abajo) |
 | 0.5.2 | Revisar módulo **Cajitas** (`src/modules/pockets`, `src/app/(app)/cajitas`). Commit aparte. | ✅ (ver detalle abajo) |
-| 0.5.3 | Revisar módulo **Fondos** (`src/modules/funds`, `src/app/(app)/fondos`). Commit aparte. | ⬜ |
+| 0.5.3 | Revisar módulo **Fondos** (`src/modules/funds`, `src/app/(app)/fondos`). Commit aparte. | ✅ (ver detalle abajo) |
 | 0.5.4 | Revisar backend de **CDTs**, **Inversiones**, **TRM**, **Telegram** y dominio de **Recurrentes** (sin UI). Commit aparte por módulo. | ⬜ |
 | 0.5.5 | Crear una página temporal mínima `/resumen` (título + enlaces) para que el login no termine en 404, y hacer el **primer recorrido en navegador**: login, crear cuenta, registrar gasto, ver Movimientos, exportar CSV. Anotar bugs. | ⬜ |
 
@@ -490,6 +490,30 @@ Verificación estándar (en todos los pasos): `npx next typegen && npm run typec
   rendimiento, tarjetas, gráficas.
 - Observación para 0.5.5: los diálogos "Editar" viven dentro de menús desplegables (mismo patrón que en
   Cuentas); confirmar en el navegador que abren y guardan bien.
+
+**Resultado de 0.5.3 (2026-12-13).** El núcleo (cada extracto genera un `YIELD` por la diferencia y editar
+un extracto intermedio reajusta los siguientes) estaba bien. Correcciones y agregados:
+- **Descuadre silencioso:** si después de guardar un extracto se registraba (o borraba) un aporte/retiro con
+  fecha anterior, el libro dejaba de cuadrar con el extracto sin que nada lo indicara. Ahora se detecta
+  (`outOfSyncSnapshots` en el dominio, con pruebas), se muestra un aviso en la tarjeta y en el detalle, y el
+  botón **"Recalcular rendimientos"** (`resyncFund`) vuelve a cuadrar todo. Decisión: detección + botón
+  explícito en vez de que el módulo de movimientos llame a fondos (mantiene los módulos desacoplados).
+- **Archivar / restaurar / eliminar fondos** (no existía). Eliminar solo si no tiene aportes ni retiros (los
+  extractos y sus rendimientos se borran con él). `/fondos` muestra una sección "Archivados";
+  `getFundsOverview` sigue excluyéndolos.
+- No se aceptan extractos con fecha futura.
+- Consistencia con Cajitas: el traslado de apertura queda como `SYSTEM` y se valida que la cuenta de origen
+  no esté archivada.
+- Código compartido: `DecimalInput` pasó a `src/components/forms/decimal-input.tsx` (antes Fondos dependía del
+  módulo de Inversiones) y la lista de movimientos de una cuenta quedó en un solo componente,
+  `src/modules/transactions/components/account-transactions-list.tsx`, usado por Cajitas y Fondos (se
+  eliminaron las dos copias).
+- **Prueba de humo contra la BD local** (script temporal, ya borrado): crear fondos (con traslado y con saldo),
+  dos extractos (rendimientos 8.000 y 12.000), editar el primero (→ 10.000 y 10.000), aporte tardío →
+  descuadre detectado → recalcular (→ −40.000 y 10.000, saldo igual al extracto), fecha futura rechazada,
+  borrar con aportes rechazado, borrar sin aportes permitido, archivado fuera del resumen.
+- Sin cambios necesarios: esquemas, gráficas (saldo y E.A. en gráficas separadas), tabla y diálogo de
+  extractos, insignia de riesgo, formulario de fondo.
 
 *Aceptación de la fase:* la app arranca con `npm run dev` y se puede iniciar sesión.
 *Verificación:* estándar + recorrido manual.
@@ -555,15 +579,15 @@ Verificación estándar (en todos los pasos): `npx next typegen && npm run typec
 | 5.6 | Diálogo **Liquidar**: destino (cuenta o cajita), fecha, interés y retención pre-llenados y editables, total a recibir, opción de renovar | ⬜ |
 | 5.7 | Prueba en navegador: crear CDT → liquidar hacia una cajita → verificar saldos y movimientos → revertir | ⬜ |
 
-### Fase 6 — Fondos (FIC) 🟡
+### Fase 6 — Fondos (FIC)
 
 | Paso | Descripción | Estado |
 |---|---|---|
-| 6.1 | Dominio: rendimiento por extracto, E.A. implícita, costo de comisión (con pruebas) | 🟡 |
-| 6.2 | Servicio/acciones: crear, editar, guardar/borrar extracto (recalcula rendimientos de extractos posteriores) | 🟡 |
-| 6.3 | Consultas: `listFunds`, `getFundsOverview`, `getFundDetail` | 🟡 |
-| 6.4 | Páginas `/fondos` y `/fondos/[id]` (KPIs del extracto, gráfica de saldo y gráfica de E.A. **separadas**, tabla de extractos, movimientos) | 🟡 |
-| 6.5 | Prueba en navegador: crear fondo, aportar, registrar 2 extractos, editar el primero y verificar que el segundo se recalcula | ⬜ |
+| 6.1 | Dominio: rendimiento por extracto, E.A. implícita, costo de comisión (con pruebas) | ✅ |
+| 6.2 | Servicio/acciones: crear, editar, guardar/borrar extracto (recalcula rendimientos de extractos posteriores) | ✅ |
+| 6.3 | Consultas: `listFunds`, `getFundsOverview`, `getFundDetail` | ✅ |
+| 6.4 | Páginas `/fondos` y `/fondos/[id]` (KPIs del extracto, gráfica de saldo y gráfica de E.A. **separadas**, tabla de extractos, movimientos) | ✅ |
+| 6.5 | Prueba en navegador: crear fondo, aportar, registrar 2 extractos, editar el primero y verificar que el segundo se recalcula | ⬜ (servicio y consultas ya probados contra la BD local en 0.5.3) |
 
 ### Fase 7 — Inversiones (ETFs/acciones) y TRM
 
@@ -691,6 +715,10 @@ de despliegue puede adelantarse si quieres publicar antes).
 9. Saldos históricos se recalculan en cada carga; con muchos años de datos podría requerir snapshots
    mensuales precalculados (optimización futura).
 10. `date-fns` está instalado pero casi no se usa (todo está en `lib/dates.ts`); se puede quitar.
+11. `RateInput` (cajitas) y `DecimalInput` (compartido) hacen casi lo mismo; se puede reemplazar el primero por
+    el segundo con `suffix="% E.A."`.
+12. Fondos: el descuadre por aportes con fecha anterior a un extracto se detecta y se corrige con un botón
+    (no automáticamente). Si molesta, se puede llamar `resyncFund` desde el servicio de movimientos.
 
 ---
 
