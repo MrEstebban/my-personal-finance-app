@@ -12,7 +12,7 @@ import type { AccountChoice, CategoryChoice } from "@/components/forms/entity-se
 import { formatDate } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { deleteTransactionAction } from "../actions";
-import { accountDelta, TRANSACTION_TYPE_LABELS } from "../domain/ledger";
+import { accountDelta, TRANSACTION_SOURCE_LABELS, TRANSACTION_TYPE_LABELS } from "../domain/ledger";
 import type { TransactionRow } from "../queries";
 import { TransactionForm } from "./transaction-form";
 
@@ -53,7 +53,7 @@ function AccountCell({ row }: { row: TransactionRow }) {
 
 function SourceIcon({ row }: { row: TransactionRow }) {
   if (row.source === "TELEGRAM") return <Bot className="text-muted-foreground size-3.5" aria-label="Registrado por Telegram" />;
-  if (row.source === "SYSTEM") return <Repeat className="text-muted-foreground size-3.5" aria-label="Automático" />;
+  if (row.source === "SYSTEM") return <Repeat className="text-muted-foreground size-3.5" aria-label={TRANSACTION_SOURCE_LABELS.SYSTEM} />;
   return null;
 }
 

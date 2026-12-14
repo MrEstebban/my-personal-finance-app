@@ -18,7 +18,7 @@ import type { AccountChoice, CategoryChoice } from "@/components/forms/entity-se
 import type { InstitutionChoice } from "@/components/forms/institution-select";
 import { addDays, addMonths, monthKey, monthRange, todayIso } from "@/lib/dates";
 import { cn } from "@/lib/utils";
-import { TRANSACTION_TYPE_LABELS } from "../domain/ledger";
+import { TRANSACTION_SOURCE_LABELS, TRANSACTION_TYPE_LABELS } from "../domain/ledger";
 
 const ALL = "__all__";
 
@@ -195,9 +195,11 @@ export function TransactionFilters({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={ALL}>Todo origen</SelectItem>
-            <SelectItem value="WEB">Web</SelectItem>
-            <SelectItem value="TELEGRAM">Telegram</SelectItem>
-            <SelectItem value="SYSTEM">Automático</SelectItem>
+            {Object.entries(TRANSACTION_SOURCE_LABELS).map(([value, label]) => (
+              <SelectItem key={value} value={value}>
+                {label}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
         {/* `key` reinicia los campos no controlados cuando la URL cambia (p. ej. al limpiar). */}

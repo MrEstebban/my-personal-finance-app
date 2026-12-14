@@ -1,7 +1,7 @@
 import { requireUser } from "@/modules/auth/session";
 import { exportTransactions } from "@/modules/transactions/queries";
 import { transactionFiltersSchema } from "@/modules/transactions/schemas";
-import { accountDelta, TRANSACTION_TYPE_LABELS } from "@/modules/transactions/domain/ledger";
+import { accountDelta, TRANSACTION_SOURCE_LABELS, TRANSACTION_TYPE_LABELS } from "@/modules/transactions/domain/ledger";
 import { todayIso } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +23,7 @@ export async function GET(request: Request) {
     String(r.type === "TRANSFER" ? r.amount : accountDelta(r.type, r.amount)).replace(".", ","),
     r.account.currency,
     r.note ?? "",
-    r.source,
+    TRANSACTION_SOURCE_LABELS[r.source],
   ]);
   const csv = [header, ...lines].map((cols) => cols.map(escape).join(";")).join("\r\n");
 

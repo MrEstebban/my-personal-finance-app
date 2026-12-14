@@ -1,4 +1,4 @@
-import type { AccountType, TransactionType } from "@/generated/prisma/enums";
+import type { AccountType, TransactionSource, TransactionType } from "@/generated/prisma/enums";
 
 /**
  * Reglas del libro contable único (ver docs/DATA_MODEL.md).
@@ -38,6 +38,12 @@ export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
   ADJUSTMENT: "Ajuste",
   INVESTMENT_BUY: "Compra inversión",
   INVESTMENT_SELL: "Venta inversión",
+};
+
+export const TRANSACTION_SOURCE_LABELS: Record<TransactionSource, string> = {
+  WEB: "Web",
+  TELEGRAM: "Telegram",
+  SYSTEM: "Automático",
 };
 
 export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
