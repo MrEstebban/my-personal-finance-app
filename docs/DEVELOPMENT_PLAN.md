@@ -614,7 +614,7 @@ desde él.
 | 5.2 | Servicio/acciones: crear (con fondeo opcional), editar, **liquidar**, revertir, renovar, eliminar | ✅ |
 | 5.3 | Consultas: `listCdts`, `listUpcomingMaturities`, `getCdtsOverview` | ✅ |
 | 5.4 | Diálogo "Nuevo CDT" con vista previa en vivo (vencimiento e interés neto) | ✅ `CdtFormDialog` (crear y editar), ver detalle abajo |
-| 5.5 | Página `/cdts`: KPIs, lista de activos con barra de progreso y estado ("Vencido — pendiente por liquidar" con ícono + texto), historial de liquidados | ⬜ |
+| 5.5 | Página `/cdts`: KPIs, lista de activos con barra de progreso y estado ("Vencido — pendiente por liquidar" con ícono + texto), historial de liquidados | ✅ (ver detalle abajo) |
 | 5.6 | Diálogo **Liquidar**: destino (cuenta o cajita), fecha, interés y retención pre-llenados y editables, total a recibir, opción de renovar | ⬜ |
 | 5.7 | Prueba en navegador: crear CDT → liquidar hacia una cajita → verificar saldos y movimientos → revertir | ⬜ |
 
@@ -633,7 +633,20 @@ desde él.
 - Cambios compartidos: `InstitutionSelect` acepta `allowNone={false}` e `invalid`; `DecimalInput` deja más
   espacio a sufijos largos ("% E.A.").
 - Tasa vacía = error ("Tasa inválida"), no 0 %. Retención vacía = 0 %.
-- Aún no está montado en ninguna página: se usa desde `/cdts` en el paso 5.5. Prueba en navegador → ronda final (5.7).
+- Se usa desde `/cdts` (paso 5.5). Prueba en navegador → ronda final (5.7).
+
+**Resultado de 5.5 (2026-12-13).** `src/app/(app)/cdts/page.tsx` reemplaza la página temporal:
+- KPIs (sumas en la página sobre `listCdts`, sin consultas nuevas): invertido en activos (con cuántos y el próximo
+  vencimiento), intereses causados a hoy (brutos), intereses netos al vencimiento e intereses ya recibidos (liquidados).
+- Aviso con ícono + texto si hay CDTs vencidos sin liquidar.
+- `CdtCard` (`components/cdt-card.tsx`): monto, entidad y certificado, estado (`CdtStatusBadge`: Vigente / Vence
+  pronto ≤ 15 días / Vencido — pendiente por liquidar), barra del plazo ("Día X de N" + días que faltan o desde que
+  venció), tasa, vencimiento, causado, neto, total, pago de intereses y renovación automática.
+- Botones directos en la tarjeta (sin menú "⋯", para no repetir el bug del menú que queda abierto): Editar
+  (`CdtFormDialog`) y Eliminar (`components/cdt-actions.tsx`; borra en cascada el traslado de apertura).
+- `LiquidatedCdtList`: fecha, destino, renovado en, total recibido, intereses netos y botón Revertir.
+- Estado vacío con el botón "Nuevo CDT". `npm run build` pasa.
+- Falta el botón **Liquidar** en la tarjeta (paso 5.6).
 
 ### Fase 6 — Fondos (FIC)
 

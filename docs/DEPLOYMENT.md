@@ -195,7 +195,7 @@ navegador o de la terminal de `npm run dev`).
 - [ ] Computador: barra lateral oscura con todas las secciones y botón de tema claro/oscuro.
 - [ ] Celular (o DevTools → modo responsive, ~390 px): barra inferior (Resumen, Movimientos, Cajitas, Más)
       y botón flotante **+** visible para registrar.
-- [ ] CDTs, Inversiones, Tableros y Configuración muestran "Sección en construcción" (no 404).
+- [ ] Inversiones, Tableros y Configuración muestran "Sección en construcción" (no 404).
 
 **Cuentas**
 - [ ] "Nueva cuenta": crea una de banco con saldo inicial. La primera queda como **Predeterminada**.
@@ -215,6 +215,12 @@ navegador o de la terminal de `npm run dev`).
       "Agregar dinero" y "Retirar dinero".
 - [ ] El detalle muestra gráfica, historial de tasas y movimientos.
 
+**CDTs**
+- [ ] "Nuevo CDT": al escribir monto, plazo y tasa, la vista previa muestra vencimiento, retención, intereses netos y total.
+- [ ] Crea uno "Ya tengo el CDT" y otro "Sale de una cuenta" (el saldo de esa cuenta baja por el monto).
+- [ ] Un CDT con fecha de apertura antigua (ya vencido) aparece como "Vencido — pendiente por liquidar" y con aviso arriba.
+- [ ] "Editar" cambia plazo o monto y la tarjeta se actualiza; "Eliminar" lo borra y devuelve el dinero a la cuenta de origen.
+
 **Fondos**
 - [ ] "Nuevo fondo" con saldo o fondeado desde una cuenta.
 - [ ] "Registrar extracto" con un saldo mayor → aparece el rendimiento (+) en el detalle y en Movimientos.
@@ -223,7 +229,7 @@ navegador o de la terminal de `npm run dev`).
 **Aún no se puede probar** (está en el plan):
 - Activar 2FA: el backend y la pantalla de código del login existen, pero la página de Configuración llega
   en la **Fase 8**.
-- CDTs: el formulario "Nuevo CDT" (paso 5.4) ya existe, pero la página que lo muestra llega en el **paso 5.5**.
+- CDTs: liquidar y renovar llegan en el **paso 5.6**.
 - Inversiones (Fase 7), Resumen completo (Fase 9), Tableros (Fase 10), bot de Telegram (Fase 12).
 
 ---
