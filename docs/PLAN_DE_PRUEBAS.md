@@ -115,7 +115,7 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
-| AUTH-01 | [ ] | En `/login`, pulsar "Entrar" con los campos vacíos. | Mensaje "Ingresa tu usuario" (o "Ingresa tu contraseña"). |
+| AUTH-01 | [ ] | En `/login`, pulsar "Entrar" con los campos vacíos. | "Ingresa tu usuario" e "Ingresa tu contraseña" bajo cada campo (no el aviso del navegador "Completa este campo"). Con solo uno vacío, solo su mensaje. |
 | AUTH-02 | [x] | Usuario correcto, contraseña incorrecta. | "Usuario o contraseña incorrectos". |
 | AUTH-03 | [x] | Usuario inexistente. | El mismo mensaje "Usuario o contraseña incorrectos" (no revela si el usuario existe). |
 | AUTH-04 | [x] | Usuario en MAYÚSCULAS (`DEMO`) con la contraseña correcta. | Entra (el usuario no distingue mayúsculas). |
@@ -155,7 +155,7 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 | CTA-05 | [x] | Menú **⋯** de Nequi → "Usar por defecto". | Aviso "Cuenta predeterminada actualizada"; la insignia pasa a Nequi. El registro rápido trae Nequi como cuenta. Vuelve a dejar Ahorros Bancolombia como predeterminada. |
 | CTA-06 | [x] | **⋯** → "Editar" en Efectivo: cambiar nombre y saldo inicial. | Aviso "Cuenta actualizada"; el campo Tipo está bloqueado; el saldo cambia. |
 | CTA-07 | [x] | Botón de balanza ("Cuadrar saldo") en Ahorros Bancolombia: poner un saldo real $ 10.000 mayor al mostrado. | Aviso "Ajuste de $ 10.000 registrado"; el saldo queda igual al real; en Movimientos aparece un "Ajuste" de +$ 10.000. |
-| CTA-08 | [x\|] | "Cuadrar saldo" con el mismo saldo que ya muestra. | Error "El saldo ya coincide, no hay nada que ajustar". |
+| CTA-08 | [x] | "Cuadrar saldo" con el mismo saldo que ya muestra. | Error "El saldo ya coincide, no hay nada que ajustar". |
 | CTA-09 | [x] | **⋯** → "Ver movimientos". | Abre Movimientos filtrado por esa cuenta (`?accounts=…`). |
 | CTA-10 | [x] | Crear una cuenta "Temporal" sin movimientos y eliminarla (**⋯** → "Eliminar" → confirmar). | Aviso "Cuenta eliminada"; desaparece. |
 | CTA-11 | [x] | Intentar eliminar Ahorros Bancolombia (tiene movimientos). | Error "La cuenta tiene movimientos. Archívala en lugar de borrarla." |
@@ -170,7 +170,7 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 | REG-01 | [ ] | Sin ninguna cuenta creada, abrir "Registrar". | Mensaje "Primero crea una cuenta en la sección **Cuentas**." |
 | REG-02 | [ ] | Abrir "Registrar". | Tipo "Gasto" seleccionado, cuenta = la predeterminada, fecha = hoy, foco en Monto. "Fecha" va debajo de "Cuenta" (en transferencias, "Monto recibido" debajo de "Hacia"); con nombres de cuenta largos nada se encima. |
 | REG-03 | [ ] | Guardar sin monto. | Error bajo Monto ("Monto inválido" o "El monto debe ser mayor a 0"); no se guarda. |
-| REG-04 | [ ] | Registrar el Gasto de la sección 2 ("Guardar movimiento"). | Aviso "Movimiento registrado"; el formulario se limpia para registrar otro; el saldo de la cuenta baja $ 45.000. |
+| REG-04 | [x] | Registrar el Gasto de la sección 2 ("Guardar movimiento"). | Aviso "Movimiento registrado"; el formulario se limpia para registrar otro; el saldo de la cuenta baja $ 45.000. |
 | REG-05 | [x] | Pestaña "Ingreso": la lista de categorías cambia a categorías de ingreso. Registrar el Ingreso. | Aviso "Movimiento registrado"; el saldo sube. |
 | REG-06 | [ ] | "Transferencia" de $ 100.000 de Ahorros Bancolombia ("Desde") a Nequi ("Hacia"). | En "Hacia" no aparece la cuenta de origen. Baja Ahorros, sube Nequi; los ingresos/gastos del mes no cambian. |
 | REG-07 | [ ] | Transferencia multimoneda: de Ahorros Bancolombia (COP) a Cuenta USD. | Aparece "Monto recibido (USD)" con la pista "La cuenta destino tiene otra moneda". Con 400.000 COP y 100 USD: Ahorros baja $ 400.000 y Cuenta USD sube US$ 100. |
@@ -310,15 +310,15 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 
 | Fase | Sección | Casos | Bloqueados | Estado |
 |---|---|---|---|---|
-| 0 — Entorno y páginas temporales | 4 | 7 | 0 | 🟡 3 de 7 pasan |
-| 1 — Base técnica | 5 | 10 | 0 | 🟡 4 de 10 pasan |
-| 2 — Autenticación y seguridad | 6 | 14 | 5 (2FA y Configuración → Fase 8) | 🟡 2 de 14 pasan |
-| 3 — Núcleo contable | 7 | 48 | 1 (MOV-24 → Fase 7) | 🟡 11 de 48 pasan · MOV-22 por volver a probar (Origen) · 2 por volver a probar · 1 por revisar |
+| 0 — Entorno y páginas temporales | 4 | 7 | 0 | ✅ Completa |
+| 1 — Base técnica | 5 | 10 | 0 | ✅ Completa |
+| 2 — Autenticación y seguridad | 6 | 14 | 5 (2FA y Configuración → Fase 8) | 🟡 11 de 14 pasan · AUTH-01 por volver a probar |
+| 3 — Núcleo contable | 7 | 48 | 1 (MOV-24 → Fase 7) | 🟡 24 de 48 pasan · repetir MOV-22 (columna Origen) |
 | 4 — Cajitas | 8 | 17 | 0 | ⬜ Pendiente |
 | 5 — CDTs | 9 | 26 | 0 | ⬜ Pendiente |
 | 6 — Fondos | 10 | 16 | 0 | ⬜ Pendiente |
 | Transversales | 11 | 10 | 0 | ⬜ Pendiente |
-| **Total** | | **148** | **6** | **20 pasan** |
+| **Total** | | **148** | **6** | **52 pasan** |
 
 También bloqueado hasta la Fase 8: gestión de **entidades** y **categorías** (los componentes existen pero no hay
 página) y elegir la cuenta predeterminada desde Preferencias.
@@ -346,15 +346,23 @@ Hecha con la lista de pruebas anterior de `DEPLOYMENT.md`; aquí cada punto se a
 | BASE-01, BASE-03, BASE-05 | ✅ Pasa | Barra lateral en escritorio; barra inferior y botón **+** en celular. |
 | BASE-02 | ✅ Pasa | Botón "Registrar" del encabezado. |
 | ENT-03, ENT-04 | ✅ Pasa | `/resumen` temporal con sus tarjetas y accesos rápidos. |
-| CTA-03 | ✅ Pasa | En escritorio, con un nombre largo ("Ahorros Bancolombia"), la insignia "Predeterminada" se cortaba y quedaba detrás del saldo. Ahora va debajo del nombre, junto al tipo de cuenta. |
-| CTA-04 | ⚠️ **Por revisar** | La lista anterior esperaba (por error) que la primera cuenta perdiera la insignia al crear la segunda, y el punto se marcó como cumplido. Lo correcto es que **la insignia se quede en la primera cuenta**. Probablemente no se veía por el corte de CTA-03; confírmalo al repetir CTA-03. |
+| CTA-03 | ❌ Falló → 🔧 corregido → ✅ Pasa (ronda 2) | La insignia "Predeterminada" se cortaba detrás del saldo con nombres largos; ahora va debajo del nombre, junto al tipo de cuenta. |
+| CTA-04 | ✅ Pasa (confirmado en la ronda 2) | La insignia se queda en la primera cuenta al crear las demás. |
 | CTA-06 | ✅ Pasa | Editar el saldo inicial (2.500.000 → 2.600.000). |
 | CTA-12 | ✅ Pasa | Archivar la segunda cuenta. |
-| REG-04 | ✅ Pasa | El gasto se guarda y el saldo baja bien, pero en escritorio los campos "Cuenta" y "Fecha" del diálogo se encimaban. Ahora "Fecha" va debajo de "Cuenta". La causa (los campos no podían encogerse) también se corrigió para todos los formularios de dos columnas. |
+| REG-04 | ❌ Falló → 🔧 corregido → ✅ Pasa (ronda 2) | "Cuenta" y "Fecha" se encimaban en escritorio; ahora "Fecha" va debajo de "Cuenta" (y ningún formulario de dos columnas se encima). |
 | REG-05 | ✅ Pasa | Ingreso de $ 1.000.000; el saldo sube. |
 | MOV-02, MOV-03 | ✅ Pasa | Presets ("Últimos 30 días", "Este mes") y rango personalizado. |
 | MOV-04, MOV-10, MOV-11 | ✅ Pasa | Filtro por tipo, búsqueda "almuerzo" y "Limpiar". |
 | MOV-17 | ✅ Pasa | Editar el gasto a $ 48.500; el saldo se ajusta. |
 | MOV-21, MOV-22 | ✅ Pasa | El botón **CSV** descarga el archivo; abre bien en Excel con `;` y tildes. Después se corrigió la columna Origen (D-4): repetir MOV-22 para verlo. |
-| AUTH-01               | ❌ Falló       | Al intentar ingresar con los campos vacio, solo parece un mensaje que indica que el campo usuario o el campo contrasena sta vacio y dice "Completa este campo". Pero no especifica algo como "Ingresa usuario" o "Ingresa contrasena"                                                                                                                                                    |
 
+### Ronda 2 — 2026-12-14 (Mac)
+
+Marcados con `[x]` en las tablas: Fase 0 completa (ENT-01 a 07), Fase 1 completa (BASE-01 a 10), Fase 2 salvo
+AUTH-01, AUTH-10 y AUTH-14, y Cuentas completo (CTA-01 a 14). Se confirmaron CTA-03, CTA-04 y REG-04.
+
+| Caso | Resultado | Nota |
+|---|---|---|
+| AUTH-01 | ❌ Falló → 🔧 corregido, **volver a probar** | Con los campos vacíos salía el aviso del navegador "Completa este campo" en vez de los mensajes propios. Ahora el formulario valida antes de enviar y muestra "Ingresa tu usuario" / "Ingresa tu contraseña" bajo cada campo. |
+| AUTH-10, AUTH-14 | ⬜ Pendientes | Límite de intentos y cambio de contraseña por script. |
