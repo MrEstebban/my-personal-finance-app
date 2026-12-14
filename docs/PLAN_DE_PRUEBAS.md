@@ -24,11 +24,11 @@
 
 ## 1. Antes de empezar
 
-- [ ] La base de datos local está corriendo (`npm run db:dev`) y las migraciones aplicadas (`npm run db:deploy`).
-- [ ] Existe un usuario de prueba (`npm run user:create -- --username demo --name "Demo"`, contraseña de al menos
+- [x] La base de datos local está corriendo (`npm run db:dev`) y las migraciones aplicadas (`npm run db:deploy`).
+- [x] Existe un usuario de prueba (`npm run user:create -- --username demo --name "Demo"`, contraseña de al menos
       10 caracteres).
-- [ ] La app corre con `npm run dev` en <http://localhost:3000>.
-- [ ] Navegador de escritorio con las herramientas de desarrollo a mano (DevTools: consola, red, cookies y modo
+- [x] La app corre con `npm run dev` en <http://localhost:3000>.
+- [x] Navegador de escritorio con las herramientas de desarrollo a mano (DevTools: consola, red, cookies y modo
       responsive).
 - Recomendado: empezar con la base vacía (`npx prisma migrate reset` **borra todo**; luego vuelve a crear el
   usuario) para que los montos esperados coincidan.
@@ -85,12 +85,12 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
 | ENT-01 | [x] | Abrir <http://localhost:3000> sin sesión. | Redirige a `/login` ("Iniciar sesión"). |
-| ENT-02 | [ ] | Iniciar sesión y abrir `/`. | Redirige a `/resumen`. |
+| ENT-02 | [x] | Iniciar sesión y abrir `/`. | Redirige a `/resumen`. |
 | ENT-03 | [x] | Ver `/resumen` sin datos. | Título "Hola, \<tu nombre\>", texto "Resumen de \<mes año\>… llega en la Fase 9". Tarjetas: Ingresos del mes, Gastos del mes, Cuentas y efectivo (pista "Solo COP"), Cajitas (con "≈ … estimado hoy"), Fondos; todas en $ 0. |
 | ENT-04 | [x] | En `/resumen`, revisar "Accesos rápidos" y pulsar cada uno. | Cinco accesos: Movimientos, Cuentas, Cajitas, Fondos, Configuración; cada uno abre su sección. |
 | ENT-05 | [ ] | Después de crear los datos de la sección 2, volver a `/resumen`. | Ingresos y gastos del mes coinciden con lo registrado este mes; "Cuentas y efectivo" suma solo cuentas COP de banco, billetera y efectivo; Cajitas y Fondos muestran sus totales. |
-| ENT-06 | [ ] | Abrir `/inversiones`, `/tableros` y `/configuracion`. | Cada una muestra "Sección en construcción", la fase donde se construye (7, 10 y 8), la lista de lo que incluirá y el botón "Ir a Movimientos" (funciona). Ninguna da 404. |
-| ENT-07 | [ ] | Abrir una ruta inexistente (`/no-existe`). | Página 404 de Next.js (la personalizada llega en la Fase 14). |
+| ENT-06 | [x] | Abrir `/inversiones`, `/tableros` y `/configuracion`. | Cada una muestra "Sección en construcción", la fase donde se construye (7, 10 y 8), la lista de lo que incluirá y el botón "Ir a Movimientos" (funciona). Ninguna da 404. |
+| ENT-07 | [x] | Abrir una ruta inexistente (`/no-existe`). | Página 404 de Next.js (la personalizada llega en la Fase 14). |
 
 ---
 
@@ -101,9 +101,9 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 | BASE-01 | [x] | Escritorio (≥ 1024 px): mirar la barra lateral. | Barra oscura con "Mis Finanzas" y: Resumen, Movimientos, Cuentas, Cajitas, CDTs, Fondos, Inversiones, Tableros, Configuración. La sección actual aparece resaltada. Abajo: "Modo oscuro" y "Cerrar sesión". |
 | BASE-02 | [x] | Escritorio: botón "Registrar" arriba a la derecha. | Abre el diálogo "Registrar movimiento". |
 | BASE-03 | [x] | Celular (DevTools, ~390 px): mirar la barra inferior. | Barra con Resumen, Movimientos, Cajitas y "Más". El encabezado muestra "Mis Finanzas". No hay barra lateral. |
-| BASE-04 | [ ] | Celular: pulsar "Más". | Se abre un panel "Menú" desde abajo con todas las secciones, "Tema" y "Salir". Al elegir una sección, el panel se cierra y navega. |
+| BASE-04 | [x] | Celular: pulsar "Más". | Se abre un panel "Menú" desde abajo con todas las secciones, "Tema" y "Salir". Al elegir una sección, el panel se cierra y navega. |
 | BASE-05 | [x] | Celular: botón flotante **+** (abajo a la derecha). | Visible por encima de la barra inferior, también al hacer scroll. Abre "Registrar movimiento". |
-| BASE-06 | [ ] | Pulsar "Modo oscuro" (escritorio) o "Tema" (celular). | Cambia a modo oscuro; el botón pasa a decir "Modo claro". Al recargar la página se conserva el tema elegido. |
+| BASE-06 | [x] | Pulsar "Modo oscuro" (escritorio) o "Tema" (celular). | Cambia a modo oscuro; el botón pasa a decir "Modo claro". Al recargar la página se conserva el tema elegido. |
 | BASE-07 | [ ] | Revisar montos y fechas en cualquier lista. | Montos en pesos como `$ 1.234.567` (sin decimales); USD con decimales; fechas como `dd/mm/aaaa`. Los montos con signo llevan "+" verde o "−" rojo (no solo color). |
 | BASE-08 | [ ] | Escribir montos en cualquier campo de dinero: `2500000`. | Se muestra `2.500.000` mientras escribes. |
 | BASE-09 | [ ] | Campos de tasa: escribir `9,25` y luego `9.25`. | Ambos se aceptan como 9,25 %. |
