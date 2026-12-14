@@ -1,7 +1,7 @@
 # Guía de instalación y despliegue — Mis Finanzas
 
 > Cómo ejecutar la app en tu computador (escrita para **macOS**) y, más adelante, publicarla en Vercel + Neon.
-> Última revisión: 2026-12-13 (pasos 0.5.5 y 5.4 del [plan de desarrollo](DEVELOPMENT_PLAN.md)).
+> Última revisión: 2026-12-14. Ver también el [plan de desarrollo](DEVELOPMENT_PLAN.md) y el [plan de pruebas](PLAN_DE_PRUEBAS.md).
 
 ## Índice
 
@@ -9,10 +9,9 @@
 2. [Preparar el proyecto](#2-preparar-el-proyecto)
 3. [Base de datos local](#3-base-de-datos-local)
 4. [Crear tu usuario y arrancar](#4-crear-tu-usuario-y-arrancar)
-5. [Recorrido de prueba en el navegador](#5-recorrido-de-prueba-en-el-navegador)
-6. [Uso diario (resumen de comandos)](#6-uso-diario-resumen-de-comandos)
-7. [Problemas frecuentes](#7-problemas-frecuentes)
-8. [Despliegue en Vercel + Neon (pendiente de validar)](#8-despliegue-en-vercel--neon-pendiente-de-validar)
+5. [Uso diario (resumen de comandos)](#5-uso-diario-resumen-de-comandos)
+6. [Problemas frecuentes](#6-problemas-frecuentes)
+7. [Despliegue en Vercel + Neon (pendiente de validar)](#7-despliegue-en-vercel--neon-pendiente-de-validar)
 
 ---
 
@@ -178,68 +177,11 @@ npm run dev
 
 Abre <http://localhost:3000>. Te lleva a `/login`; entra con el usuario que creaste y llegarás a `/resumen`.
 
----
-
-## 5. Recorrido de prueba en el navegador
-
-Marca cada punto; si algo falla, anota la pantalla, lo que hiciste y el mensaje de error (consola del
-navegador o de la terminal de `npm run dev`).
-
-**Acceso**
-- [ ] Contraseña incorrecta → "Usuario o contraseña incorrectos".
-- [ ] Contraseña correcta → `/resumen` (página temporal con tarjetas del mes y accesos rápidos).
-- [ ] Sin sesión, abrir `http://localhost:3000/movimientos` redirige al login.
-- [ ] "Cerrar sesión" (abajo en la barra lateral) vuelve al login.
-
-**Navegación y tema**
-- [ ] Computador: barra lateral oscura con todas las secciones y botón de tema claro/oscuro.
-- [ ] Celular (o DevTools → modo responsive, ~390 px): barra inferior (Resumen, Movimientos, Cajitas, Más)
-      y botón flotante **+** visible para registrar.
-- [ ] Inversiones, Tableros y Configuración muestran "Sección en construcción" (no 404).
-
-**Cuentas**
-- [ ] "Nueva cuenta": crea una de banco con saldo inicial. La primera queda como **Predeterminada**.
-- [ ] Crea una segunda (p. ej. Nequi). Edítala desde el menú **⋯**.
-- [ ] "Cuadrar saldo" con un valor distinto crea un ajuste por la diferencia.
-
-**Registrar y Movimientos**
-- [ ] Botón "Registrar" (o **+** en el celular): registra un gasto y un ingreso; el saldo de la cuenta cambia.
-- [ ] Registra una transferencia entre tus dos cuentas.
-- [ ] En Movimientos: filtra por fecha ("Este mes"), tipo, cuenta y texto; "Limpiar" quita los filtros.
-- [ ] Edita y elimina un movimiento.
-- [ ] El botón **CSV** descarga el archivo y abre bien en Excel/Numbers (separador `;`, tildes correctas).
-
-**Cajitas**
-- [ ] "Nueva cajita" con tasa E.A. y fecha de apertura pasada → muestra un estimado de rendimientos > 0.
-- [ ] Desde la tarjeta/detalle: editar, cambiar tasa, registrar rendimientos (pre-llenado con el estimado),
-      "Agregar dinero" y "Retirar dinero".
-- [ ] El detalle muestra gráfica, historial de tasas y movimientos.
-
-**CDTs**
-- [ ] "Nuevo CDT": al escribir monto, plazo y tasa, la vista previa muestra vencimiento, retención, intereses netos y total.
-- [ ] Crea uno "Ya tengo el CDT" y otro "Sale de una cuenta" (el saldo de esa cuenta baja por el monto).
-- [ ] Un CDT con fecha de apertura antigua (ya vencido) aparece como "Vencido — pendiente por liquidar" y con aviso arriba.
-- [ ] "Editar" cambia plazo o monto y la tarjeta se actualiza; "Eliminar" lo borra y devuelve el dinero a la cuenta de origen.
-- [ ] "Liquidar" un CDT vencido hacia una cajita: intereses y retención vienen pre-llenados; al cambiar los
-      intereses, la retención se recalcula. El CDT pasa a "Liquidados" y el saldo de la cajita sube por el total.
-- [ ] En Movimientos aparecen los intereses, la retención y el traslado de la liquidación.
-- [ ] "Revertir" en Liquidados: el CDT vuelve a Activos y los saldos regresan.
-- [ ] "Liquidar" con "Renovar al liquidar" activado: se abre el formulario del nuevo CDT con el dinero recibido;
-      al guardarlo, el anterior muestra "Renovado en …". Si cierras sin renovar, usa "Renovar" en Liquidados.
-
-**Fondos**
-- [ ] "Nuevo fondo" con saldo o fondeado desde una cuenta.
-- [ ] "Registrar extracto" con un saldo mayor → aparece el rendimiento (+) en el detalle y en Movimientos.
-- [ ] Registra un segundo extracto, edita el primero y comprueba que el detalle se actualiza.
-
-**Aún no se puede probar** (está en el plan):
-- Activar 2FA: el backend y la pantalla de código del login existen, pero la página de Configuración llega
-  en la **Fase 8**.
-- Inversiones (Fase 7), Resumen completo (Fase 9), Tableros (Fase 10), bot de Telegram (Fase 12).
+Para probar la app paso a paso, sigue el [plan de pruebas](PLAN_DE_PRUEBAS.md).
 
 ---
 
-## 6. Uso diario (resumen de comandos)
+## 5. Uso diario (resumen de comandos)
 
 | Comando | Qué hace |
 |---|---|
@@ -255,7 +197,7 @@ Después de un `git pull`: `npm install` (si cambió `package.json`) → `npm ru
 
 ---
 
-## 7. Problemas frecuentes
+## 6. Problemas frecuentes
 
 | Síntoma | Causa probable | Solución |
 |---|---|---|
@@ -264,13 +206,13 @@ Después de un `git pull`: `npm install` (si cambió `package.json`) → `npm ru
 | Error que menciona `SESSION_SECRET` o `ENCRYPTION_KEY` | Falta la variable o tiene formato inválido | Genera de nuevo con `openssl rand -base64 32` y reinicia `npm run dev` |
 | `Port 3000 is in use` | Otro proceso usa el puerto | `lsof -i :3000` y `kill <PID>`, o `npx next dev -p 3001` (y cambia `APP_URL`) |
 | Error de tipos `PageProps<"/ruta">` al crear una página | Tipos de rutas desactualizados | `npx next typegen` |
-| Demasiados intentos de login | Límite de 5 fallos por usuario en 15 min | Espera 15 minutos o `--reset-password` |
+| "Demasiados intentos fallidos…" al entrar | Límite de 5 fallos por usuario (o 20 por IP) en 15 min | Espera 15 minutos (cambiar la contraseña con `--reset-password` no reinicia el contador) |
 | Olvidé la contraseña / perdí el celular con 2FA | — | `npm run user:create -- --username X --reset-password` o `--disable-2fa` |
 | Quiero empezar con la BD vacía | — | `npx prisma migrate reset` (**borra todos los datos**) y vuelve a crear el usuario |
 
 ---
 
-## 8. Despliegue en Vercel + Neon (pendiente de validar)
+## 7. Despliegue en Vercel + Neon (pendiente de validar)
 
 > ⚠️ Plan de la **Fase 16**, aún no probado de punta a punta. Se actualizará al hacer el primer despliegue.
 

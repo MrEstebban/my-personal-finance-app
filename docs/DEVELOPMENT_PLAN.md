@@ -792,6 +792,7 @@ Fases 7 ni 8. 9.2 y 9.3 necesitan el valor de las inversiones (`getPositionsValu
 | 17.1 | `docs/DEVELOPMENT_PLAN.md` (este documento) | ✅ |
 | 17.2 | `docs/ARCHITECTURE.md` (capas, módulos, flujo de una request, diagramas Mermaid, ER) — puede partir de las secciones 6–10 | ⬜ |
 | 17.3 | `docs/DEPLOYMENT.md` (local paso a paso y Vercel + Neon) — puede partir de la sección 5 y la Fase 16 | 🟡 parte local ✅ (macOS); la parte de Vercel + Neon se valida en la Fase 16 |
+| 17.3b | `docs/PLAN_DE_PRUEBAS.md`: 146 casos manuales en navegador de las Fases 0–6 (bloqueados: 2FA/Configuración → Fase 8, operaciones de inversión → Fase 7) | ✅ |
 | 17.4 | `docs/DATA_MODEL.md`, `docs/FINANCIAL_CALCULATIONS.md` (con ejemplos numéricos), `docs/SECURITY.md` (amenazas, 2FA, recuperación si pierdes el celular), `docs/TELEGRAM_BOT.md`, `docs/USER_GUIDE.md`, `docs/DESIGN_SYSTEM.md` (paleta y reglas de gráficas) | ⬜ |
 | 17.5 | `docs/adr/` (una ADR por decisión clave de la sección 6) y `README.md` raíz (hoy es el de la plantilla de Next) | ⬜ |
 
@@ -822,6 +823,11 @@ de despliegue puede adelantarse si quieres publicar antes).
     el segundo con `suffix="% E.A."`.
 12. Fondos: el descuadre por aportes con fecha anterior a un extracto se detecta y se corrige con un botón
     (no automáticamente). Si molesta, se puede llamar `resyncFund` desde el servicio de movimientos.
+13. **Posibles bugs encontrados al escribir `docs/PLAN_DE_PRUEBAS.md` (2026-12-14), sin corregir** — ver D-1 a D-4
+    en ese documento: (D-1) crear un CDT sin entidad muestra el error genérico de Zod en inglés; (D-2) **una
+    transferencia entre monedas distintas sin "Monto recibido" acredita el mismo número en la otra moneda** (el
+    servidor no lo valida; afecta saldos, prioridad alta); (D-3) los totales de Movimientos suman COP y USD sin
+    convertir; (D-4) la columna "Origen" del CSV sale con códigos internos (`WEB`, `SYSTEM`…).
 
 ---
 

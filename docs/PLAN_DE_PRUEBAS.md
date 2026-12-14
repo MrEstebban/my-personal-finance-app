@@ -1,0 +1,330 @@
+# Plan de pruebas en el navegador — Mis Finanzas
+
+> Pruebas manuales de todo lo construido en las **Fases 0 a 6** del [plan de desarrollo](DEVELOPMENT_PLAN.md)
+> (sección 11). Las etiquetas, mensajes y reglas de este documento se verificaron contra el código el 2026-12-14.
+> Para instalar y arrancar la app, sigue [DEPLOYMENT.md](DEPLOYMENT.md).
+
+## Índice
+
+1. [Antes de empezar](#1-antes-de-empezar)
+2. [Datos de prueba sugeridos](#2-datos-de-prueba-sugeridos)
+3. [Cómo reportar un fallo](#3-cómo-reportar-un-fallo)
+4. [Fase 0 — Entorno, arranque y páginas temporales](#4-fase-0--entorno-arranque-y-páginas-temporales)
+5. [Fase 1 — Base técnica (layout, navegación, tema, formatos)](#5-fase-1--base-técnica-layout-navegación-tema-formatos)
+6. [Fase 2 — Autenticación y seguridad](#6-fase-2--autenticación-y-seguridad)
+7. [Fase 3 — Núcleo contable](#7-fase-3--núcleo-contable)
+8. [Fase 4 — Cajitas](#8-fase-4--cajitas)
+9. [Fase 5 — CDTs](#9-fase-5--cdts)
+10. [Fase 6 — Fondos (FIC)](#10-fase-6--fondos-fic)
+11. [Pruebas transversales](#11-pruebas-transversales)
+12. [Resumen por fase](#12-resumen-por-fase)
+
+---
+
+## 1. Antes de empezar
+
+- [ ] La base de datos local está corriendo (`npm run db:dev`) y las migraciones aplicadas (`npm run db:deploy`).
+- [ ] Existe un usuario de prueba (`npm run user:create -- --username demo --name "Demo"`, contraseña de al menos
+      10 caracteres).
+- [ ] La app corre con `npm run dev` en <http://localhost:3000>.
+- [ ] Navegador de escritorio con las herramientas de desarrollo a mano (DevTools: consola, red, cookies y modo
+      responsive).
+- Recomendado: empezar con la base vacía (`npx prisma migrate reset` **borra todo**; luego vuelve a crear el
+  usuario) para que los montos esperados coincidan.
+
+**Convenciones**
+
+- **H** = la fecha de hoy. **H−60** = hace 60 días, etc.
+- Los montos en pesos se muestran sin decimales y con punto de miles (`$ 2.500.000`).
+- Los mensajes de confirmación aparecen como avisos (toasts) arriba en el centro.
+- Marca `[x]` cuando el caso pase. Si falla, anota el ID y repórtalo (sección 3).
+
+---
+
+## 2. Datos de prueba sugeridos
+
+Crea estos datos en el orden de las secciones; los resultados esperados los usan.
+
+| Dato | Valor |
+|---|---|
+| Cuenta 1 | **Ahorros Bancolombia** · Cuenta bancaria · entidad Bancolombia · COP · saldo inicial $ 5.000.000 · fecha H−90 |
+| Cuenta 2 | **Nequi** · Billetera digital · entidad Nequi · COP · saldo inicial $ 350.000 · fecha H−90 |
+| Cuenta 3 | **Efectivo** · Efectivo · sin entidad · COP · saldo inicial $ 200.000 |
+| Cuenta 4 | **Cuenta USD** · Cuenta bancaria · USD · saldo inicial 0 (para la transferencia multimoneda) |
+| Gasto | $ 45.000 · Restaurantes · Ahorros Bancolombia · H · nota "Almuerzo" |
+| Ingreso | $ 6.667.000 · Salario · Ahorros Bancolombia · H |
+| Cajita A | **Viaje** · $ 1.000.000 "Ya tenía dinero" · apertura H−60 · tasa 9,25 % E.A. (vigente desde H−60) · luego "Cambiar tasa" a 8,5 % vigente desde H−30 → estimado ≈ **+$ 14.075** |
+| Cajita B | **Emergencias** · "Mover desde una cuenta" Ahorros Bancolombia $ 500.000 · tasa 9 % · meta $ 2.000.000 |
+| CDT 1 | Bancolombia · $ 10.000.000 · apertura H−90 · 90 días · 12 % E.A. · "Ya tengo el CDT" → vence **hoy**: bruto ≈ $ 283.382, retención $ 11.335, neto $ 272.047, total $ 10.272.047 |
+| CDT 2 | Davivienda (o cualquier entidad) · $ 2.000.000 · apertura H · 180 días · 10 % E.A. · "Sale de una cuenta" Ahorros Bancolombia |
+| Fondo | **Renta Fija** · riesgo Conservador · comisión 1,5 % · "Ya tengo saldo" $ 1.000.000 a H−60 |
+
+> Ejemplo de la vista previa del CDT 1: la tarjeta y la vista previa redondean sobre centavos (neto $ 272.046,
+> total $ 10.272.046); el diálogo de liquidar sugiere pesos enteros (neto $ 272.047). La diferencia de $ 1 es
+> esperada.
+
+---
+
+## 3. Cómo reportar un fallo
+
+Para cada fallo anota:
+
+1. **ID del caso** (p. ej. `CDT-07`) y la fecha.
+2. **Pasos exactos** y datos usados (montos, fechas).
+3. **Qué esperabas** y **qué pasó** (texto exacto del mensaje o captura de pantalla).
+4. **Dónde**: escritorio o celular (ancho de pantalla), modo claro u oscuro, navegador.
+5. **Errores técnicos**: consola del navegador (DevTools → Console) y la terminal de `npm run dev`.
+
+Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de corrección.
+
+---
+
+## 4. Fase 0 — Entorno, arranque y páginas temporales
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| ENT-01 | [ ] | Abrir <http://localhost:3000> sin sesión. | Redirige a `/login` ("Iniciar sesión"). |
+| ENT-02 | [ ] | Iniciar sesión y abrir `/`. | Redirige a `/resumen`. |
+| ENT-03 | [ ] | Ver `/resumen` sin datos. | Título "Hola, \<tu nombre\>", texto "Resumen de \<mes año\>… llega en la Fase 9". Tarjetas: Ingresos del mes, Gastos del mes, Cuentas y efectivo (pista "Solo COP"), Cajitas (con "≈ … estimado hoy"), Fondos; todas en $ 0. |
+| ENT-04 | [ ] | En `/resumen`, revisar "Accesos rápidos" y pulsar cada uno. | Cinco accesos: Movimientos, Cuentas, Cajitas, Fondos, Configuración; cada uno abre su sección. |
+| ENT-05 | [ ] | Después de crear los datos de la sección 2, volver a `/resumen`. | Ingresos y gastos del mes coinciden con lo registrado este mes; "Cuentas y efectivo" suma solo cuentas COP de banco, billetera y efectivo; Cajitas y Fondos muestran sus totales. |
+| ENT-06 | [ ] | Abrir `/inversiones`, `/tableros` y `/configuracion`. | Cada una muestra "Sección en construcción", la fase donde se construye (7, 10 y 8), la lista de lo que incluirá y el botón "Ir a Movimientos" (funciona). Ninguna da 404. |
+| ENT-07 | [ ] | Abrir una ruta inexistente (`/no-existe`). | Página 404 de Next.js (la personalizada llega en la Fase 14). |
+
+---
+
+## 5. Fase 1 — Base técnica (layout, navegación, tema, formatos)
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| BASE-01 | [ ] | Escritorio (≥ 1024 px): mirar la barra lateral. | Barra oscura con "Mis Finanzas" y: Resumen, Movimientos, Cuentas, Cajitas, CDTs, Fondos, Inversiones, Tableros, Configuración. La sección actual aparece resaltada. Abajo: "Modo oscuro" y "Cerrar sesión". |
+| BASE-02 | [ ] | Escritorio: botón "Registrar" arriba a la derecha. | Abre el diálogo "Registrar movimiento". |
+| BASE-03 | [ ] | Celular (DevTools, ~390 px): mirar la barra inferior. | Barra con Resumen, Movimientos, Cajitas y "Más". El encabezado muestra "Mis Finanzas". No hay barra lateral. |
+| BASE-04 | [ ] | Celular: pulsar "Más". | Se abre un panel "Menú" desde abajo con todas las secciones, "Tema" y "Salir". Al elegir una sección, el panel se cierra y navega. |
+| BASE-05 | [ ] | Celular: botón flotante **+** (abajo a la derecha). | Visible por encima de la barra inferior, también al hacer scroll. Abre "Registrar movimiento". |
+| BASE-06 | [ ] | Pulsar "Modo oscuro" (escritorio) o "Tema" (celular). | Cambia a modo oscuro; el botón pasa a decir "Modo claro". Al recargar la página se conserva el tema elegido. |
+| BASE-07 | [ ] | Revisar montos y fechas en cualquier lista. | Montos en pesos como `$ 1.234.567` (sin decimales); USD con decimales; fechas como `dd/mm/aaaa`. Los montos con signo llevan "+" verde o "−" rojo (no solo color). |
+| BASE-08 | [ ] | Escribir montos en cualquier campo de dinero: `2500000`. | Se muestra `2.500.000` mientras escribes. |
+| BASE-09 | [ ] | Campos de tasa: escribir `9,25` y luego `9.25`. | Ambos se aceptan como 9,25 %. |
+| BASE-10 | [ ] | Registrar un movimiento cerca de la medianoche (o revisar que el campo Fecha trae hoy). | La fecha por defecto es la de hoy en hora de Colombia. |
+
+---
+
+## 6. Fase 2 — Autenticación y seguridad
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| AUTH-01 | [ ] | En `/login`, pulsar "Entrar" con los campos vacíos. | Mensaje "Ingresa tu usuario" (o "Ingresa tu contraseña"). |
+| AUTH-02 | [ ] | Usuario correcto, contraseña incorrecta. | "Usuario o contraseña incorrectos". |
+| AUTH-03 | [ ] | Usuario inexistente. | El mismo mensaje "Usuario o contraseña incorrectos" (no revela si el usuario existe). |
+| AUTH-04 | [ ] | Usuario en MAYÚSCULAS (`DEMO`) con la contraseña correcta. | Entra (el usuario no distingue mayúsculas). |
+| AUTH-05 | [ ] | Credenciales correctas. | Llega a `/resumen`. |
+| AUTH-06 | [ ] | Con sesión iniciada, abrir `/login`. | Redirige a `/resumen`. |
+| AUTH-07 | [ ] | Cerrar sesión ("Cerrar sesión" en escritorio o "Más → Salir" en celular). | Vuelve a `/login`. Al pulsar "Atrás" o abrir `/movimientos`, vuelve a pedir login. |
+| AUTH-08 | [ ] | Sin sesión, abrir directamente `/movimientos`, `/cajitas/cualquier-id` y `/movimientos/exportar`. | Las tres redirigen a `/login`. |
+| AUTH-09 | [ ] | Sesión inválida: en DevTools → Application → Cookies, cambiar el valor de `fin_session` por texto cualquiera y recargar. | Redirige a `/login` (sin bucles de redirección); se puede volver a entrar. |
+| AUTH-10 | [ ] | Límite de intentos: con otro usuario o en una base de pruebas, fallar la contraseña **5 veces** seguidas y luego intentar con la correcta. | Desde el 6.º intento: "Demasiados intentos fallidos. Espera 15 minutos e intenta de nuevo." (también con la contraseña correcta). Tras 15 minutos se puede entrar. |
+| AUTH-11 | [ ] | Fallar 3 veces, entrar bien, cerrar sesión y fallar 3 veces más. | No se bloquea: un login exitoso reinicia el conteo por usuario. |
+| AUTH-12 | [ ] | Abrir `/login/2fa` directamente sin haber puesto la contraseña. | Redirige a `/login` con el aviso "Tu verificación expiró. Ingresa de nuevo." |
+| AUTH-13 | [ ] | Revisar en DevTools → Application → Cookies la cookie `fin_session`. | Marcada como HttpOnly y SameSite=Lax (Secure solo en producción). |
+| AUTH-14 | [ ] | Cambiar la contraseña por script: `npm run user:create -- --username demo --reset-password`, y entrar con la nueva. | La contraseña anterior ya no sirve; las sesiones abiertas se cierran (hay que volver a entrar). |
+
+**Bloqueado hasta la Fase 8 (página de Configuración):**
+
+| ID | Qué se probará entonces |
+|---|---|
+| AUTH-B1 | Activar 2FA: escanear el QR con Google Authenticator, confirmar con un código, ver y guardar los 10 códigos de recuperación (solo se muestran una vez). |
+| AUTH-B2 | Login en dos pasos: contraseña → pantalla de código → entrar con el código de 6 dígitos; rechazo de un código reutilizado o inválido ("Código inválido…"). |
+| AUTH-B3 | Entrar con un código de recuperación `XXXX-XXXX` (y que no sirva una segunda vez). |
+| AUTH-B4 | Regenerar códigos y desactivar 2FA (pide la contraseña). Recuperación con `--disable-2fa`. |
+| AUTH-B5 | Cambiar contraseña desde la app ("La contraseña actual no es correcta"), ver sesiones activas y cerrarlas, ver intentos de login. |
+
+---
+
+## 7. Fase 3 — Núcleo contable
+
+### 7.1 Cuentas (`/cuentas`)
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| CTA-01 | [ ] | Abrir `/cuentas` sin cuentas. | Estado vacío "Aún no tienes cuentas" con botón "Nueva cuenta". |
+| CTA-02 | [ ] | "Nueva cuenta" → guardar con el nombre vacío. | Error "Ponle un nombre" bajo el campo; no se crea. |
+| CTA-03 | [ ] | Crear la Cuenta 1 (sección 2). | Aviso "Cuenta creada". Aparece agrupada bajo "Bancolombia" con su saldo y la insignia **Predeterminada** (es la primera). |
+| CTA-04 | [ ] | Crear Cuentas 2, 3 y 4. | Cada una en el grupo de su entidad ("Sin entidad" para Efectivo). La predeterminada sigue siendo la Cuenta 1. El encabezado suma solo las cuentas en COP; el subtotal de cada grupo también. |
+| CTA-05 | [ ] | Menú **⋯** de Nequi → "Usar por defecto". | Aviso "Cuenta predeterminada actualizada"; la insignia pasa a Nequi. El registro rápido trae Nequi como cuenta. Vuelve a dejar Ahorros Bancolombia como predeterminada. |
+| CTA-06 | [ ] | **⋯** → "Editar" en Efectivo: cambiar nombre y saldo inicial. | Aviso "Cuenta actualizada"; el campo Tipo está bloqueado; el saldo cambia. |
+| CTA-07 | [ ] | Botón de balanza ("Cuadrar saldo") en Ahorros Bancolombia: poner un saldo real $ 10.000 mayor al mostrado. | Aviso "Ajuste de $ 10.000 registrado"; el saldo queda igual al real; en Movimientos aparece un "Ajuste" de +$ 10.000. |
+| CTA-08 | [ ] | "Cuadrar saldo" con el mismo saldo que ya muestra. | Error "El saldo ya coincide, no hay nada que ajustar". |
+| CTA-09 | [ ] | **⋯** → "Ver movimientos". | Abre Movimientos filtrado por esa cuenta (`?accounts=…`). |
+| CTA-10 | [ ] | Crear una cuenta "Temporal" sin movimientos y eliminarla (**⋯** → "Eliminar" → confirmar). | Aviso "Cuenta eliminada"; desaparece. |
+| CTA-11 | [ ] | Intentar eliminar Ahorros Bancolombia (tiene movimientos). | Error "La cuenta tiene movimientos. Archívala en lugar de borrarla." |
+| CTA-12 | [ ] | **⋯** → "Archivar" en Efectivo. | Aviso "Cuenta archivada"; pasa a la sección "Archivadas" (atenuada) y ya no aparece en los selectores de cuenta. |
+| CTA-13 | [ ] | Archivar la cuenta **predeterminada** y luego mirar las demás. | Otra cuenta activa (la más antigua) pasa a ser la Predeterminada automáticamente. |
+| CTA-14 | [ ] | En "Archivadas", **⋯** → "Restaurar". | Aviso "Cuenta restaurada"; vuelve a su grupo. La predeterminada no cambia sola. |
+
+### 7.2 Registrar movimientos (botón "Registrar" / **+**)
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| REG-01 | [ ] | Sin ninguna cuenta creada, abrir "Registrar". | Mensaje "Primero crea una cuenta en la sección **Cuentas**." |
+| REG-02 | [ ] | Abrir "Registrar". | Tipo "Gasto" seleccionado, cuenta = la predeterminada, fecha = hoy, foco en Monto. |
+| REG-03 | [ ] | Guardar sin monto. | Error bajo Monto ("Monto inválido" o "El monto debe ser mayor a 0"); no se guarda. |
+| REG-04 | [ ] | Registrar el Gasto de la sección 2 ("Guardar movimiento"). | Aviso "Movimiento registrado"; el formulario se limpia para registrar otro; el saldo de la cuenta baja $ 45.000. |
+| REG-05 | [ ] | Pestaña "Ingreso": la lista de categorías cambia a categorías de ingreso. Registrar el Ingreso. | Aviso "Movimiento registrado"; el saldo sube. |
+| REG-06 | [ ] | "Transferencia" de $ 100.000 de Ahorros Bancolombia ("Desde") a Nequi ("Hacia"). | En "Hacia" no aparece la cuenta de origen. Baja Ahorros, sube Nequi; los ingresos/gastos del mes no cambian. |
+| REG-07 | [ ] | Transferencia multimoneda: de Ahorros Bancolombia (COP) a Cuenta USD. | Aparece "Monto recibido (USD)" con la pista "La cuenta destino tiene otra moneda". Con 400.000 COP y 100 USD: Ahorros baja $ 400.000 y Cuenta USD sube US$ 100. |
+| REG-08 | [ ] | Registrar un gasto con fecha de otro mes (H−40). | Se guarda; aparece en Movimientos con esa fecha y no cuenta en "Gastos del mes" de `/resumen` (salvo que H−40 sea del mes actual). |
+
+### 7.3 Movimientos (`/movimientos`)
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| MOV-01 | [ ] | Abrir `/movimientos` sin parámetros. | Preset "Todo" resaltado; tarjetas: Movimientos (conteo), Ingresos, Gastos, Neto (ingresos − gastos). Tabla en escritorio con Fecha, Tipo, Categoría, Cuenta, Nota, Monto; el más reciente arriba. |
+| MOV-02 | [ ] | Pulsar cada preset: Este mes, Mes anterior, Últimos 30 días, Últimos 90 días, Este año, Todo. | La URL cambia (`?from=…&to=…`), el preset queda resaltado y la lista/totales se ajustan. |
+| MOV-03 | [ ] | Escribir fechas en "Desde" y "Hasta". | Filtra por ese rango; ningún preset queda resaltado (salvo que coincida). |
+| MOV-04 | [ ] | Filtro "Tipo": elegir Gasto; luego también Ingreso. | Solo muestra esos tipos (selección múltiple). Rendimientos, ajustes, impuestos y traslados también se pueden filtrar. |
+| MOV-05 | [ ] | Filtro "Cuenta": elegir Nequi. | Muestra los movimientos de Nequi, incluidas las transferencias donde Nequi es destino. |
+| MOV-06 | [ ] | Filtro "Categoría" (agrupado en Gastos/Ingresos): elegir Restaurantes. | Solo movimientos de esa categoría. |
+| MOV-07 | [ ] | Filtro de entidad ("Todas las entidades" → Bancolombia). | Movimientos de cuentas de esa entidad (como origen o destino). |
+| MOV-08 | [ ] | Filtro de origen ("Todo origen" → Web / Telegram / Automático). | "Automático" muestra lo creado por la app (traslados de apertura, liquidaciones de CDT, rendimientos de fondos). |
+| MOV-09 | [ ] | "Monto mín." 40000 y "Monto máx." 50000 (se aplican al salir del campo). | Solo movimientos entre esos montos. |
+| MOV-10 | [ ] | Buscar "almu" en "Buscar en notas, categoría…". | Tras una pausa breve filtra por nota, categoría o nombre de cuenta (sin distinguir mayúsculas). |
+| MOV-11 | [ ] | Con varios filtros activos, pulsar "Limpiar". | Se quitan todos los filtros y la búsqueda, **excepto el rango de fechas**; el botón "Limpiar" desaparece. |
+| MOV-12 | [ ] | Escribir una búsqueda e inmediatamente pulsar "Limpiar". | La búsqueda no "revive" los filtros borrados. |
+| MOV-13 | [ ] | Copiar la URL con filtros, abrirla en otra pestaña. | Se ven exactamente los mismos filtros y resultados. |
+| MOV-14 | [ ] | Abrir una URL con basura: `/movimientos?types=FOO&min=abc&page=-3`. | La página carga sin error 500; los valores inválidos se ignoran. |
+| MOV-15 | [ ] | Filtro sin resultados (p. ej. búsqueda "zzzz"). | "No hay movimientos con estos filtros" con la sugerencia de cambiar el rango o limpiar. |
+| MOV-16 | [ ] | Paginación: con más de 50 movimientos (créalos o usa un rango amplio). | Abajo: "Anterior", "Página X de Y", "Siguiente". En la primera página "Anterior" está deshabilitado; en la última, "Siguiente". Cambiar un filtro vuelve a la página 1. |
+| MOV-17 | [ ] | Editar (lápiz) el gasto de $ 45.000 → $ 48.500. | Diálogo "Editar movimiento", botón "Guardar cambios"; aviso "Movimiento actualizado"; el saldo de la cuenta se ajusta. Al editar no se puede cambiar entre transferencia e ingreso/gasto. |
+| MOV-18 | [ ] | Movimientos que no son ingreso/gasto/transferencia (Ajuste, Rendimiento, Impuesto). | No tienen botón de editar (sí de eliminar). |
+| MOV-19 | [ ] | Eliminar (papelera) un movimiento → confirmar. | "¿Eliminar este movimiento?" → aviso "Movimiento eliminado"; los saldos se recalculan. |
+| MOV-20 | [ ] | Celular (~390 px). | La tabla se convierte en lista compacta; los filtros caben sin scroll horizontal. |
+| MOV-21 | [ ] | Pulsar "CSV" con filtros activos. | Descarga `movimientos-AAAA-MM-DD.csv` solo con lo filtrado. |
+| MOV-22 | [ ] | Abrir el CSV en Excel o Numbers. | Columnas Fecha;Tipo;Categoría;Cuenta;Entidad;Cuenta destino;Monto;Moneda;Nota;Origen. Tildes correctas (archivo con BOM UTF-8), separador `;`, decimales con coma; gastos con signo negativo. |
+| MOV-23 | [ ] | Registrar un gasto con nota `=1+1` y exportar. | En la hoja la nota aparece como texto `'=1+1` (no se ejecuta como fórmula). |
+| MOV-24 | [ ] | Operaciones de inversión no borrables. | **Bloqueado hasta la Fase 7** (no hay UI para crear operaciones). Entonces: una "Compra inversión"/"Venta inversión" no muestra botón de eliminar en Movimientos. |
+
+---
+
+## 8. Fase 4 — Cajitas
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| CAJ-01 | [ ] | Abrir `/cajitas` sin cajitas. | Estado vacío "Aún no tienes cajitas" con botón "Nueva cajita". |
+| CAJ-02 | [ ] | "Nueva cajita" → guardar sin nombre ni tasa. | Errores visibles ("Ponle un nombre", tasa inválida). |
+| CAJ-03 | [ ] | Crear la Cajita A con "Ya tenía dinero" y "Fecha de apertura" H−60, sin tocar "Vigente desde". | "Vigente desde" sigue a la fecha de apertura (H−60). Aviso "Cajita creada". La tarjeta muestra $ 1.000.000, la insignia de la tasa y "≈ $ … estimado hoy" con intereses desde la apertura. |
+| CAJ-04 | [ ] | En la tarjeta de la Cajita A, "Cambiar tasa": "Nueva tasa" 8,5, "Vigente desde" H−30. | Aviso "Tasa guardada". El estimado queda en ≈ **$ 1.014.075** (+$ 14.075). |
+| CAJ-05 | [ ] | "Cambiar tasa" con una fecha futura (H+10). | Se guarda; en el detalle aparece en el historial con la insignia "Programada"; el estimado de hoy no cambia. |
+| CAJ-06 | [ ] | Crear la Cajita B con "Mover desde una cuenta" (Desde: Ahorros Bancolombia, Monto $ 500.000) y meta $ 2.000.000. | Ahorros Bancolombia baja $ 500.000; en Movimientos aparece la transferencia (origen Automático). La tarjeta muestra la barra de meta con 25 % y "Faltan $ 1.500.000". |
+| CAJ-07 | [ ] | "Mover desde una cuenta" sin elegir cuenta o sin monto. | Errores "Elige la cuenta de origen" / "Escribe el monto a mover". |
+| CAJ-08 | [ ] | "Agregar dinero" en la Cajita B: Desde Nequi, $ 50.000. | Aviso "Dinero agregado"; la cajita sube y Nequi baja. |
+| CAJ-09 | [ ] | "Retirar" de la Cajita B hacia Ahorros Bancolombia, $ 20.000. | Aviso "Retiro registrado"; saldos ajustados. |
+| CAJ-10 | [ ] | "Registrar rendimientos" en la Cajita A. | "Rendimientos recibidos" viene pre-llenado con el estimado (≈ 14.075). Cambiar a 14.000 y guardar: aviso "Rendimientos registrados"; el saldo registrado sube y la estimación vuelve a empezar desde esa fecha. En Movimientos aparece un "Rendimiento" con origen Web. |
+| CAJ-11 | [ ] | "Registrar rendimientos" con monto 0. | Error "El monto no puede ser 0". Con un valor negativo (−500) se acepta (pista sobre el signo menos). |
+| CAJ-12 | [ ] | Abrir el detalle (**⋯** → "Ver detalle"). | Botón "← Cajitas", título con entidad y "Abierta el …", insignia de la tasa vigente, acciones rápidas; tarjetas Saldo registrado, Estimado hoy, Tasa vigente, Rendimientos registrados; tarjetas "Saldo mensual" (gráfica) y "Meta"; "Historial de tasas" (con insignia "Vigente"), "Tasa E.A. por mes" y "Movimientos" con "Ver todos". |
+| CAJ-13 | [ ] | En el historial de tasas, eliminar una tasa → confirmar. | "¿Eliminar esta tasa?" → aviso "Tasa eliminada"; la estimación se recalcula. Al intentar borrar la única tasa: "La cajita debe tener al menos una tasa". |
+| CAJ-14 | [ ] | **⋯** → "Editar": cambiar nombre, "Vive dentro de" (Nequi) y la meta. | Aviso "Cajita actualizada"; el formulario recuerda usar "Cambiar tasa" para la tasa. El subtítulo del detalle muestra "<entidad> · en Nequi". |
+| CAJ-15 | [ ] | Crear una cajita sin movimientos (con "Ya tenía dinero") y eliminarla. | Aviso "Cajita eliminada". Eliminar una con movimientos (Cajita B): "La cajita tiene movimientos. Archívala en lugar de borrarla." |
+| CAJ-16 | [ ] | **⋯** → "Archivar" en la Cajita B; luego "Restaurar" desde "Archivadas". | Pasa a "Archivadas" y sale de los totales; su detalle dice "· Archivada" y no muestra las acciones rápidas. Al restaurar vuelve. |
+| CAJ-17 | [ ] | Tarjetas superiores de `/cajitas`. | "Ahorrado (registrado)", "Estimado hoy" (con "… causados sin registrar") y "Tasa promedio ponderada" con valores coherentes con las cajitas activas. |
+
+---
+
+## 9. Fase 5 — CDTs
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| CDT-01 | [ ] | Abrir `/cdts` sin CDTs. | "Aún no tienes CDTs" con el botón "Nuevo CDT". |
+| CDT-02 | [ ] | "Nuevo CDT" sin llenar nada. | Plazo por defecto 180 días, retención 4 %, pago "Al vencimiento". La vista previa dice "Completa el monto, la fecha, el plazo y la tasa para ver cuánto vas a recibir." |
+| CDT-03 | [ ] | Pulsar los atajos de plazo 90 d / 180 d / 360 d / 540 d. | El campo "Plazo en días" cambia y el atajo queda marcado; al escribir otro número (p. ej. 120) ningún atajo queda marcado. |
+| CDT-04 | [ ] | Llenar el CDT 1 (sección 2). | Vista previa en vivo: como vence hoy, "Venció el <fecha de hoy en letras> — quedará pendiente por liquidar"; intereses brutos $ 283.382, retención (4 %) −$ 11.335, intereses netos +$ 272.046, "Total al vencimiento" $ 10.272.046. Con una apertura más reciente dice "Vence el …". |
+| CDT-05 | [ ] | Cambiar "Pago de intereses" a Mensual. | La vista previa agrega "N pagos de $ … netos cada 30 días" y explica que el total es algo menor. Volver a "Al vencimiento". |
+| CDT-06 | [ ] | Borrar la tasa y pulsar "Crear CDT". | Error "Tasa inválida" (vacía no significa 0 %). Plazo 4000 → "El plazo máximo es de 10 años"; tasa 150 → "Revisa la tasa (máx. 100 %)". |
+| CDT-07 | [ ] | Crear sin elegir "Banco o entidad". | Error bajo el campo de entidad (ver discrepancia D-1 en la sección 12: hoy el mensaje sale en inglés). |
+| CDT-08 | [ ] | Abrir "Más detalles". | Muestra Nombre (placeholder automático tipo "CDT Bancolombia · 90 días"), N.º de certificado, Retención en la fuente (pista "Lo usual es 4 %…"), Renovación automática y Notas. |
+| CDT-09 | [ ] | Crear el CDT 1 con "Ya tengo el CDT". | Aviso "CDT creado". No baja ninguna cuenta. Aparece en "Activos" con la insignia "Vencido — pendiente por liquidar", "Vence hoy", "Día 90 de 90" y el aviso arriba "Tienes 1 CDT vencido pendiente por liquidar: …". |
+| CDT-10 | [ ] | Crear el CDT 2 con "Sale de una cuenta" (Cuenta de origen: Ahorros Bancolombia). | Ahorros Bancolombia baja $ 2.000.000; en Movimientos aparece "Apertura de CDT …" como transferencia (Automático). La tarjeta dice "Vigente", "Faltan 180 días", "Día 0 de 180". |
+| CDT-11 | [ ] | Crear un CDT de 30 días con apertura H−20. | Insignia "Vence pronto" (faltan ≤ 15 días). |
+| CDT-12 | [ ] | Tarjetas superiores. | "Invertido en CDTs activos" (con "N CDTs · el próximo vence el …"), "Intereses causados a hoy" (brutos), "Intereses netos al vencimiento", "Intereses ya recibidos". |
+| CDT-13 | [ ] | "Editar" el CDT 2: plazo 360 días y monto $ 2.500.000. | Aviso "CDT actualizado". La tarjeta muestra el nuevo vencimiento; si el nombre era automático, pasa a "… · 360 días"; Ahorros Bancolombia baja $ 500.000 más (se ajusta el traslado de apertura). |
+| CDT-14 | [ ] | "Eliminar" un CDT activo fondeado desde una cuenta → confirmar. | Aviso "CDT eliminado"; la cuenta de origen recupera el dinero. |
+| CDT-15 | [ ] | "Liquidar" el CDT 1 (botón destacado por estar vencido). | Diálogo "Liquidar …": "El dinero llega a" = cuenta predeterminada; fecha = hoy (pista "Vence el …"); intereses brutos 283.382; retención (4 %) 11.335; resumen con Capital, Intereses netos (+272.047) y Total a recibir $ 10.272.047. |
+| CDT-16 | [ ] | En ese diálogo, cambiar los intereses brutos a 280.000. | La retención se recalcula sola a 11.200. Si luego editas la retención a mano, ya no se recalcula. |
+| CDT-17 | [ ] | Cambiar el destino a la Cajita A y pulsar "Liquidar CDT". | Aviso "CDT liquidado: $ … a Viaje". El CDT sale de Activos y aparece en "Liquidados" con fecha, "→ Viaje", total recibido e intereses netos. La cajita sube por el total. En Movimientos: Rendimiento (+bruto), Impuesto (retención) y la transferencia "Liquidación de …". |
+| CDT-18 | [ ] | "Liquidar" un CDT vigente (no vencido), p. ej. el CDT 2. | La fecha por defecto es hoy y aparece el aviso "Liquidas antes del vencimiento…"; los intereses sugeridos son los causados a hoy. Cancelar. |
+| CDT-19 | [ ] | En el diálogo de liquidar, poner una fecha futura (escribiéndola) o anterior a la apertura. | Rechazo: "La fecha de liquidación no puede ser futura" / "…no puede ser anterior a la apertura del CDT". |
+| CDT-20 | [ ] | "Revertir" el CDT 1 en Liquidados → confirmar. | Aviso "Liquidación revertida"; vuelve a Activos como vencido; la cajita baja lo que había recibido y se borran los 3 movimientos de la liquidación. |
+| CDT-21 | [ ] | Liquidar de nuevo el CDT 1 con "Renovar al liquidar" activado (el botón dice "Liquidar y continuar con la renovación"). | Tras liquidar, la URL pasa a `/cdts?renovar=…` y se abre "Renovar …" con: monto = lo recibido, fecha = la de liquidación, mismo plazo, tasa, entidad y retención, "El dinero sale de" = la cuenta destino. Recuerda confirmar la nueva tasa. |
+| CDT-22 | [ ] | En la renovación, cambiar la tasa a 11 % y pulsar "Renovar CDT". | Aviso "CDT renovado"; la URL vuelve a `/cdts`; hay un CDT nuevo en Activos y el liquidado muestra "Renovado en …" (sin botón "Renovar"). La cuenta destino baja por el monto del nuevo CDT. |
+| CDT-23 | [ ] | Liquidar otro CDT con "Renovar al liquidar" y cerrar la ventana de renovación sin guardar. | El CDT queda liquidado; la URL vuelve a `/cdts`. En Liquidados tiene el botón "Renovar", que abre el mismo formulario. |
+| CDT-24 | [ ] | "Revertir" el CDT que se renovó (CDT-22). | Error "Este CDT se renovó en "…". Elimina primero ese CDT para revertir la liquidación." Tras eliminar el renovado, revertir funciona. |
+| CDT-25 | [ ] | Crear un CDT con "Renovación automática" activada y liquidarlo. | El interruptor "Renovar al liquidar" viene activado por defecto. La tarjeta mostraba "Renovación automática". |
+| CDT-26 | [ ] | Tarjeta: insignias y barra del plazo. | El estado usa ícono + texto; la barra tiene etiqueta accesible "Avance del plazo: N %". |
+
+---
+
+## 10. Fase 6 — Fondos (FIC)
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| FIC-01 | [ ] | Abrir `/fondos` sin fondos. | "Aún no tienes fondos" con "Nuevo fondo". |
+| FIC-02 | [ ] | Crear el Fondo (sección 2) con "Ya tengo saldo" ($ 1.000.000 "A la fecha" H−60). | Tarjeta con el saldo, insignia "Riesgo conservador", "Último extracto: Sin registrar", comisión "1,50 % · ≈ $ …/mes". |
+| FIC-03 | [ ] | Crear otro fondo con "Lo fondeo ahora" (Desde la cuenta: Nequi, Monto $ 100.000). | Nequi baja $ 100.000; en Movimientos aparece la transferencia (Automático). Sin cuenta o monto: "Elige la cuenta de origen" / "Escribe el monto". |
+| FIC-04 | [ ] | "Registrar extracto" en el Fondo. | "Fecha de corte" sugerida = último día del mes anterior. Saldo total $ 1.012.000 → aviso "Extracto guardado · rendimiento +$ 12.000". |
+| FIC-05 | [ ] | Registrar un segundo extracto (fecha posterior, saldo $ 1.020.000). | Rendimiento +$ 8.000. En Movimientos aparecen los dos "Rendimiento" (Automático). |
+| FIC-06 | [ ] | En el detalle, editar el **primer** extracto a $ 1.010.000. | El primero queda en +$ 10.000 y el segundo se recalcula a +$ 10.000; el saldo final sigue en $ 1.020.000. |
+| FIC-07 | [ ] | Registrar un extracto con fecha futura, otro anterior a la apertura y otro en una fecha que ya tiene extracto. | Errores: "La fecha del extracto no puede ser futura", "…no puede ser anterior a la apertura del fondo", "Ya hay un extracto registrado en esa fecha". |
+| FIC-08 | [ ] | Detalle del fondo (`Ver detalle`). | Tarjetas: Saldo, Rentabilidad E.A., Rendimientos acumulados, Aportes históricos, Retiros históricos, Comisión de administración. Dos gráficas separadas ("Saldo mes a mes" y "Rentabilidad E.A."), tabla "Extractos" y "Movimientos". |
+| FIC-09 | [ ] | Descuadre: "Aportar" $ 50.000 al Fondo con fecha **anterior** al primer extracto. | Aparece el aviso "El saldo de la app no cuadra con el extracto del …" en el detalle y "El saldo no cuadra con un extracto" en la tarjeta de `/fondos`. |
+| FIC-10 | [ ] | Pulsar "Recalcular rendimientos". | Aviso "Rendimientos recalculados"; el aviso desaparece y el saldo vuelve a coincidir con el último extracto. |
+| FIC-11 | [ ] | "Retirar" del Fondo hacia Ahorros Bancolombia. | Aviso "Retiro registrado"; saldos ajustados. |
+| FIC-12 | [ ] | Eliminar un extracto (papelera en la tabla). | "¿Eliminar el extracto del …?" → aviso "Extracto eliminado"; se borra su rendimiento y se recalculan los posteriores. |
+| FIC-13 | [ ] | Editar el fondo (lápiz "Editar fondo" en el detalle): perfil y comisión. | Los cambios se ven en la tarjeta y el detalle. |
+| FIC-14 | [ ] | Eliminar el fondo con aportes (botón de papelera "Eliminar fondo"). | Error "El fondo tiene aportes o retiros. Archívalo en lugar de borrarlo." Un fondo creado con "Ya tengo saldo" y solo extractos sí se elimina ("Fondo eliminado") y su página redirige a `/fondos`. |
+| FIC-15 | [ ] | "Archivar fondo" → confirmar; luego "Restaurar". | Aviso "Fondo archivado": sale de los totales y aparece en "Archivados" en `/fondos`; el detalle dice "· Archivado". Al restaurar ("Fondo restaurado") vuelve. |
+| FIC-16 | [ ] | Tarjetas superiores de `/fondos`. | "Total en fondos", "Rendimiento último mes" (últimos 30 días) y "Rendimiento acumulado registrado". |
+
+---
+
+## 11. Pruebas transversales
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| TRV-01 | [ ] | Recorrer todas las pantallas a ~390 px de ancho. | Sin scroll horizontal; tarjetas apiladas; diálogos con scroll interno y botones visibles; el botón **+** no tapa botones importantes. |
+| TRV-02 | [ ] | Recorrer todas las pantallas en modo oscuro. | Texto legible, tarjetas con fondo oscuro de marca, gráficas visibles, insignias y montos (+ verde / − rojo) con buen contraste. |
+| TRV-03 | [ ] | Navegar solo con el teclado (Tab, Shift+Tab, Enter, Espacio, Esc) por login, registrar movimiento y un diálogo de CDT. | Foco siempre visible; los diálogos atrapan el foco y se cierran con Esc; los selects y menús se abren con teclado. |
+| TRV-04 | [ ] | Estados con color. | Todos llevan ícono o texto además del color (insignias de CDT, riesgo de fondos, avisos de descuadre/vencimiento, montos con signo). |
+| TRV-05 | [ ] | Errores de validación en cualquier formulario. | Aparecen bajo el campo correspondiente (anunciados a lectores de pantalla) y el formulario no se cierra. |
+| TRV-06 | [ ] | Abrir y cerrar varias veces el mismo diálogo de edición. | Se reabre con los datos actuales (sin valores "pegados" de un intento anterior sin guardar). |
+| TRV-07 | [ ] | Tras cada acción (crear, editar, borrar), revisar otras pantallas abiertas. | Los saldos y totales están actualizados al navegar (sin recargar a mano). |
+| TRV-08 | [ ] | Consola del navegador durante todo el recorrido. | Sin errores rojos (en especial de hidratación o de CSP). |
+| TRV-09 | [ ] | Menús "⋯" (Cuentas, Cajitas) tras guardar un diálogo abierto desde ellos. | Problema conocido: el menú queda abierto tras guardar. Anotar si molesta. |
+| TRV-10 | [ ] | `npm run build` y `npm start`, repetir un recorrido corto (login, registrar, CDT). | Igual que en desarrollo (es lo que correrá en Vercel). |
+
+---
+
+## 12. Resumen por fase
+
+| Fase | Sección | Casos | Bloqueados | Estado |
+|---|---|---|---|---|
+| 0 — Entorno y páginas temporales | 4 | 7 | 0 | ⬜ Pendiente |
+| 1 — Base técnica | 5 | 10 | 0 | ⬜ Pendiente |
+| 2 — Autenticación y seguridad | 6 | 14 | 5 (2FA y Configuración → Fase 8) | ⬜ Pendiente |
+| 3 — Núcleo contable | 7 | 46 | 1 (MOV-24 → Fase 7) | ⬜ Pendiente |
+| 4 — Cajitas | 8 | 17 | 0 | ⬜ Pendiente |
+| 5 — CDTs | 9 | 26 | 0 | ⬜ Pendiente |
+| 6 — Fondos | 10 | 16 | 0 | ⬜ Pendiente |
+| Transversales | 11 | 10 | 0 | ⬜ Pendiente |
+| **Total** | | **146** | **6** | |
+
+También bloqueado hasta la Fase 8: gestión de **entidades** y **categorías** (los componentes existen pero no hay
+página) y elegir la cuenta predeterminada desde Preferencias.
+
+### Discrepancias detectadas al escribir este plan (posibles bugs, sin corregir)
+
+| ID | Dónde | Detalle |
+|---|---|---|
+| D-1 | Nuevo CDT sin entidad | `institutionId` llega `undefined` y Zod responde con su mensaje genérico en inglés ("Invalid input: expected string, received undefined") en vez de "Elige la entidad". |
+| D-2 | Transferencia entre monedas | El servidor no exige "Monto recibido" cuando las monedas difieren: si se deja vacío, la cuenta destino recibe el mismo número en su moneda (p. ej. 400.000 COP → US$ 400.000). |
+| D-3 | Totales de Movimientos | Ingresos y gastos suman montos de distintas monedas (COP y USD) sin convertir. |
+| D-4 | CSV | La columna "Origen" sale con el código interno (`WEB`, `TELEGRAM`, `SYSTEM`) en vez de Web/Telegram/Automático. |
