@@ -9,10 +9,9 @@ import {
   type MonthKey,
 } from "@/lib/dates";
 import { listRates } from "@/modules/fx/queries";
-import { rateAsOf } from "@/modules/fx/domain/convert";
+import { conversionDate, rateAsOf } from "@/modules/fx/domain/convert";
 import {
   buildCashflow,
-  conversionDate,
   rankCategoryExpenses,
   type CategoryExpense,
   type CategoryRow,

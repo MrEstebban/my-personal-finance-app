@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rateAsOf, toCop } from "./convert";
+import { conversionDate, rateAsOf, toCop } from "./convert";
 
 describe("toCop", () => {
   it("COP no se convierte", () => {
@@ -28,5 +28,12 @@ describe("rateAsOf", () => {
   it("null si no hay tasa anterior", () => {
     expect(rateAsOf(rates, "2025-12-31")).toBeNull();
     expect(rateAsOf([], "2026-01-01")).toBeNull();
+  });
+});
+
+describe("fecha de conversión", () => {
+  it("último día del mes, o hoy si el mes no ha terminado", () => {
+    expect(conversionDate("2026-11", "2026-12-14")).toBe("2026-11-30");
+    expect(conversionDate("2026-12", "2026-12-14")).toBe("2026-12-14");
   });
 });

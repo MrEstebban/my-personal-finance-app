@@ -1,4 +1,4 @@
-import type { IsoDate } from "@/lib/dates";
+import { minDate, monthRange, type IsoDate, type MonthKey } from "@/lib/dates";
 import { round2, type CurrencyCode } from "@/lib/money";
 
 /**
@@ -13,11 +13,21 @@ export function toCop(amount: number, currency: CurrencyCode, rate: number | nul
   return round2(amount * rate);
 }
 
+export type Rate = { date: IsoDate; rate: number };
+
 /** Tasa vigente en `date`: la de mayor fecha ≤ date. `rates` puede venir en cualquier orden. */
-export function rateAsOf(rates: { date: IsoDate; rate: number }[], date: IsoDate): number | null {
-  let best: { date: IsoDate; rate: number } | null = null;
+export function rateAsOf(rates: Rate[], date: IsoDate): number | null {
+  let best: Rate | null = null;
   for (const r of rates) {
     if (r.date <= date && (!best || r.date > best.date)) best = r;
   }
   return best?.rate ?? null;
+}
+
+/**
+ * Fecha cuya TRM se usa para convertir los movimientos de un mes: su último
+ * día, sin pasar de hoy. Regla única para el tablero y los totales de Movimientos.
+ */
+export function conversionDate(month: MonthKey, today: IsoDate): IsoDate {
+  return minDate(monthRange(month).to, today);
 }

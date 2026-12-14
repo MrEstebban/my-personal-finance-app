@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeftRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeftRight, ChevronLeft, ChevronRight, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Amount } from "@/components/amount";
@@ -56,6 +56,16 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/mov
         <Summary label="Gastos" value={<Amount value={-result.totals.expense} signed />} />
         <Summary label="Neto (ingresos − gastos)" value={<Amount value={result.totals.income - result.totals.expense} signed />} />
       </div>
+      {result.totals.missingRate ? (
+        <p role="status" className="bg-accent text-accent-foreground -mt-2 mb-4 flex items-start gap-2 rounded-lg px-3 py-2 text-xs">
+          <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          Hay movimientos en USD de meses sin TRM registrada: no se incluyen en los totales.
+        </p>
+      ) : result.totals.convertedUsd ? (
+        <p className="text-muted-foreground -mt-2 mb-4 text-xs">
+          Totales en pesos: los montos en USD se convierten con la TRM al cierre de cada mes.
+        </p>
+      ) : null}
 
       <Card>
         <CardContent>

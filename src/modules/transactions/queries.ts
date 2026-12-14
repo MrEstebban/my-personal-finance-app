@@ -2,8 +2,10 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import type { TransactionType } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
-import { fromDbDate, toDbDate, type IsoDate } from "@/lib/dates";
+import { fromDbDate, todayIso, toDbDate, type IsoDate } from "@/lib/dates";
 import { toNumber } from "@/lib/money";
+import { listRates } from "@/modules/fx/queries";
+import { TOTAL_TYPES, totalsInCop, type TotalsRow } from "./domain/totals";
 import type { TransactionFilters } from "./schemas";
 
 export const PAGE_SIZE = 50;
@@ -91,7 +93,7 @@ function toRow(t: RawRow): TransactionRow {
 
 export async function listTransactions(userId: string, filters: TransactionFilters) {
   const where = buildTransactionWhere(userId, filters);
-  const [rows, total, sums] = await Promise.all([
+  const [rows, total, sums, accounts] = await Promise.all([
     db.transaction.findMany({
       where,
       select: rowSelect,
@@ -100,14 +102,27 @@ export async function listTransactions(userId: string, filters: TransactionFilte
       take: PAGE_SIZE,
     }),
     db.transaction.count({ where }),
-    db.transaction.groupBy({ by: ["type"], where, _sum: { amount: true } }),
+    // Por cuenta y fecha para poder convertir a COP lo que esté en otra moneda.
+    db.transaction.groupBy({
+      by: ["type", "accountId", "date"],
+      where: { AND: [where, { type: { in: [...TOTAL_TYPES] } }] },
+      _sum: { amount: true },
+    }),
+    db.account.findMany({ where: { userId }, select: { id: true, currency: true } }),
   ]);
-  const sumOf = (type: TransactionType) => toNumber(sums.find((s) => s.type === type)?._sum.amount);
+  const currencyOf = new Map(accounts.map((a) => [a.id, a.currency]));
+  const totalsRows: TotalsRow[] = sums.map((s) => ({
+    type: s.type,
+    currency: currencyOf.get(s.accountId) ?? "COP",
+    date: fromDbDate(s.date),
+    amount: toNumber(s._sum.amount),
+  }));
+  const rates = totalsRows.some((r) => r.currency !== "COP") ? await listRates(userId, "USD") : [];
   return {
     rows: rows.map(toRow),
     total,
     pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)),
-    totals: { income: sumOf("INCOME"), expense: sumOf("EXPENSE"), yield: sumOf("YIELD") },
+    totals: totalsInCop(totalsRows, rates, todayIso()),
   };
 }
 

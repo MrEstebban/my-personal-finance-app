@@ -1,6 +1,6 @@
-import { minDate, monthRange, type IsoDate, type MonthKey } from "@/lib/dates";
+import type { IsoDate, MonthKey } from "@/lib/dates";
 import { round2, type CurrencyCode } from "@/lib/money";
-import { rateAsOf, toCop } from "@/modules/fx/domain/convert";
+import { conversionDate, rateAsOf, toCop, type Rate } from "@/modules/fx/domain/convert";
 
 /**
  * Flujo de caja del tablero: solo INCOME y EXPENSE (D-9: rendimientos,
@@ -8,8 +8,6 @@ import { rateAsOf, toCop } from "@/modules/fx/domain/convert";
  * convierte con la TRM vigente al cierre del mes (o hoy, si el mes no ha
  * terminado). Sin TRM registrada, el monto en USD se omite y se avisa.
  */
-
-export type Rate = { date: IsoDate; rate: number };
 
 export type FlowRow = {
   month: MonthKey;
@@ -33,10 +31,6 @@ export function savingsRate(income: number, expense: number): number | null {
   return Math.round(((income - expense) / income) * 1000) / 10;
 }
 
-/** Fecha con la que se convierte un mes: su último día, sin pasar de hoy. */
-export function conversionDate(month: MonthKey, today: IsoDate): IsoDate {
-  return minDate(monthRange(month).to, today);
-}
 
 export function buildCashflow(
   rows: FlowRow[],

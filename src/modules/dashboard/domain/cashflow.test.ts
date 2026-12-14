@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   buildCashflow,
-  conversionDate,
   rankCategoryExpenses,
   savingsRate,
   type FlowRow,
@@ -18,12 +17,6 @@ describe("tasa de ahorro", () => {
   });
 });
 
-describe("fecha de conversión", () => {
-  it("último día del mes, o hoy si el mes no ha terminado", () => {
-    expect(conversionDate("2026-11", "2026-12-14")).toBe("2026-11-30");
-    expect(conversionDate("2026-12", "2026-12-14")).toBe("2026-12-14");
-  });
-});
 
 describe("flujo de caja mensual", () => {
   const months = ["2026-10", "2026-11", "2026-12"];
