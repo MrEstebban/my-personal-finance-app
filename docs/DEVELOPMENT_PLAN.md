@@ -823,11 +823,13 @@ de despliegue puede adelantarse si quieres publicar antes).
     el segundo con `suffix="% E.A."`.
 12. Fondos: el descuadre por aportes con fecha anterior a un extracto se detecta y se corrige con un botón
     (no automáticamente). Si molesta, se puede llamar `resyncFund` desde el servicio de movimientos.
-13. **Posibles bugs encontrados al escribir `docs/PLAN_DE_PRUEBAS.md` (2026-12-14), sin corregir** — ver D-1 a D-4
-    en ese documento: (D-1) crear un CDT sin entidad muestra el error genérico de Zod en inglés; (D-2) ~~una transferencia entre
-    monedas distintas sin "Monto recibido" acreditaba el mismo número en la otra moneda~~ — **corregido el
-    2026-12-14**: el servidor lo exige y muestra el error bajo el campo (`UserError` acepta el campo); (D-3) los totales de Movimientos suman COP y USD sin
-    convertir; (D-4) la columna "Origen" del CSV sale con códigos internos (`WEB`, `SYSTEM`…).
+13. **Bugs encontrados al escribir `docs/PLAN_DE_PRUEBAS.md` (D-1 a D-4) — todos corregidos el 2026-12-14:**
+    (D-1) selectores obligatorios sin elegir mostraban el error genérico de Zod en inglés → helper
+    `requiredId(mensaje)` en `lib/validation.ts` (usarlo para todo id obligatorio); (D-2) transferencias entre
+    monedas sin "Monto recibido" → el servidor lo exige (`UserError` acepta el campo); (D-3) totales de Movimientos
+    sumaban COP y USD → `totalsInCop` (`transactions/domain/totals.ts`) con la TRM al cierre de cada mes
+    (`conversionDate`, ahora en `fx/domain/convert.ts`, la misma regla del tablero), con aviso si falta TRM;
+    (D-4) "Origen" del CSV → `TRANSACTION_SOURCE_LABELS` en `ledger.ts`.
 
 ---
 

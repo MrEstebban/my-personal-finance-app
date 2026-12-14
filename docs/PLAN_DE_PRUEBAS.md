@@ -202,8 +202,9 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 | MOV-19 | [ ] | Eliminar (papelera) un movimiento → confirmar. | "¿Eliminar este movimiento?" → aviso "Movimiento eliminado"; los saldos se recalculan. |
 | MOV-20 | [ ] | Celular (~390 px). | La tabla se convierte en lista compacta; los filtros caben sin scroll horizontal. |
 | MOV-21 | [x] | Pulsar "CSV" con filtros activos. | Descarga `movimientos-AAAA-MM-DD.csv` solo con lo filtrado. |
-| MOV-22 | [x] | Abrir el CSV en Excel o Numbers. | Columnas Fecha;Tipo;Categoría;Cuenta;Entidad;Cuenta destino;Monto;Moneda;Nota;Origen. Tildes correctas (archivo con BOM UTF-8), separador `;`, decimales con coma; gastos con signo negativo. |
+| MOV-22 | [x] | Abrir el CSV en Excel o Numbers. | Columnas Fecha;Tipo;Categoría;Cuenta;Entidad;Cuenta destino;Monto;Moneda;Nota;Origen. Tildes correctas (archivo con BOM UTF-8), separador `;`, decimales con coma; gastos con signo negativo. La columna Origen dice Web, Telegram o Automático (D-4, corregido: antes salía WEB/SYSTEM). |
 | MOV-23 | [ ] | Registrar un gasto con nota `=1+1` y exportar. | En la hoja la nota aparece como texto `'=1+1` (no se ejecuta como fórmula). |
+| MOV-25 | [ ] | Registrar un gasto en la Cuenta USD (sin TRM registrada) y mirar los totales de Movimientos. | Los totales no incluyen el monto en USD y aparece el aviso "Hay movimientos en USD de meses sin TRM registrada…" (D-3, corregido: antes sumaba dólares como pesos). Con TRM registrada (se podrá registrar en la Fase 7) el monto se convierte con la TRM al cierre de su mes y el aviso cambia a "Totales en pesos…". |
 | MOV-24 | [ ] | Operaciones de inversión no borrables. | **Bloqueado hasta la Fase 7** (no hay UI para crear operaciones). Entonces: una "Compra inversión"/"Venta inversión" no muestra botón de eliminar en Movimientos. |
 
 ---
@@ -242,7 +243,7 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 | CDT-04 | [ ] | Llenar el CDT 1 (sección 2). | Vista previa en vivo: como vence hoy, "Venció el <fecha de hoy en letras> — quedará pendiente por liquidar"; intereses brutos $ 283.382, retención (4 %) −$ 11.335, intereses netos +$ 272.046, "Total al vencimiento" $ 10.272.046. Con una apertura más reciente dice "Vence el …". |
 | CDT-05 | [ ] | Cambiar "Pago de intereses" a Mensual. | La vista previa agrega "N pagos de $ … netos cada 30 días" y explica que el total es algo menor. Volver a "Al vencimiento". |
 | CDT-06 | [ ] | Borrar la tasa y pulsar "Crear CDT". | Error "Tasa inválida" (vacía no significa 0 %). Plazo 4000 → "El plazo máximo es de 10 años"; tasa 150 → "Revisa la tasa (máx. 100 %)". |
-| CDT-07 | [ ] | Crear sin elegir "Banco o entidad". | Error bajo el campo de entidad (ver discrepancia D-1 en la sección 12: hoy el mensaje sale en inglés). |
+| CDT-07 | [ ] | Crear sin elegir "Banco o entidad". | Error "Elige la entidad" bajo el campo (D-1, corregido). Lo mismo en Registrar sin cuenta: "Elige una cuenta". |
 | CDT-08 | [ ] | Abrir "Más detalles". | Muestra Nombre (placeholder automático tipo "CDT Bancolombia · 90 días"), N.º de certificado, Retención en la fuente (pista "Lo usual es 4 %…"), Renovación automática y Notas. |
 | CDT-09 | [ ] | Crear el CDT 1 con "Ya tengo el CDT". | Aviso "CDT creado". No baja ninguna cuenta. Aparece en "Activos" con la insignia "Vencido — pendiente por liquidar", "Vence hoy", "Día 90 de 90" y el aviso arriba "Tienes 1 CDT vencido pendiente por liquidar: …". |
 | CDT-10 | [ ] | Crear el CDT 2 con "Sale de una cuenta" (Cuenta de origen: Ahorros Bancolombia). | Ahorros Bancolombia baja $ 2.000.000; en Movimientos aparece "Apertura de CDT …" como transferencia (Automático). La tarjeta dice "Vigente", "Faltan 180 días", "Día 0 de 180". |
@@ -312,12 +313,12 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 | 0 — Entorno y páginas temporales | 4 | 7 | 0 | 🟡 3 de 7 pasan |
 | 1 — Base técnica | 5 | 10 | 0 | 🟡 4 de 10 pasan |
 | 2 — Autenticación y seguridad | 6 | 14 | 5 (2FA y Configuración → Fase 8) | 🟡 2 de 14 pasan |
-| 3 — Núcleo contable | 7 | 47 | 1 (MOV-24 → Fase 7) | 🟡 11 de 47 pasan · 2 por volver a probar · 1 por revisar |
+| 3 — Núcleo contable | 7 | 48 | 1 (MOV-24 → Fase 7) | 🟡 11 de 48 pasan · MOV-22 por volver a probar (Origen) · 2 por volver a probar · 1 por revisar |
 | 4 — Cajitas | 8 | 17 | 0 | ⬜ Pendiente |
 | 5 — CDTs | 9 | 26 | 0 | ⬜ Pendiente |
 | 6 — Fondos | 10 | 16 | 0 | ⬜ Pendiente |
 | Transversales | 11 | 10 | 0 | ⬜ Pendiente |
-| **Total** | | **147** | **6** | **20 pasan** |
+| **Total** | | **148** | **6** | **20 pasan** |
 
 También bloqueado hasta la Fase 8: gestión de **entidades** y **categorías** (los componentes existen pero no hay
 página) y elegir la cuenta predeterminada desde Preferencias.
@@ -326,10 +327,10 @@ página) y elegir la cuenta predeterminada desde Preferencias.
 
 | ID | Dónde | Detalle |
 |---|---|---|
-| D-1 | Nuevo CDT sin entidad | `institutionId` llega `undefined` y Zod responde con su mensaje genérico en inglés ("Invalid input: expected string, received undefined") en vez de "Elige la entidad". |
+| D-1 | Nuevo CDT sin entidad | ✅ **Corregido el 2026-12-14** (CDT-07). Antes salía el mensaje genérico de Zod en inglés; también afectaba a otros selectores obligatorios (cuenta, destino, instrumento). |
 | D-2 | Transferencia entre monedas | ✅ **Corregido el 2026-12-14** (caso REG-09). Antes, si se dejaba vacío "Monto recibido", la cuenta destino recibía el mismo número en su moneda (400.000 COP → US$ 400.000). |
-| D-3 | Totales de Movimientos | Ingresos y gastos suman montos de distintas monedas (COP y USD) sin convertir. |
-| D-4 | CSV | La columna "Origen" sale con el código interno (`WEB`, `TELEGRAM`, `SYSTEM`) en vez de Web/Telegram/Automático. |
+| D-3 | Totales de Movimientos | ✅ **Corregido el 2026-12-14** (MOV-25). Ahora se convierten a pesos con la TRM al cierre de cada mes. |
+| D-4 | CSV | ✅ **Corregido el 2026-12-14** (MOV-22). La columna "Origen" dice Web, Telegram o Automático. |
 
 ---
 
@@ -354,5 +355,5 @@ Hecha con la lista de pruebas anterior de `DEPLOYMENT.md`; aquí cada punto se a
 | MOV-02, MOV-03 | ✅ Pasa | Presets ("Últimos 30 días", "Este mes") y rango personalizado. |
 | MOV-04, MOV-10, MOV-11 | ✅ Pasa | Filtro por tipo, búsqueda "almuerzo" y "Limpiar". |
 | MOV-17 | ✅ Pasa | Editar el gasto a $ 48.500; el saldo se ajusta. |
-| MOV-21, MOV-22 | ✅ Pasa | El botón **CSV** descarga el archivo; abre bien en Excel con `;` y tildes. |
+| MOV-21, MOV-22 | ✅ Pasa | El botón **CSV** descarga el archivo; abre bien en Excel con `;` y tildes. Después se corrigió la columna Origen (D-4): repetir MOV-22 para verlo. |
 
