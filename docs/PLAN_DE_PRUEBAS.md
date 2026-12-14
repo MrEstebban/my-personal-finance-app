@@ -18,6 +18,7 @@
 10. [Fase 6 — Fondos (FIC)](#10-fase-6--fondos-fic)
 11. [Pruebas transversales](#11-pruebas-transversales)
 12. [Resumen por fase](#12-resumen-por-fase)
+13. [Registro de resultados](#13-registro-de-resultados)
 
 ---
 
@@ -37,7 +38,7 @@
 - **H** = la fecha de hoy. **H−60** = hace 60 días, etc.
 - Los montos en pesos se muestran sin decimales y con punto de miles (`$ 2.500.000`).
 - Los mensajes de confirmación aparecen como avisos (toasts) arriba en el centro.
-- Marca `[x]` cuando el caso pase. Si falla, anota el ID y repórtalo (sección 3).
+- Marca `[x]` cuando el caso pase. Si falla, anota el ID y repórtalo (sección 3) y regístralo en la sección 13.
 
 ---
 
@@ -83,10 +84,10 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
-| ENT-01 | [ ] | Abrir <http://localhost:3000> sin sesión. | Redirige a `/login` ("Iniciar sesión"). |
+| ENT-01 | [x] | Abrir <http://localhost:3000> sin sesión. | Redirige a `/login` ("Iniciar sesión"). |
 | ENT-02 | [ ] | Iniciar sesión y abrir `/`. | Redirige a `/resumen`. |
-| ENT-03 | [ ] | Ver `/resumen` sin datos. | Título "Hola, \<tu nombre\>", texto "Resumen de \<mes año\>… llega en la Fase 9". Tarjetas: Ingresos del mes, Gastos del mes, Cuentas y efectivo (pista "Solo COP"), Cajitas (con "≈ … estimado hoy"), Fondos; todas en $ 0. |
-| ENT-04 | [ ] | En `/resumen`, revisar "Accesos rápidos" y pulsar cada uno. | Cinco accesos: Movimientos, Cuentas, Cajitas, Fondos, Configuración; cada uno abre su sección. |
+| ENT-03 | [x] | Ver `/resumen` sin datos. | Título "Hola, \<tu nombre\>", texto "Resumen de \<mes año\>… llega en la Fase 9". Tarjetas: Ingresos del mes, Gastos del mes, Cuentas y efectivo (pista "Solo COP"), Cajitas (con "≈ … estimado hoy"), Fondos; todas en $ 0. |
+| ENT-04 | [x] | En `/resumen`, revisar "Accesos rápidos" y pulsar cada uno. | Cinco accesos: Movimientos, Cuentas, Cajitas, Fondos, Configuración; cada uno abre su sección. |
 | ENT-05 | [ ] | Después de crear los datos de la sección 2, volver a `/resumen`. | Ingresos y gastos del mes coinciden con lo registrado este mes; "Cuentas y efectivo" suma solo cuentas COP de banco, billetera y efectivo; Cajitas y Fondos muestran sus totales. |
 | ENT-06 | [ ] | Abrir `/inversiones`, `/tableros` y `/configuracion`. | Cada una muestra "Sección en construcción", la fase donde se construye (7, 10 y 8), la lista de lo que incluirá y el botón "Ir a Movimientos" (funciona). Ninguna da 404. |
 | ENT-07 | [ ] | Abrir una ruta inexistente (`/no-existe`). | Página 404 de Next.js (la personalizada llega en la Fase 14). |
@@ -97,11 +98,11 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
-| BASE-01 | [ ] | Escritorio (≥ 1024 px): mirar la barra lateral. | Barra oscura con "Mis Finanzas" y: Resumen, Movimientos, Cuentas, Cajitas, CDTs, Fondos, Inversiones, Tableros, Configuración. La sección actual aparece resaltada. Abajo: "Modo oscuro" y "Cerrar sesión". |
-| BASE-02 | [ ] | Escritorio: botón "Registrar" arriba a la derecha. | Abre el diálogo "Registrar movimiento". |
-| BASE-03 | [ ] | Celular (DevTools, ~390 px): mirar la barra inferior. | Barra con Resumen, Movimientos, Cajitas y "Más". El encabezado muestra "Mis Finanzas". No hay barra lateral. |
+| BASE-01 | [x] | Escritorio (≥ 1024 px): mirar la barra lateral. | Barra oscura con "Mis Finanzas" y: Resumen, Movimientos, Cuentas, Cajitas, CDTs, Fondos, Inversiones, Tableros, Configuración. La sección actual aparece resaltada. Abajo: "Modo oscuro" y "Cerrar sesión". |
+| BASE-02 | [x] | Escritorio: botón "Registrar" arriba a la derecha. | Abre el diálogo "Registrar movimiento". |
+| BASE-03 | [x] | Celular (DevTools, ~390 px): mirar la barra inferior. | Barra con Resumen, Movimientos, Cajitas y "Más". El encabezado muestra "Mis Finanzas". No hay barra lateral. |
 | BASE-04 | [ ] | Celular: pulsar "Más". | Se abre un panel "Menú" desde abajo con todas las secciones, "Tema" y "Salir". Al elegir una sección, el panel se cierra y navega. |
-| BASE-05 | [ ] | Celular: botón flotante **+** (abajo a la derecha). | Visible por encima de la barra inferior, también al hacer scroll. Abre "Registrar movimiento". |
+| BASE-05 | [x] | Celular: botón flotante **+** (abajo a la derecha). | Visible por encima de la barra inferior, también al hacer scroll. Abre "Registrar movimiento". |
 | BASE-06 | [ ] | Pulsar "Modo oscuro" (escritorio) o "Tema" (celular). | Cambia a modo oscuro; el botón pasa a decir "Modo claro". Al recargar la página se conserva el tema elegido. |
 | BASE-07 | [ ] | Revisar montos y fechas en cualquier lista. | Montos en pesos como `$ 1.234.567` (sin decimales); USD con decimales; fechas como `dd/mm/aaaa`. Los montos con signo llevan "+" verde o "−" rojo (no solo color). |
 | BASE-08 | [ ] | Escribir montos en cualquier campo de dinero: `2500000`. | Se muestra `2.500.000` mientras escribes. |
@@ -115,10 +116,10 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
 | AUTH-01 | [ ] | En `/login`, pulsar "Entrar" con los campos vacíos. | Mensaje "Ingresa tu usuario" (o "Ingresa tu contraseña"). |
-| AUTH-02 | [ ] | Usuario correcto, contraseña incorrecta. | "Usuario o contraseña incorrectos". |
+| AUTH-02 | [x] | Usuario correcto, contraseña incorrecta. | "Usuario o contraseña incorrectos". |
 | AUTH-03 | [ ] | Usuario inexistente. | El mismo mensaje "Usuario o contraseña incorrectos" (no revela si el usuario existe). |
 | AUTH-04 | [ ] | Usuario en MAYÚSCULAS (`DEMO`) con la contraseña correcta. | Entra (el usuario no distingue mayúsculas). |
-| AUTH-05 | [ ] | Credenciales correctas. | Llega a `/resumen`. |
+| AUTH-05 | [x] | Credenciales correctas. | Llega a `/resumen`. |
 | AUTH-06 | [ ] | Con sesión iniciada, abrir `/login`. | Redirige a `/resumen`. |
 | AUTH-07 | [ ] | Cerrar sesión ("Cerrar sesión" en escritorio o "Más → Salir" en celular). | Vuelve a `/login`. Al pulsar "Atrás" o abrir `/movimientos`, vuelve a pedir login. |
 | AUTH-08 | [ ] | Sin sesión, abrir directamente `/movimientos`, `/cajitas/cualquier-id` y `/movimientos/exportar`. | Las tres redirigen a `/login`. |
@@ -149,16 +150,16 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 |---|---|---|---|
 | CTA-01 | [ ] | Abrir `/cuentas` sin cuentas. | Estado vacío "Aún no tienes cuentas" con botón "Nueva cuenta". |
 | CTA-02 | [ ] | "Nueva cuenta" → guardar con el nombre vacío. | Error "Ponle un nombre" bajo el campo; no se crea. |
-| CTA-03 | [ ] | Crear la Cuenta 1 (sección 2). | Aviso "Cuenta creada". Aparece agrupada bajo "Bancolombia" con su saldo y la insignia **Predeterminada** (es la primera). |
+| CTA-03 | [ ] | Crear la Cuenta 1 (sección 2). | Aviso "Cuenta creada". Aparece agrupada bajo "Bancolombia" con su saldo. La insignia **Predeterminada** (es la primera) va debajo del nombre, junto al tipo; con un nombre largo no se corta ni queda detrás del saldo. |
 | CTA-04 | [ ] | Crear Cuentas 2, 3 y 4. | Cada una en el grupo de su entidad ("Sin entidad" para Efectivo). La predeterminada sigue siendo la Cuenta 1. El encabezado suma solo las cuentas en COP; el subtotal de cada grupo también. |
 | CTA-05 | [ ] | Menú **⋯** de Nequi → "Usar por defecto". | Aviso "Cuenta predeterminada actualizada"; la insignia pasa a Nequi. El registro rápido trae Nequi como cuenta. Vuelve a dejar Ahorros Bancolombia como predeterminada. |
-| CTA-06 | [ ] | **⋯** → "Editar" en Efectivo: cambiar nombre y saldo inicial. | Aviso "Cuenta actualizada"; el campo Tipo está bloqueado; el saldo cambia. |
+| CTA-06 | [x] | **⋯** → "Editar" en Efectivo: cambiar nombre y saldo inicial. | Aviso "Cuenta actualizada"; el campo Tipo está bloqueado; el saldo cambia. |
 | CTA-07 | [ ] | Botón de balanza ("Cuadrar saldo") en Ahorros Bancolombia: poner un saldo real $ 10.000 mayor al mostrado. | Aviso "Ajuste de $ 10.000 registrado"; el saldo queda igual al real; en Movimientos aparece un "Ajuste" de +$ 10.000. |
 | CTA-08 | [ ] | "Cuadrar saldo" con el mismo saldo que ya muestra. | Error "El saldo ya coincide, no hay nada que ajustar". |
 | CTA-09 | [ ] | **⋯** → "Ver movimientos". | Abre Movimientos filtrado por esa cuenta (`?accounts=…`). |
 | CTA-10 | [ ] | Crear una cuenta "Temporal" sin movimientos y eliminarla (**⋯** → "Eliminar" → confirmar). | Aviso "Cuenta eliminada"; desaparece. |
 | CTA-11 | [ ] | Intentar eliminar Ahorros Bancolombia (tiene movimientos). | Error "La cuenta tiene movimientos. Archívala en lugar de borrarla." |
-| CTA-12 | [ ] | **⋯** → "Archivar" en Efectivo. | Aviso "Cuenta archivada"; pasa a la sección "Archivadas" (atenuada) y ya no aparece en los selectores de cuenta. |
+| CTA-12 | [x] | **⋯** → "Archivar" en Efectivo. | Aviso "Cuenta archivada"; pasa a la sección "Archivadas" (atenuada) y ya no aparece en los selectores de cuenta. |
 | CTA-13 | [ ] | Archivar la cuenta **predeterminada** y luego mirar las demás. | Otra cuenta activa (la más antigua) pasa a ser la Predeterminada automáticamente. |
 | CTA-14 | [ ] | En "Archivadas", **⋯** → "Restaurar". | Aviso "Cuenta restaurada"; vuelve a su grupo. La predeterminada no cambia sola. |
 
@@ -167,12 +168,13 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
 | REG-01 | [ ] | Sin ninguna cuenta creada, abrir "Registrar". | Mensaje "Primero crea una cuenta en la sección **Cuentas**." |
-| REG-02 | [ ] | Abrir "Registrar". | Tipo "Gasto" seleccionado, cuenta = la predeterminada, fecha = hoy, foco en Monto. |
+| REG-02 | [ ] | Abrir "Registrar". | Tipo "Gasto" seleccionado, cuenta = la predeterminada, fecha = hoy, foco en Monto. "Fecha" va debajo de "Cuenta" (en transferencias, "Monto recibido" debajo de "Hacia"); con nombres de cuenta largos nada se encima. |
 | REG-03 | [ ] | Guardar sin monto. | Error bajo Monto ("Monto inválido" o "El monto debe ser mayor a 0"); no se guarda. |
 | REG-04 | [ ] | Registrar el Gasto de la sección 2 ("Guardar movimiento"). | Aviso "Movimiento registrado"; el formulario se limpia para registrar otro; el saldo de la cuenta baja $ 45.000. |
-| REG-05 | [ ] | Pestaña "Ingreso": la lista de categorías cambia a categorías de ingreso. Registrar el Ingreso. | Aviso "Movimiento registrado"; el saldo sube. |
+| REG-05 | [x] | Pestaña "Ingreso": la lista de categorías cambia a categorías de ingreso. Registrar el Ingreso. | Aviso "Movimiento registrado"; el saldo sube. |
 | REG-06 | [ ] | "Transferencia" de $ 100.000 de Ahorros Bancolombia ("Desde") a Nequi ("Hacia"). | En "Hacia" no aparece la cuenta de origen. Baja Ahorros, sube Nequi; los ingresos/gastos del mes no cambian. |
 | REG-07 | [ ] | Transferencia multimoneda: de Ahorros Bancolombia (COP) a Cuenta USD. | Aparece "Monto recibido (USD)" con la pista "La cuenta destino tiene otra moneda". Con 400.000 COP y 100 USD: Ahorros baja $ 400.000 y Cuenta USD sube US$ 100. |
+| REG-09 | [ ] | Transferencia de Ahorros Bancolombia (COP) a Cuenta USD dejando vacío "Monto recibido (USD)". | Error "Escribe cuánto llega a la cuenta destino en USD" bajo ese campo; no se guarda nada. (Antes acreditaba US$ 400.000 por 400.000 COP: bug D-2, corregido.) |
 | REG-08 | [ ] | Registrar un gasto con fecha de otro mes (H−40). | Se guarda; aparece en Movimientos con esa fecha y no cuenta en "Gastos del mes" de `/resumen` (salvo que H−40 sea del mes actual). |
 
 ### 7.3 Movimientos (`/movimientos`)
@@ -180,27 +182,27 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
 | MOV-01 | [ ] | Abrir `/movimientos` sin parámetros. | Preset "Todo" resaltado; tarjetas: Movimientos (conteo), Ingresos, Gastos, Neto (ingresos − gastos). Tabla en escritorio con Fecha, Tipo, Categoría, Cuenta, Nota, Monto; el más reciente arriba. |
-| MOV-02 | [ ] | Pulsar cada preset: Este mes, Mes anterior, Últimos 30 días, Últimos 90 días, Este año, Todo. | La URL cambia (`?from=…&to=…`), el preset queda resaltado y la lista/totales se ajustan. |
-| MOV-03 | [ ] | Escribir fechas en "Desde" y "Hasta". | Filtra por ese rango; ningún preset queda resaltado (salvo que coincida). |
-| MOV-04 | [ ] | Filtro "Tipo": elegir Gasto; luego también Ingreso. | Solo muestra esos tipos (selección múltiple). Rendimientos, ajustes, impuestos y traslados también se pueden filtrar. |
+| MOV-02 | [x] | Pulsar cada preset: Este mes, Mes anterior, Últimos 30 días, Últimos 90 días, Este año, Todo. | La URL cambia (`?from=…&to=…`), el preset queda resaltado y la lista/totales se ajustan. |
+| MOV-03 | [x] | Escribir fechas en "Desde" y "Hasta". | Filtra por ese rango; ningún preset queda resaltado (salvo que coincida). |
+| MOV-04 | [x] | Filtro "Tipo": elegir Gasto; luego también Ingreso. | Solo muestra esos tipos (selección múltiple). Rendimientos, ajustes, impuestos y traslados también se pueden filtrar. |
 | MOV-05 | [ ] | Filtro "Cuenta": elegir Nequi. | Muestra los movimientos de Nequi, incluidas las transferencias donde Nequi es destino. |
 | MOV-06 | [ ] | Filtro "Categoría" (agrupado en Gastos/Ingresos): elegir Restaurantes. | Solo movimientos de esa categoría. |
 | MOV-07 | [ ] | Filtro de entidad ("Todas las entidades" → Bancolombia). | Movimientos de cuentas de esa entidad (como origen o destino). |
 | MOV-08 | [ ] | Filtro de origen ("Todo origen" → Web / Telegram / Automático). | "Automático" muestra lo creado por la app (traslados de apertura, liquidaciones de CDT, rendimientos de fondos). |
 | MOV-09 | [ ] | "Monto mín." 40000 y "Monto máx." 50000 (se aplican al salir del campo). | Solo movimientos entre esos montos. |
-| MOV-10 | [ ] | Buscar "almu" en "Buscar en notas, categoría…". | Tras una pausa breve filtra por nota, categoría o nombre de cuenta (sin distinguir mayúsculas). |
-| MOV-11 | [ ] | Con varios filtros activos, pulsar "Limpiar". | Se quitan todos los filtros y la búsqueda, **excepto el rango de fechas**; el botón "Limpiar" desaparece. |
+| MOV-10 | [x] | Buscar "almu" en "Buscar en notas, categoría…". | Tras una pausa breve filtra por nota, categoría o nombre de cuenta (sin distinguir mayúsculas). |
+| MOV-11 | [x] | Con varios filtros activos, pulsar "Limpiar". | Se quitan todos los filtros y la búsqueda, **excepto el rango de fechas**; el botón "Limpiar" desaparece. |
 | MOV-12 | [ ] | Escribir una búsqueda e inmediatamente pulsar "Limpiar". | La búsqueda no "revive" los filtros borrados. |
 | MOV-13 | [ ] | Copiar la URL con filtros, abrirla en otra pestaña. | Se ven exactamente los mismos filtros y resultados. |
 | MOV-14 | [ ] | Abrir una URL con basura: `/movimientos?types=FOO&min=abc&page=-3`. | La página carga sin error 500; los valores inválidos se ignoran. |
 | MOV-15 | [ ] | Filtro sin resultados (p. ej. búsqueda "zzzz"). | "No hay movimientos con estos filtros" con la sugerencia de cambiar el rango o limpiar. |
 | MOV-16 | [ ] | Paginación: con más de 50 movimientos (créalos o usa un rango amplio). | Abajo: "Anterior", "Página X de Y", "Siguiente". En la primera página "Anterior" está deshabilitado; en la última, "Siguiente". Cambiar un filtro vuelve a la página 1. |
-| MOV-17 | [ ] | Editar (lápiz) el gasto de $ 45.000 → $ 48.500. | Diálogo "Editar movimiento", botón "Guardar cambios"; aviso "Movimiento actualizado"; el saldo de la cuenta se ajusta. Al editar no se puede cambiar entre transferencia e ingreso/gasto. |
+| MOV-17 | [x] | Editar (lápiz) el gasto de $ 45.000 → $ 48.500. | Diálogo "Editar movimiento", botón "Guardar cambios"; aviso "Movimiento actualizado"; el saldo de la cuenta se ajusta. Al editar no se puede cambiar entre transferencia e ingreso/gasto. |
 | MOV-18 | [ ] | Movimientos que no son ingreso/gasto/transferencia (Ajuste, Rendimiento, Impuesto). | No tienen botón de editar (sí de eliminar). |
 | MOV-19 | [ ] | Eliminar (papelera) un movimiento → confirmar. | "¿Eliminar este movimiento?" → aviso "Movimiento eliminado"; los saldos se recalculan. |
 | MOV-20 | [ ] | Celular (~390 px). | La tabla se convierte en lista compacta; los filtros caben sin scroll horizontal. |
-| MOV-21 | [ ] | Pulsar "CSV" con filtros activos. | Descarga `movimientos-AAAA-MM-DD.csv` solo con lo filtrado. |
-| MOV-22 | [ ] | Abrir el CSV en Excel o Numbers. | Columnas Fecha;Tipo;Categoría;Cuenta;Entidad;Cuenta destino;Monto;Moneda;Nota;Origen. Tildes correctas (archivo con BOM UTF-8), separador `;`, decimales con coma; gastos con signo negativo. |
+| MOV-21 | [x] | Pulsar "CSV" con filtros activos. | Descarga `movimientos-AAAA-MM-DD.csv` solo con lo filtrado. |
+| MOV-22 | [x] | Abrir el CSV en Excel o Numbers. | Columnas Fecha;Tipo;Categoría;Cuenta;Entidad;Cuenta destino;Monto;Moneda;Nota;Origen. Tildes correctas (archivo con BOM UTF-8), separador `;`, decimales con coma; gastos con signo negativo. |
 | MOV-23 | [ ] | Registrar un gasto con nota `=1+1` y exportar. | En la hoja la nota aparece como texto `'=1+1` (no se ejecuta como fórmula). |
 | MOV-24 | [ ] | Operaciones de inversión no borrables. | **Bloqueado hasta la Fase 7** (no hay UI para crear operaciones). Entonces: una "Compra inversión"/"Venta inversión" no muestra botón de eliminar en Movimientos. |
 
@@ -307,15 +309,15 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 
 | Fase | Sección | Casos | Bloqueados | Estado |
 |---|---|---|---|---|
-| 0 — Entorno y páginas temporales | 4 | 7 | 0 | ⬜ Pendiente |
-| 1 — Base técnica | 5 | 10 | 0 | ⬜ Pendiente |
-| 2 — Autenticación y seguridad | 6 | 14 | 5 (2FA y Configuración → Fase 8) | ⬜ Pendiente |
-| 3 — Núcleo contable | 7 | 46 | 1 (MOV-24 → Fase 7) | ⬜ Pendiente |
+| 0 — Entorno y páginas temporales | 4 | 7 | 0 | 🟡 3 de 7 pasan |
+| 1 — Base técnica | 5 | 10 | 0 | 🟡 4 de 10 pasan |
+| 2 — Autenticación y seguridad | 6 | 14 | 5 (2FA y Configuración → Fase 8) | 🟡 2 de 14 pasan |
+| 3 — Núcleo contable | 7 | 47 | 1 (MOV-24 → Fase 7) | 🟡 11 de 47 pasan · 2 por volver a probar · 1 por revisar |
 | 4 — Cajitas | 8 | 17 | 0 | ⬜ Pendiente |
 | 5 — CDTs | 9 | 26 | 0 | ⬜ Pendiente |
 | 6 — Fondos | 10 | 16 | 0 | ⬜ Pendiente |
 | Transversales | 11 | 10 | 0 | ⬜ Pendiente |
-| **Total** | | **146** | **6** | |
+| **Total** | | **147** | **6** | **20 pasan** |
 
 También bloqueado hasta la Fase 8: gestión de **entidades** y **categorías** (los componentes existen pero no hay
 página) y elegir la cuenta predeterminada desde Preferencias.
@@ -325,6 +327,32 @@ página) y elegir la cuenta predeterminada desde Preferencias.
 | ID | Dónde | Detalle |
 |---|---|---|
 | D-1 | Nuevo CDT sin entidad | `institutionId` llega `undefined` y Zod responde con su mensaje genérico en inglés ("Invalid input: expected string, received undefined") en vez de "Elige la entidad". |
-| D-2 | Transferencia entre monedas | El servidor no exige "Monto recibido" cuando las monedas difieren: si se deja vacío, la cuenta destino recibe el mismo número en su moneda (p. ej. 400.000 COP → US$ 400.000). |
+| D-2 | Transferencia entre monedas | ✅ **Corregido el 2026-12-14** (caso REG-09). Antes, si se dejaba vacío "Monto recibido", la cuenta destino recibía el mismo número en su moneda (400.000 COP → US$ 400.000). |
 | D-3 | Totales de Movimientos | Ingresos y gastos suman montos de distintas monedas (COP y USD) sin convertir. |
 | D-4 | CSV | La columna "Origen" sale con el código interno (`WEB`, `TELEGRAM`, `SYSTEM`) en vez de Web/Telegram/Automático. |
+
+---
+
+## 13. Registro de resultados
+
+### Ronda 1 — 2026-12-14 (Mac, escritorio y celular)
+
+Hecha con la lista de pruebas anterior de `DEPLOYMENT.md`; aquí cada punto se asocia a su caso equivalente.
+
+| Caso | Resultado | Nota |
+|---|---|---|
+| ENT-01, AUTH-02, AUTH-05 | ✅ Pasa | Login limpio; contraseña incorrecta muestra el error; la correcta lleva a `/resumen`. |
+| BASE-01, BASE-03, BASE-05 | ✅ Pasa | Barra lateral en escritorio; barra inferior y botón **+** en celular. |
+| BASE-02 | ✅ Pasa | Botón "Registrar" del encabezado. |
+| ENT-03, ENT-04 | ✅ Pasa | `/resumen` temporal con sus tarjetas y accesos rápidos. |
+| CTA-03 | ❌ Falló → 🔧 corregido, **volver a probar** | En escritorio, con un nombre largo ("Ahorros Bancolombia"), la insignia "Predeterminada" se cortaba y quedaba detrás del saldo. Ahora va debajo del nombre, junto al tipo de cuenta. |
+| CTA-04 | ⚠️ **Por revisar** | La lista anterior esperaba (por error) que la primera cuenta perdiera la insignia al crear la segunda, y el punto se marcó como cumplido. Lo correcto es que **la insignia se quede en la primera cuenta**. Probablemente no se veía por el corte de CTA-03; confírmalo al repetir CTA-03. |
+| CTA-06 | ✅ Pasa | Editar el saldo inicial (2.500.000 → 2.600.000). |
+| CTA-12 | ✅ Pasa | Archivar la segunda cuenta. |
+| REG-04 | ❌ Falló → 🔧 corregido, **volver a probar** | El gasto se guarda y el saldo baja bien, pero en escritorio los campos "Cuenta" y "Fecha" del diálogo se encimaban. Ahora "Fecha" va debajo de "Cuenta". La causa (los campos no podían encogerse) también se corrigió para todos los formularios de dos columnas. |
+| REG-05 | ✅ Pasa | Ingreso de $ 1.000.000; el saldo sube. |
+| MOV-02, MOV-03 | ✅ Pasa | Presets ("Últimos 30 días", "Este mes") y rango personalizado. |
+| MOV-04, MOV-10, MOV-11 | ✅ Pasa | Filtro por tipo, búsqueda "almuerzo" y "Limpiar". |
+| MOV-17 | ✅ Pasa | Editar el gasto a $ 48.500; el saldo se ajusta. |
+| MOV-21, MOV-22 | ✅ Pasa | El botón **CSV** descarga el archivo; abre bien en Excel con `;` y tildes. |
+
