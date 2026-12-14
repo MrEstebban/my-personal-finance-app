@@ -88,7 +88,7 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 | ENT-02 | [x] | Iniciar sesión y abrir `/`. | Redirige a `/resumen`. |
 | ENT-03 | [x] | Ver `/resumen` sin datos. | Título "Hola, \<tu nombre\>", texto "Resumen de \<mes año\>… llega en la Fase 9". Tarjetas: Ingresos del mes, Gastos del mes, Cuentas y efectivo (pista "Solo COP"), Cajitas (con "≈ … estimado hoy"), Fondos; todas en $ 0. |
 | ENT-04 | [x] | En `/resumen`, revisar "Accesos rápidos" y pulsar cada uno. | Cinco accesos: Movimientos, Cuentas, Cajitas, Fondos, Configuración; cada uno abre su sección. |
-| ENT-05 | [ ] | Después de crear los datos de la sección 2, volver a `/resumen`. | Ingresos y gastos del mes coinciden con lo registrado este mes; "Cuentas y efectivo" suma solo cuentas COP de banco, billetera y efectivo; Cajitas y Fondos muestran sus totales. |
+| ENT-05 | [x] | Después de crear los datos de la sección 2, volver a `/resumen`. | Ingresos y gastos del mes coinciden con lo registrado este mes; "Cuentas y efectivo" suma solo cuentas COP de banco, billetera y efectivo; Cajitas y Fondos muestran sus totales. |
 | ENT-06 | [x] | Abrir `/inversiones`, `/tableros` y `/configuracion`. | Cada una muestra "Sección en construcción", la fase donde se construye (7, 10 y 8), la lista de lo que incluirá y el botón "Ir a Movimientos" (funciona). Ninguna da 404. |
 | ENT-07 | [x] | Abrir una ruta inexistente (`/no-existe`). | Página 404 de Next.js (la personalizada llega en la Fase 14). |
 
@@ -104,10 +104,10 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 | BASE-04 | [x] | Celular: pulsar "Más". | Se abre un panel "Menú" desde abajo con todas las secciones, "Tema" y "Salir". Al elegir una sección, el panel se cierra y navega. |
 | BASE-05 | [x] | Celular: botón flotante **+** (abajo a la derecha). | Visible por encima de la barra inferior, también al hacer scroll. Abre "Registrar movimiento". |
 | BASE-06 | [x] | Pulsar "Modo oscuro" (escritorio) o "Tema" (celular). | Cambia a modo oscuro; el botón pasa a decir "Modo claro". Al recargar la página se conserva el tema elegido. |
-| BASE-07 | [ ] | Revisar montos y fechas en cualquier lista. | Montos en pesos como `$ 1.234.567` (sin decimales); USD con decimales; fechas como `dd/mm/aaaa`. Los montos con signo llevan "+" verde o "−" rojo (no solo color). |
-| BASE-08 | [ ] | Escribir montos en cualquier campo de dinero: `2500000`. | Se muestra `2.500.000` mientras escribes. |
-| BASE-09 | [ ] | Campos de tasa: escribir `9,25` y luego `9.25`. | Ambos se aceptan como 9,25 %. |
-| BASE-10 | [ ] | Registrar un movimiento cerca de la medianoche (o revisar que el campo Fecha trae hoy). | La fecha por defecto es la de hoy en hora de Colombia. |
+| BASE-07 | [x] | Revisar montos y fechas en cualquier lista. | Montos en pesos como `$ 1.234.567` (sin decimales); USD con decimales; fechas como `dd/mm/aaaa`. Los montos con signo llevan "+" verde o "−" rojo (no solo color). |
+| BASE-08 | [x] | Escribir montos en cualquier campo de dinero: `2500000`. | Se muestra `2.500.000` mientras escribes. |
+| BASE-09 | [x] | Campos de tasa: escribir `9,25` y luego `9.25`. | Ambos se aceptan como 9,25 %. |
+| BASE-10 | [x] | Registrar un movimiento cerca de la medianoche (o revisar que el campo Fecha trae hoy). | La fecha por defecto es la de hoy en hora de Colombia. |
 
 ---
 
@@ -117,17 +117,17 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 |---|---|---|---|
 | AUTH-01 | [ ] | En `/login`, pulsar "Entrar" con los campos vacíos. | Mensaje "Ingresa tu usuario" (o "Ingresa tu contraseña"). |
 | AUTH-02 | [x] | Usuario correcto, contraseña incorrecta. | "Usuario o contraseña incorrectos". |
-| AUTH-03 | [ ] | Usuario inexistente. | El mismo mensaje "Usuario o contraseña incorrectos" (no revela si el usuario existe). |
-| AUTH-04 | [ ] | Usuario en MAYÚSCULAS (`DEMO`) con la contraseña correcta. | Entra (el usuario no distingue mayúsculas). |
+| AUTH-03 | [x] | Usuario inexistente. | El mismo mensaje "Usuario o contraseña incorrectos" (no revela si el usuario existe). |
+| AUTH-04 | [x] | Usuario en MAYÚSCULAS (`DEMO`) con la contraseña correcta. | Entra (el usuario no distingue mayúsculas). |
 | AUTH-05 | [x] | Credenciales correctas. | Llega a `/resumen`. |
-| AUTH-06 | [ ] | Con sesión iniciada, abrir `/login`. | Redirige a `/resumen`. |
-| AUTH-07 | [ ] | Cerrar sesión ("Cerrar sesión" en escritorio o "Más → Salir" en celular). | Vuelve a `/login`. Al pulsar "Atrás" o abrir `/movimientos`, vuelve a pedir login. |
-| AUTH-08 | [ ] | Sin sesión, abrir directamente `/movimientos`, `/cajitas/cualquier-id` y `/movimientos/exportar`. | Las tres redirigen a `/login`. |
-| AUTH-09 | [ ] | Sesión inválida: en DevTools → Application → Cookies, cambiar el valor de `fin_session` por texto cualquiera y recargar. | Redirige a `/login` (sin bucles de redirección); se puede volver a entrar. |
+| AUTH-06 | [x] | Con sesión iniciada, abrir `/login`. | Redirige a `/resumen`. |
+| AUTH-07 | [x] | Cerrar sesión ("Cerrar sesión" en escritorio o "Más → Salir" en celular). | Vuelve a `/login`. Al pulsar "Atrás" o abrir `/movimientos`, vuelve a pedir login. |
+| AUTH-08 | [x] | Sin sesión, abrir directamente `/movimientos`, `/cajitas/cualquier-id` y `/movimientos/exportar`. | Las tres redirigen a `/login`. |
+| AUTH-09 | [x] | Sesión inválida: en DevTools → Application → Cookies, cambiar el valor de `fin_session` por texto cualquiera y recargar. | Redirige a `/login` (sin bucles de redirección); se puede volver a entrar. |
 | AUTH-10 | [ ] | Límite de intentos: con otro usuario o en una base de pruebas, fallar la contraseña **5 veces** seguidas y luego intentar con la correcta. | Desde el 6.º intento: "Demasiados intentos fallidos. Espera 15 minutos e intenta de nuevo." (también con la contraseña correcta). Tras 15 minutos se puede entrar. |
-| AUTH-11 | [ ] | Fallar 3 veces, entrar bien, cerrar sesión y fallar 3 veces más. | No se bloquea: un login exitoso reinicia el conteo por usuario. |
-| AUTH-12 | [ ] | Abrir `/login/2fa` directamente sin haber puesto la contraseña. | Redirige a `/login` con el aviso "Tu verificación expiró. Ingresa de nuevo." |
-| AUTH-13 | [ ] | Revisar en DevTools → Application → Cookies la cookie `fin_session`. | Marcada como HttpOnly y SameSite=Lax (Secure solo en producción). |
+| AUTH-11 | [x] | Fallar 3 veces, entrar bien, cerrar sesión y fallar 3 veces más. | No se bloquea: un login exitoso reinicia el conteo por usuario. |
+| AUTH-12 | [x] | Abrir `/login/2fa` directamente sin haber puesto la contraseña. | Redirige a `/login` con el aviso "Tu verificación expiró. Ingresa de nuevo." |
+| AUTH-13 | [x] | Revisar en DevTools → Application → Cookies la cookie `fin_session`. | Marcada como HttpOnly y SameSite=Lax (Secure solo en producción). |
 | AUTH-14 | [ ] | Cambiar la contraseña por script: `npm run user:create -- --username demo --reset-password`, y entrar con la nueva. | La contraseña anterior ya no sirve; las sesiones abiertas se cierran (hay que volver a entrar). |
 
 **Bloqueado hasta la Fase 8 (página de Configuración):**
@@ -148,20 +148,20 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
-| CTA-01 | [ ] | Abrir `/cuentas` sin cuentas. | Estado vacío "Aún no tienes cuentas" con botón "Nueva cuenta". |
-| CTA-02 | [ ] | "Nueva cuenta" → guardar con el nombre vacío. | Error "Ponle un nombre" bajo el campo; no se crea. |
-| CTA-03 | [ ] | Crear la Cuenta 1 (sección 2). | Aviso "Cuenta creada". Aparece agrupada bajo "Bancolombia" con su saldo. La insignia **Predeterminada** (es la primera) va debajo del nombre, junto al tipo; con un nombre largo no se corta ni queda detrás del saldo. |
-| CTA-04 | [ ] | Crear Cuentas 2, 3 y 4. | Cada una en el grupo de su entidad ("Sin entidad" para Efectivo). La predeterminada sigue siendo la Cuenta 1. El encabezado suma solo las cuentas en COP; el subtotal de cada grupo también. |
-| CTA-05 | [ ] | Menú **⋯** de Nequi → "Usar por defecto". | Aviso "Cuenta predeterminada actualizada"; la insignia pasa a Nequi. El registro rápido trae Nequi como cuenta. Vuelve a dejar Ahorros Bancolombia como predeterminada. |
+| CTA-01 | [x] | Abrir `/cuentas` sin cuentas. | Estado vacío "Aún no tienes cuentas" con botón "Nueva cuenta". |
+| CTA-02 | [x] | "Nueva cuenta" → guardar con el nombre vacío. | Error "Ponle un nombre" bajo el campo; no se crea. |
+| CTA-03 | [x] | Crear la Cuenta 1 (sección 2). | Aviso "Cuenta creada". Aparece agrupada bajo "Bancolombia" con su saldo. La insignia **Predeterminada** (es la primera) va debajo del nombre, junto al tipo; con un nombre largo no se corta ni queda detrás del saldo. |
+| CTA-04 | [x] | Crear Cuentas 2, 3 y 4. | Cada una en el grupo de su entidad ("Sin entidad" para Efectivo). La predeterminada sigue siendo la Cuenta 1. El encabezado suma solo las cuentas en COP; el subtotal de cada grupo también. |
+| CTA-05 | [x] | Menú **⋯** de Nequi → "Usar por defecto". | Aviso "Cuenta predeterminada actualizada"; la insignia pasa a Nequi. El registro rápido trae Nequi como cuenta. Vuelve a dejar Ahorros Bancolombia como predeterminada. |
 | CTA-06 | [x] | **⋯** → "Editar" en Efectivo: cambiar nombre y saldo inicial. | Aviso "Cuenta actualizada"; el campo Tipo está bloqueado; el saldo cambia. |
-| CTA-07 | [ ] | Botón de balanza ("Cuadrar saldo") en Ahorros Bancolombia: poner un saldo real $ 10.000 mayor al mostrado. | Aviso "Ajuste de $ 10.000 registrado"; el saldo queda igual al real; en Movimientos aparece un "Ajuste" de +$ 10.000. |
-| CTA-08 | [ ] | "Cuadrar saldo" con el mismo saldo que ya muestra. | Error "El saldo ya coincide, no hay nada que ajustar". |
-| CTA-09 | [ ] | **⋯** → "Ver movimientos". | Abre Movimientos filtrado por esa cuenta (`?accounts=…`). |
-| CTA-10 | [ ] | Crear una cuenta "Temporal" sin movimientos y eliminarla (**⋯** → "Eliminar" → confirmar). | Aviso "Cuenta eliminada"; desaparece. |
-| CTA-11 | [ ] | Intentar eliminar Ahorros Bancolombia (tiene movimientos). | Error "La cuenta tiene movimientos. Archívala en lugar de borrarla." |
+| CTA-07 | [x] | Botón de balanza ("Cuadrar saldo") en Ahorros Bancolombia: poner un saldo real $ 10.000 mayor al mostrado. | Aviso "Ajuste de $ 10.000 registrado"; el saldo queda igual al real; en Movimientos aparece un "Ajuste" de +$ 10.000. |
+| CTA-08 | [x\|] | "Cuadrar saldo" con el mismo saldo que ya muestra. | Error "El saldo ya coincide, no hay nada que ajustar". |
+| CTA-09 | [x] | **⋯** → "Ver movimientos". | Abre Movimientos filtrado por esa cuenta (`?accounts=…`). |
+| CTA-10 | [x] | Crear una cuenta "Temporal" sin movimientos y eliminarla (**⋯** → "Eliminar" → confirmar). | Aviso "Cuenta eliminada"; desaparece. |
+| CTA-11 | [x] | Intentar eliminar Ahorros Bancolombia (tiene movimientos). | Error "La cuenta tiene movimientos. Archívala en lugar de borrarla." |
 | CTA-12 | [x] | **⋯** → "Archivar" en Efectivo. | Aviso "Cuenta archivada"; pasa a la sección "Archivadas" (atenuada) y ya no aparece en los selectores de cuenta. |
-| CTA-13 | [ ] | Archivar la cuenta **predeterminada** y luego mirar las demás. | Otra cuenta activa (la más antigua) pasa a ser la Predeterminada automáticamente. |
-| CTA-14 | [ ] | En "Archivadas", **⋯** → "Restaurar". | Aviso "Cuenta restaurada"; vuelve a su grupo. La predeterminada no cambia sola. |
+| CTA-13 | [x] | Archivar la cuenta **predeterminada** y luego mirar las demás. | Otra cuenta activa (la más antigua) pasa a ser la Predeterminada automáticamente. |
+| CTA-14 | [x] | En "Archivadas", **⋯** → "Restaurar". | Aviso "Cuenta restaurada"; vuelve a su grupo. La predeterminada no cambia sola. |
 
 ### 7.2 Registrar movimientos (botón "Registrar" / **+**)
 
@@ -346,14 +346,15 @@ Hecha con la lista de pruebas anterior de `DEPLOYMENT.md`; aquí cada punto se a
 | BASE-01, BASE-03, BASE-05 | ✅ Pasa | Barra lateral en escritorio; barra inferior y botón **+** en celular. |
 | BASE-02 | ✅ Pasa | Botón "Registrar" del encabezado. |
 | ENT-03, ENT-04 | ✅ Pasa | `/resumen` temporal con sus tarjetas y accesos rápidos. |
-| CTA-03 | ❌ Falló → 🔧 corregido, **volver a probar** | En escritorio, con un nombre largo ("Ahorros Bancolombia"), la insignia "Predeterminada" se cortaba y quedaba detrás del saldo. Ahora va debajo del nombre, junto al tipo de cuenta. |
+| CTA-03 | ✅ Pasa | En escritorio, con un nombre largo ("Ahorros Bancolombia"), la insignia "Predeterminada" se cortaba y quedaba detrás del saldo. Ahora va debajo del nombre, junto al tipo de cuenta. |
 | CTA-04 | ⚠️ **Por revisar** | La lista anterior esperaba (por error) que la primera cuenta perdiera la insignia al crear la segunda, y el punto se marcó como cumplido. Lo correcto es que **la insignia se quede en la primera cuenta**. Probablemente no se veía por el corte de CTA-03; confírmalo al repetir CTA-03. |
 | CTA-06 | ✅ Pasa | Editar el saldo inicial (2.500.000 → 2.600.000). |
 | CTA-12 | ✅ Pasa | Archivar la segunda cuenta. |
-| REG-04 | ❌ Falló → 🔧 corregido, **volver a probar** | El gasto se guarda y el saldo baja bien, pero en escritorio los campos "Cuenta" y "Fecha" del diálogo se encimaban. Ahora "Fecha" va debajo de "Cuenta". La causa (los campos no podían encogerse) también se corrigió para todos los formularios de dos columnas. |
+| REG-04 | ✅ Pasa | El gasto se guarda y el saldo baja bien, pero en escritorio los campos "Cuenta" y "Fecha" del diálogo se encimaban. Ahora "Fecha" va debajo de "Cuenta". La causa (los campos no podían encogerse) también se corrigió para todos los formularios de dos columnas. |
 | REG-05 | ✅ Pasa | Ingreso de $ 1.000.000; el saldo sube. |
 | MOV-02, MOV-03 | ✅ Pasa | Presets ("Últimos 30 días", "Este mes") y rango personalizado. |
 | MOV-04, MOV-10, MOV-11 | ✅ Pasa | Filtro por tipo, búsqueda "almuerzo" y "Limpiar". |
 | MOV-17 | ✅ Pasa | Editar el gasto a $ 48.500; el saldo se ajusta. |
 | MOV-21, MOV-22 | ✅ Pasa | El botón **CSV** descarga el archivo; abre bien en Excel con `;` y tildes. Después se corrigió la columna Origen (D-4): repetir MOV-22 para verlo. |
+| AUTH-01               | ❌ Falló       | Al intentar ingresar con los campos vacio, solo parece un mensaje que indica que el campo usuario o el campo contrasena sta vacio y dice "Completa este campo". Pero no especifica algo como "Ingresa usuario" o "Ingresa contrasena"                                                                                                                                                    |
 
