@@ -1,6 +1,6 @@
 # Plan de pruebas en el navegador — Mis Finanzas
 
-> Pruebas manuales de todo lo construido en las **Fases 0 a 7** del [plan de desarrollo](DEVELOPMENT_PLAN.md)
+> Pruebas manuales de todo lo construido en las **Fases 0 a 8** del [plan de desarrollo](DEVELOPMENT_PLAN.md)
 > (sección 11). Las etiquetas, mensajes y reglas de este documento se verificaron contra el código el 2026-12-14.
 > Para instalar y arrancar la app, sigue [DEPLOYMENT.md](DEPLOYMENT.md).
 
@@ -17,9 +17,10 @@
 9. [Fase 5 — CDTs](#9-fase-5--cdts)
 10. [Fase 6 — Fondos (FIC)](#10-fase-6--fondos-fic)
 11. [Fase 7 — Inversiones](#11-fase-7--inversiones)
-12. [Pruebas transversales](#12-pruebas-transversales)
-13. [Resumen por fase](#13-resumen-por-fase)
-14. [Registro de resultados](#14-registro-de-resultados)
+12. [Fase 8 — Configuración](#12-fase-8--configuración)
+13. [Pruebas transversales](#13-pruebas-transversales)
+14. [Resumen por fase](#14-resumen-por-fase)
+15. [Registro de resultados](#15-registro-de-resultados)
 
 ---
 
@@ -39,7 +40,7 @@
 - **H** = la fecha de hoy. **H−60** = hace 60 días, etc.
 - Los montos en pesos se muestran sin decimales y con punto de miles (`$ 2.500.000`).
 - Los mensajes de confirmación aparecen como avisos (toasts) arriba en el centro.
-- Marca `[x]` cuando el caso pase. Si falla, anota el ID y repórtalo (sección 3) y regístralo en la sección 14.
+- Marca `[x]` cuando el caso pase. Si falla, anota el ID y repórtalo (sección 3) y regístralo en la sección 15.
 
 ---
 
@@ -92,7 +93,7 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 | ENT-03 | [x] | Ver `/resumen` sin datos. | Título "Hola, \<tu nombre\>", texto "Resumen de \<mes año\>… llega en la Fase 9". Tarjetas: Ingresos del mes, Gastos del mes, Cuentas y efectivo (pista "Solo COP"), Cajitas (con "≈ … estimado hoy"), Fondos; todas en $ 0. |
 | ENT-04 | [x] | En `/resumen`, revisar "Accesos rápidos" y pulsar cada uno. | Cinco accesos: Movimientos, Cuentas, Cajitas, Fondos, Configuración; cada uno abre su sección. |
 | ENT-05 | [x] | Después de crear los datos de la sección 2, volver a `/resumen`. | Ingresos y gastos del mes coinciden con lo registrado este mes; "Cuentas y efectivo" suma solo cuentas COP de banco, billetera y efectivo; Cajitas y Fondos muestran sus totales. |
-| ENT-06 | [x] | Abrir `/tableros` y `/configuracion`. | Cada una muestra "Sección en construcción", la fase donde se construye (10 y 8), la lista de lo que incluirá y el botón "Ir a Movimientos" (funciona). Ninguna da 404. |
+| ENT-06 | [x] | Abrir `/tableros`. | Muestra "Sección en construcción", la fase donde se construye (10), la lista de lo que incluirá y el botón "Ir a Movimientos" (funciona). Ninguna da 404. |
 | ENT-07 | [x] | Abrir una ruta inexistente (`/no-existe`). | Página 404 de Next.js (la personalizada llega en la Fase 14). |
 
 ---
@@ -133,15 +134,17 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 | AUTH-13 | [x] | Revisar en DevTools → Application → Cookies la cookie `fin_session`. | Marcada como HttpOnly y SameSite=Lax (Secure solo en producción). |
 | AUTH-14 | [ ] | Cambiar la contraseña por script: `npm run user:create -- --username demo --reset-password`, y entrar con la nueva. | La contraseña anterior ya no sirve; las sesiones abiertas se cierran (hay que volver a entrar). |
 
-**Bloqueado hasta la Fase 8 (página de Configuración):**
+**Desde Configuración → Seguridad** (página de la Fase 8). Ten a mano Google Authenticator (o Authy) en el celular.
 
-| ID | Qué se probará entonces |
-|---|---|
-| AUTH-B1 | Activar 2FA: escanear el QR con Google Authenticator, confirmar con un código, ver y guardar los 10 códigos de recuperación (solo se muestran una vez). |
-| AUTH-B2 | Login en dos pasos: contraseña → pantalla de código → entrar con el código de 6 dígitos; rechazo de un código reutilizado o inválido ("Código inválido…"). |
-| AUTH-B3 | Entrar con un código de recuperación `XXXX-XXXX` (y que no sirva una segunda vez). |
-| AUTH-B4 | Regenerar códigos y desactivar 2FA (pide la contraseña). Recuperación con `--disable-2fa`. |
-| AUTH-B5 | Cambiar contraseña desde la app ("La contraseña actual no es correcta"), ver sesiones activas y cerrarlas, ver intentos de login. |
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| AUTH-15 | [ ] | `/configuracion` → "Verificación en dos pasos" → "Activar verificación en dos pasos". Escanear el QR (o usar la "Clave manual"), escribir un código incorrecto y luego el correcto → "Activar". | Con el incorrecto: "Código inválido. Revisa la hora de tu celular e intenta de nuevo." Con el correcto: aviso "Verificación en dos pasos activada" y se muestran 10 códigos `XXXX-XXXX` (copiar → "Códigos copiados"). Se quedan en pantalla hasta pulsar "Ya los guardé"; después se ve la insignia "Activa" y "Códigos de recuperación disponibles: 10 de 10". |
+| AUTH-16 | [ ] | Cerrar sesión y entrar con usuario y contraseña. | Pasa a la pantalla del código (`/login/2fa`). Un código incorrecto: "Código inválido". El código de la app: entra a `/resumen`. Volver a usar ese mismo código en otro login dentro de los mismos 30 s: rechazado. |
+| AUTH-17 | [ ] | En `/login/2fa` → "Usar código de recuperación" y escribir uno de los 10. | Entra. Ese código ya no sirve una segunda vez. En Seguridad: "9 de 10". |
+| AUTH-18 | [ ] | "Nuevos códigos de recuperación": primero con contraseña incorrecta, luego con código incorrecto, luego bien. | "Contraseña incorrecta" / "Código inválido". Bien: 10 códigos nuevos (se muestran una vez); los anteriores dejan de funcionar. |
+| AUTH-19 | [ ] | "Desactivar" con contraseña y código. Volver a activarlo y probar la recuperación por script: `npm run user:create -- --username demo --disable-2fa`. | Al desactivar, el login vuelve a pedir solo la contraseña. El script lo desactiva sin la app. |
+| AUTH-20 | [ ] | "Cambiar contraseña": con la actual incorrecta; luego bien (nueva de 10+ caracteres y confirmación igual). | "La contraseña actual no es correcta". Bien: "Contraseña actualizada. Se cerraron tus otras sesiones." y la nueva sirve para entrar. |
+| AUTH-21 | [ ] | Entrar también desde otro navegador (o una ventana privada). En "Sesiones activas", "Cerrar" esa otra sesión. Revisar "Intentos de inicio de sesión". | La actual dice "Esta sesión" y no tiene botón "Cerrar". La otra: "Sesión cerrada" y ese navegador vuelve al login al recargar. Los intentos muestran fecha, IP y si fue exitoso. |
 
 ---
 
@@ -319,7 +322,23 @@ Usa la Cuenta de inversión y el Instrumento de la sección 2. Los montos espera
 
 ---
 
-## 12. Pruebas transversales
+## 12. Fase 8 — Configuración
+
+Seguridad (contraseña, 2FA, sesiones) está en la Fase 2 (AUTH-15 a 21). Aquí: pestañas, entidades, categorías y preferencias.
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| CFG-01 | [ ] | Abrir `/configuracion`, cambiar entre pestañas y recargar. Abrir `/configuracion?tab=xyz`. | Abre en "Seguridad". Al cambiar de pestaña la URL pasa a `?tab=entidades`, `categorias` o `preferencias` y al recargar se conserva. Con un valor inválido abre "Seguridad". En celular las 4 pestañas se ven en 2 filas. |
+| CFG-02 | [ ] | "Entidades" → "Nueva entidad" (nombre y color). Luego otra con el mismo nombre. Editar una (lápiz). | "Entidad creada" / "Ya existe una entidad con ese nombre" / "Entidad actualizada". Cada entidad muestra cuántos productos (cuentas) tiene. |
+| CFG-03 | [ ] | Eliminar una entidad que tiene cuentas. | "Entidad eliminada"; en `/cuentas` esas cuentas pasan al grupo "Sin entidad" (no se borran). |
+| CFG-04 | [ ] | "Categorías": pestañas Gastos / Ingresos. "Nueva categoría" con ícono, color y palabras clave. Luego una con el mismo nombre. | "Categoría creada" y aparece con su ícono; el duplicado: "Ya existe una categoría con ese nombre". Al registrar un movimiento, la nueva aparece en la lista. |
+| CFG-05 | [ ] | Archivar una categoría usada (botón de archivar) y luego restaurarla. | Archivada: ya no aparece al registrar, pero los movimientos viejos la conservan. Restaurada: vuelve a la lista. |
+| CFG-06 | [ ] | "Preferencias" → cambiar "Cuenta predeterminada" a Nequi → "Guardar". | "Cuenta predeterminada actualizada"; "Guardar" se deshabilita si no cambias nada. "Registrar" trae Nequi y en `/cuentas` la insignia "Predeterminada" pasa a Nequi. Solo aparecen bancos, billeteras y efectivo. |
+| CFG-07 | [ ] | "Preferencias" → "Tu usuario". | Muestra el usuario y el nombre con el que se creó. |
+
+---
+
+## 13. Pruebas transversales
 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
@@ -336,23 +355,22 @@ Usa la Cuenta de inversión y el Instrumento de la sección 2. Los montos espera
 
 ---
 
-## 13. Resumen por fase
+## 14. Resumen por fase
 
 | Fase | Sección | Casos | Bloqueados | Estado |
 |---|---|---|---|---|
 | 0 — Entorno y páginas temporales | 4 | 7 | 0 | ✅ Completa |
 | 1 — Base técnica | 5 | 10 | 0 | ✅ Completa |
-| 2 — Autenticación y seguridad | 6 | 14 | 5 (2FA y Configuración → Fase 8) | 🟡 11 de 14 pasan · AUTH-01 por volver a probar |
+| 2 — Autenticación y seguridad | 6 | 21 | 0 | 🟡 11 de 21 pasan · AUTH-01 por volver a probar |
 | 3 — Núcleo contable | 7 | 48 | 0 | 🟡 24 de 48 pasan · repetir MOV-22 (columna Origen) |
 | 4 — Cajitas | 8 | 17 | 0 | ⬜ Pendiente |
 | 5 — CDTs | 9 | 26 | 0 | ⬜ Pendiente |
 | 6 — Fondos | 10 | 16 | 0 | ⬜ Pendiente |
 | 7 — Inversiones | 11 | 18 | 0 | ⬜ Pendiente |
-| Transversales | 12 | 10 | 0 | ⬜ Pendiente |
-| **Total** | | **166** | **5** | **52 pasan** |
+| 8 — Configuración | 12 | 7 | 0 | ⬜ Pendiente |
+| Transversales | 13 | 10 | 0 | ⬜ Pendiente |
+| **Total** | | **180** | **0** | **52 pasan** |
 
-También bloqueado hasta la Fase 8: gestión de **entidades** y **categorías** (los componentes existen pero no hay
-página) y elegir la cuenta predeterminada desde Preferencias.
 
 ### Discrepancias detectadas al escribir este plan (posibles bugs, sin corregir)
 
@@ -365,7 +383,7 @@ página) y elegir la cuenta predeterminada desde Preferencias.
 
 ---
 
-## 14. Registro de resultados
+## 15. Registro de resultados
 
 ### Ronda 1 — 2026-12-14 (Mac, escritorio y celular)
 

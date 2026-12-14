@@ -1,23 +1,193 @@
 import type { Metadata } from "next";
-import { Settings } from "lucide-react";
-import { ComingSoon } from "@/components/coming-soon";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { TabsContent } from "@/components/ui/tabs";
+import { PageHeader } from "@/components/layout/page-header";
+import { requireUser } from "@/modules/auth/session";
+import { getSecurityOverview } from "@/modules/auth/queries";
+import { ChangePasswordForm } from "@/modules/auth/components/change-password-form";
+import {
+  LoginAttempts,
+  SessionsList,
+} from "@/modules/auth/components/sessions-list";
+import { TwoFactorSettings } from "@/modules/auth/components/two-factor-settings";
+import { listAccountOptions } from "@/modules/accounts/queries";
+import { DefaultAccountForm } from "@/modules/accounts/components/default-account-form";
+import { listCategories } from "@/modules/categories/service";
+import { CategoriesManager } from "@/modules/categories/components/categories-manager";
+import { listInstitutions } from "@/modules/institutions/service";
+import { InstitutionsManager } from "@/modules/institutions/components/institutions-manager";
+import { BASIC_ACCOUNT_TYPES } from "@/modules/transactions/domain/ledger";
+import { SettingsTabs } from "./settings-tabs";
 
 export const metadata: Metadata = { title: "Configuración" };
 
-// Temporal: los componentes ya existen (contraseña, 2FA, sesiones, entidades, categorías); falta la página (Fase 8).
-export default function SettingsPage() {
+const TABS = [
+  { value: "seguridad", label: "Seguridad" },
+  { value: "entidades", label: "Entidades" },
+  { value: "categorias", label: "Categorías" },
+  { value: "preferencias", label: "Preferencias" },
+];
+
+export default async function SettingsPage({
+  searchParams,
+}: PageProps<"/configuracion">) {
+  const user = await requireUser();
+  const { tab } = await searchParams;
+  const initial = TABS.some((t) => t.value === tab)
+    ? (tab as string)
+    : "seguridad";
+
+  const [security, institutions, categories, accounts] = await Promise.all([
+    getSecurityOverview(user.id, user.username),
+    listInstitutions(user.id),
+    listCategories(user.id, { includeArchived: true }),
+    listAccountOptions(user.id),
+  ]);
+  const basicAccounts = accounts.filter((a) =>
+    (BASIC_ACCOUNT_TYPES as readonly string[]).includes(a.type),
+  );
+
   return (
-    <ComingSoon
-      title="Configuración"
-      description="Seguridad, entidades, categorías y bot de Telegram."
-      phase="Fase 8"
-      icon={Settings}
-      features={[
-        "Cambiar contraseña y activar la verificación en dos pasos (Google Authenticator)",
-        "Sesiones activas e intentos de inicio de sesión",
-        "Entidades financieras y categorías",
-        "Vincular el bot de Telegram y movimientos recurrentes",
-      ]}
-    />
+    <>
+      <PageHeader
+        title="Configuración"
+        description="Seguridad de tu cuenta, entidades, categorías y preferencias."
+      />
+
+      <SettingsTabs tabs={TABS} initial={initial}>
+        <TabsContent value="seguridad" className="grid gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Verificación en dos pasos</CardTitle>
+              <CardDescription>
+                Además de la contraseña, pide un código de Google Authenticator
+                (o Authy, 1Password…) al iniciar sesión.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <TwoFactorSettings
+                enabled={user.totpEnabled}
+                recoveryCodesLeft={security.recoveryCodesLeft}
+              />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Cambiar contraseña</CardTitle>
+              <CardDescription>
+                Al cambiarla se cierran tus otras sesiones abiertas.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ChangePasswordForm />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Sesiones activas</CardTitle>
+              <CardDescription>
+                Dispositivos donde tienes la sesión abierta. Cierra los que no
+                reconozcas.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <SessionsList
+                sessions={security.sessions}
+                currentSessionId={user.sessionId}
+              />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Intentos de inicio de sesión</CardTitle>
+              <CardDescription>
+                Los 10 más recientes con tu usuario. Si ves fallos que no
+                hiciste tú, cambia la contraseña.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <LoginAttempts attempts={security.attempts} />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="entidades">
+          <Card>
+            <CardHeader>
+              <CardTitle>Entidades</CardTitle>
+              <CardDescription>
+                Bancos, billeteras y brokers donde tienes cuentas. Agrupan tus
+                cuentas y sirven como filtro en Movimientos.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <InstitutionsManager
+                institutions={institutions.map((i) => ({
+                  id: i.id,
+                  name: i.name,
+                  color: i.color,
+                  accountCount: i._count.accounts,
+                }))}
+              />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="categorias">
+          <Card>
+            <CardHeader>
+              <CardTitle>Categorías</CardTitle>
+              <CardDescription>
+                Clasifican tus ingresos y gastos. Las palabras clave ayudan al
+                bot de Telegram a adivinar la categoría.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <CategoriesManager categories={categories} />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="preferencias" className="grid gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Cuenta predeterminada</CardTitle>
+              <CardDescription>
+                La que viene elegida al registrar un movimiento (en la web y en
+                el bot de Telegram).
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <DefaultAccountForm
+                accounts={basicAccounts}
+                currentId={user.defaultAccountId}
+              />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Tu usuario</CardTitle>
+              <CardDescription>
+                Se definen al crear el usuario con el script `user:create`.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+                <dt className="text-muted-foreground">Usuario</dt>
+                <dd className="font-medium">{user.username}</dd>
+                <dt className="text-muted-foreground">Nombre</dt>
+                <dd className="font-medium">{user.displayName}</dd>
+              </dl>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </SettingsTabs>
+    </>
   );
 }

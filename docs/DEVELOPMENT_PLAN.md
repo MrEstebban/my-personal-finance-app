@@ -735,12 +735,26 @@ desde él.
   posiciones 1.100, costo promedio 507, G/P no realizada 86 y realizada 92,5; sin TRM avisa, con TRM 4.000 → 8.748.000 COP;
   serie 31-oct 0 · 30-nov 1.560 (precio de la compra) · 13-dic 1.100.
 
-### Fase 8 — Configuración ⬜
+### Fase 8 — Configuración
 
 | Paso | Descripción | Estado |
 |---|---|---|
-| 8.1 | Página `/configuracion` con pestañas: **Seguridad** (contraseña, 2FA, sesiones, intentos), **Entidades**, **Categorías**, **Preferencias** (cuenta predeterminada) | ⬜ |
+| 8.1 | Página `/configuracion` con pestañas: **Seguridad** (contraseña, 2FA, sesiones, intentos), **Entidades**, **Categorías**, **Preferencias** (cuenta predeterminada) | ✅ (ver detalle abajo) |
 | 8.2 | Probar el flujo completo de 2FA con Google Authenticator (activar, cerrar sesión, entrar con código, entrar con código de recuperación, desactivar) | ⬜ |
+
+**Resultado de 8.1 (2026-12-14).** `src/app/(app)/configuracion/page.tsx` reemplaza la página temporal:
+- Pestañas (`settings-tabs.tsx`, cliente) sincronizadas con `?tab=seguridad|entidades|categorias|preferencias` (valor
+  inválido → seguridad); en celular se ven en 2 filas.
+- **Seguridad:** `TwoFactorSettings`, `ChangePasswordForm`, `SessionsList` (marca "Esta sesión" con
+  `user.sessionId`) y `LoginAttempts` (de `getSecurityOverview`).
+- **Entidades:** `InstitutionsManager` (con número de productos). **Categorías:** `CategoriesManager` (incluye archivadas).
+- **Preferencias:** nuevo `DefaultAccountForm` (`accounts/components/default-account-form.tsx`; solo
+  BANK/WALLET/CASH activas, con `setDefaultAccountAction`) y datos del usuario (solo lectura: el script no los cambia).
+- Verificación: tipos, lint, build y prueba de render con `next start` + sesión temporal (borrada): las 4 pestañas y un
+  `?tab` inválido responden 200 con su contenido. Nota: un `next start` anterior seguía ocupando el puerto (detener la
+  tarea no mató el proceso de Node); para pruebas futuras, verificar el puerto con `netstat` y cerrarlo con `taskkill`.
+- Plan de pruebas: 2FA y seguridad pasan a casos normales (AUTH-15 a 21, = paso 8.2) y nueva sección "Fase 8 —
+  Configuración" (CFG-01 a 07). Ya no queda nada bloqueado.
 
 ### Fase 9 — Resumen (dashboard principal) ⬜
 
