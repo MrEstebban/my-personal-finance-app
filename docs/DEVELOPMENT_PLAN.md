@@ -418,6 +418,7 @@ Funciones que otros módulos (sobre todo Resumen/Tableros) deben consumir. **Man
 | investments | `getPositionsValueByAccount(userId, asOf?)` → `Map<accountId, valor>`; `getPositionsValueSeries(userId, monthEnds[])` → `Map<fecha, Map<accountId, valor>>`; `getPortfolio(userId)` | ⬜ (no existe `queries.ts`) |
 | fx | `getRateAsOf(userId, currency, date?)`, `listRates`, `listRecentRates` | ✅ |
 | telegram | `listTelegramLinks`, `isTelegramBotConfigured`, `getTelegramBotUsername`, `sendCdtReminders`, `handleWebhookUpdate` | ✅ |
+| dashboard | `getMonthlyCashflow(userId, {end?, count?})` → `{months[{month,income,expense,net,savingsRate}], missingRate}`; `getMonthSummary(userId, month?)` → `{current, previous, missingRate}`; `getExpensesByCategory(userId, month?)` → `{items[{categoryId,name,color,icon,total,pct}], total, missingRate}` | ✅ |
 | recurring | `nextOccurrence`, `dueOccurrences`, `upcomingDates` (dominio); `listRecurringRules`, `runDueRecurring` | ✅ dominio / ⬜ resto |
 
 ---
@@ -697,10 +698,28 @@ desde él.
 
 | Paso | Descripción | Estado |
 |---|---|---|
-| 9.1 | Módulo `modules/dashboard/queries.ts`: resumen del mes (ingresos, gastos, neto, tasa de ahorro), gastos por categoría, ingresos vs gastos últimos 12 meses | ⬜ |
-| 9.2 | Patrimonio: total actual en COP (saldos de todas las cuentas + valor de posiciones × TRM + estimado de cajitas), distribución por tipo y por entidad | ⬜ |
-| 9.3 | Patrimonio histórico mensual (con `monthlyLedgerDeltas` + `getPositionsValueSeries`) | ⬜ |
+| 9.1 | Módulo `modules/dashboard/queries.ts`: resumen del mes (ingresos, gastos, neto, tasa de ahorro), gastos por categoría, ingresos vs gastos últimos 12 meses | ✅ (ver detalle abajo) |
+| 9.2 | Patrimonio: total actual en COP (saldos de todas las cuentas + valor de posiciones × TRM + estimado de cajitas), distribución por tipo y por entidad. **Requiere 7.5** | ⬜ |
+| 9.3 | Patrimonio histórico mensual (con `monthlyLedgerDeltas` + `getPositionsValueSeries`). **Requiere 7.5** | ⬜ |
 | 9.4 | Página `/resumen`: selector de mes, KPIs, dona por categoría, barras ingresos vs gastos, área de patrimonio, distribución, próximos vencimientos de CDT, metas de cajitas, últimos movimientos | ⬜ |
+
+**Dependencias de la Fase 9 (revisado 2026-12-14).** 9.1 y la parte de flujo de caja de 9.4 no dependen de las
+Fases 7 ni 8. 9.2 y 9.3 necesitan el valor de las inversiones (`getPositionsValueByAccount` /
+`getPositionsValueSeries`, paso **7.5**); la Fase 8 no bloquea nada de la Fase 9.
+
+**Resultado de 9.1 (2026-12-14).**
+- Dominio puro `src/modules/dashboard/domain/cashflow.ts` (con 9 pruebas): `savingsRate` (un decimal, puede ser
+  negativa, null sin ingresos), `buildCashflow` (meses vacíos en 0) y `rankCategoryExpenses` (de mayor a menor, con
+  %; categoría inexistente → "Sin categoría").
+- Consultas `src/modules/dashboard/queries.ts` (sumas en SQL por mes, tipo y moneda de la cuenta):
+  `getMonthlyCashflow(userId, { end?, count = 12 })`, `getMonthSummary(userId, month?)` → `{ current, previous,
+  missingRate }` y `getExpensesByCategory(userId, month?)` → `{ items, total, missingRate }`.
+- Solo cuentan `INCOME` y `EXPENSE` (D-9). Decisión multimoneda: lo que está en USD se convierte con la TRM vigente
+  al cierre del mes (o hoy si el mes sigue abierto); sin TRM se omite y `missingRate = true` para que la UI avise.
+- Prueba de humo contra la BD local (script temporal, borrado; datos limpiados): coincide con los totales de
+  Movimientos; noviembre con 6 M de ingreso, 3 M + 100 USD de gasto → sin TRM avisa y omite los USD; con TRM 4.100
+  → gasto 3.410.000, ahorro 43,2 %; 12 meses de enero a diciembre.
+- Nota: el `/resumen` temporal todavía suma los movimientos sin convertir moneda; se reemplaza en 9.4.
 
 ### Fase 10 — Tableros comparativos ⬜
 
@@ -776,7 +795,7 @@ desde él.
 | 17.4 | `docs/DATA_MODEL.md`, `docs/FINANCIAL_CALCULATIONS.md` (con ejemplos numéricos), `docs/SECURITY.md` (amenazas, 2FA, recuperación si pierdes el celular), `docs/TELEGRAM_BOT.md`, `docs/USER_GUIDE.md`, `docs/DESIGN_SYSTEM.md` (paleta y reglas de gráficas) | ⬜ |
 | 17.5 | `docs/adr/` (una ADR por decisión clave de la sección 6) y `README.md` raíz (hoy es el de la plantilla de Next) | ⬜ |
 
-**Orden recomendado:** 0.5 → 8 → 9 → 5 → 7 → 11 → 12 → 13 → 10 → 14 → 15 → 16 → 17 (la documentación
+**Orden recomendado:** 0.5 → 8 → 9 (9.2 y 9.3 después de 7.5) → 5 → 7 → 11 → 12 → 13 → 10 → 14 → 15 → 16 → 17 (la documentación
 de despliegue puede adelantarse si quieres publicar antes).
 
 ---
