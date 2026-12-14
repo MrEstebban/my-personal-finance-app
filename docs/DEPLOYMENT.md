@@ -1,589 +1,283 @@
-# Deployment Guide — Mis Finanzas
+# Guía de instalación y despliegue — Mis Finanzas
 
-> Guía paso a paso para ejecutar la app en local (Mac) y desplegar en Vercel + Neon.
-> Válida a partir del paso 0.5.5 (2026-12-13).
+> Cómo ejecutar la app en tu computador (escrita para **macOS**) y, más adelante, publicarla en Vercel + Neon.
+> Última revisión: 2026-12-13 (pasos 0.5.5 y 5.4 del [plan de desarrollo](DEVELOPMENT_PLAN.md)).
+
+## Índice
+
+1. [Qué necesitas instalar](#1-qué-necesitas-instalar)
+2. [Preparar el proyecto](#2-preparar-el-proyecto)
+3. [Base de datos local](#3-base-de-datos-local)
+4. [Crear tu usuario y arrancar](#4-crear-tu-usuario-y-arrancar)
+5. [Recorrido de prueba en el navegador](#5-recorrido-de-prueba-en-el-navegador)
+6. [Uso diario (resumen de comandos)](#6-uso-diario-resumen-de-comandos)
+7. [Problemas frecuentes](#7-problemas-frecuentes)
+8. [Despliegue en Vercel + Neon (pendiente de validar)](#8-despliegue-en-vercel--neon-pendiente-de-validar)
 
 ---
 
-## Tabla de contenidos
+## 1. Qué necesitas instalar
 
-1. [Requisitos previos (Mac)](#requisitos-previos-mac)
-2. [Configuración local](#configuración-local)
-3. [Verificación en el navegador](#verificación-en-el-navegador)
-4. [Troubleshooting local](#troubleshooting-local)
-5. [Despliegue a Vercel + Neon](#despliegue-a-vercel--neon) *(pendiente de validar)*
+| Herramienta | Versión | Para qué |
+|---|---|---|
+| Git | cualquiera reciente | Clonar el repositorio |
+| Node.js | **22 o superior** (recomendado **24**) | Ejecutar la app (`engines.node >= 22`) |
+| npm | 11 (viene con Node 24) | Instalar dependencias y correr scripts |
+| Navegador | Chrome, Safari o Firefox | Probar la app |
 
----
+**No necesitas** Docker ni instalar PostgreSQL: Prisma trae un Postgres local (`npm run db:dev`).
 
-## Requisitos previos (Mac)
-
-### 1. Verificar Node.js (v24 o superior)
-
-Abre la Terminal y ejecuta:
+### 1.1 Git
 
 ```bash
-node --version
-npm --version
+git --version
 ```
 
-Si no tienes Node instalado o está en una versión anterior a 22:
+Si macOS ofrece instalar las *Command Line Tools*, acepta (incluyen Git). También: `xcode-select --install`.
 
-#### Opción A: Con Homebrew (recomendado)
+### 1.2 Node.js 24 con fnm (recomendado)
 
-```bash
-# Instalar Homebrew si no lo tienes
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-
-# Instalar Node 24 LTS
-brew install node@24
-
-# Verificar
-node --version  # debe mostrar v24.x.x
-npm --version   # debe mostrar v11.x.x (npm 11 viene con Node 24)
-```
-
-#### Opción B: Con fnm (node version manager)
+[fnm](https://github.com/Schniz/fnm) permite tener varias versiones de Node. Con [Homebrew](https://brew.sh):
 
 ```bash
 brew install fnm
-
+echo 'eval "$(fnm env --use-on-cd --shell zsh)"' >> ~/.zshrc
+source ~/.zshrc
 fnm install 24
-fnm use 24
-
-# Verifica que esté en el PATH
-node --version
-npm --version
+fnm default 24
+node --version   # v24.x.x
+npm --version    # 11.x.x
 ```
 
-### 2. Verificar Git
-
-```bash
-git --version  # debe ser ≥ 2.30
-```
-
-Si no lo tienes, instálalo con:
-
-```bash
-brew install git
-```
-
-### 3. Generar claves (necesarias para `.env`)
-
-Abre la Terminal y ejecuta estos comandos para generar valores aleatorios seguros:
-
-```bash
-# SESSION_SECRET (32 bytes en base64)
-node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
-
-# ENCRYPTION_KEY (32 bytes en base64 — ¡cuidado: no cambiar después de activar 2FA!)
-node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
-
-# CRON_SECRET (32 bytes en base64)
-node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
-```
-
-Guarda estos valores en un lugar seguro; los necesitarás en 5 minutos.
+> Alternativa: instalador oficial de Node 24 LTS desde nodejs.org.
 
 ---
 
-## Configuración local
+## 2. Preparar el proyecto
 
-### Paso 1: Clonar el repositorio
+### 2.1 Clonar
+
+Recomendado: una carpeta que **no** esté sincronizada con iCloud/OneDrive (`node_modules` y `.next` tienen
+miles de archivos).
 
 ```bash
-cd ~/Projects  # (o donde guardes tus proyectos)
-git clone <URL-del-repo> my-personal-finance-app
+mkdir -p ~/Projects && cd ~/Projects
+git clone https://github.com/MrEstebban/my-personal-finance-app.git
 cd my-personal-finance-app
 ```
 
-### Paso 2: Instalar dependencias
+### 2.2 Instalar dependencias
 
 ```bash
 npm install
 ```
 
-> **Nota:** npm 11 (en Node 24) requiere aprobación para ciertos scripts de instalación.
-> El archivo `package.json` ya tiene pre-aprobados: `prisma`, `@prisma/engines`, `esbuild`.
-> Si los vuelves a instalar, usa `npm install-scripts approve <paquete>`.
+Al final corre `prisma generate` automáticamente (`postinstall`) y crea el cliente de base de datos en
+`src/generated/prisma`. Los scripts de instalación que npm 11 bloquea por defecto (`prisma`,
+`@prisma/engines`, `esbuild`) ya están aprobados en `package.json → allowScripts`.
 
-### Paso 3: Configurar variables de entorno (`.env`)
-
-Copia el archivo de ejemplo:
+### 2.3 Variables de entorno (`.env`)
 
 ```bash
 cp .env.example .env
 ```
 
-Luego edita `.env` con un editor de texto (ej. VSCode, Sublime) y completa los valores:
-
-```env
-# Base de datos — ver "Paso 4: Base de datos local" abajo
-DATABASE_URL="postgres://postgres:postgres@localhost:51214/template1?sslmode=disable"
-SHADOW_DATABASE_URL="postgres://postgres:postgres@localhost:51215/template1?sslmode=disable"
-
-# Claves de encriptación (genera nuevas con los comandos del paso anterior)
-SESSION_SECRET="<pega-aquí-el-primer-valor>"
-ENCRYPTION_KEY="<pega-aquí-el-segundo-valor>"
-CRON_SECRET="<pega-aquí-el-tercer-valor>"
-
-# App URL
-APP_URL="http://localhost:3000"
-
-# Telegram (opcional, déjalo en blanco por ahora)
-TELEGRAM_BOT_TOKEN=""
-TELEGRAM_WEBHOOK_SECRET=""
-
-# Claude IA (opcional, déjalo en blanco por ahora)
-ANTHROPIC_API_KEY=""
-```
-
-**Importante:** No compartir `.env` con nadie — contiene secretos. Git lo ignora automáticamente.
-
-### Paso 4: Base de datos local
-
-Tienes dos opciones: **Postgres local (recomendado para empezar)** o **Neon (dev branch)**.
-
-#### Opción A: Postgres local con Prisma
-
-Prisma `dev` levanta una BD local sin Docker. En una terminal nueva (que mantendrás abierta):
+Genera tres secretos (cada comando imprime uno distinto):
 
 ```bash
-npm run db:dev
-# Output: 
-# PGLite server running at: http://localhost:51214
-# Shadow database URL: postgres://postgres:postgres@localhost:51215/template1?sslmode=disable
+openssl rand -base64 32   # → SESSION_SECRET
+openssl rand -base64 32   # → ENCRYPTION_KEY
+openssl rand -base64 32   # → CRON_SECRET
 ```
 
-Deja esta terminal abierta; es el servidor de BD.
+Abre `.env` y pega los valores:
 
-En otra terminal, en la carpeta del proyecto:
+| Variable | Valor en local | Obligatoria |
+|---|---|---|
+| `DATABASE_URL` | La URL del Postgres local (sección 3) | Sí |
+| `SHADOW_DATABASE_URL` | Solo si vas a **crear** migraciones (`npm run db:migrate`) | No |
+| `SESSION_SECRET` | Secreto generado (mínimo 32 caracteres) | Sí |
+| `ENCRYPTION_KEY` | Secreto generado (32 bytes en base64). **No lo cambies** después de activar 2FA | Sí |
+| `APP_URL` | `http://localhost:3000` | Sí |
+| `CRON_SECRET` | Secreto generado | Sí (se usará en la Fase 13) |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` | Vacíos por ahora | No |
+| `ANTHROPIC_API_KEY` | Vacío por ahora | No |
+
+> `.env` está en `.gitignore`: nunca lo subas al repositorio.
+
+---
+
+## 3. Base de datos local
+
+### Opción A (recomendada): Postgres local de Prisma
+
+1. **Terminal 1** — levanta la base de datos y déjala abierta:
+
+   ```bash
+   npm run db:dev
+   ```
+
+   (Equivale a `prisma dev -n finance`; la primera vez descarga el motor.)
+
+2. **Terminal 2** — mira las URLs de conexión:
+
+   ```bash
+   npx prisma dev ls
+   ```
+
+   Copia la URL **TCP** (`postgres://postgres:postgres@localhost:<puerto>/template1?sslmode=disable`) en
+   `DATABASE_URL`. No uses la que empieza por `prisma+postgres://`. Los puertos pueden variar; normalmente la
+   base principal es `51214` y la *shadow* el puerto siguiente (`51215`), que va en `SHADOW_DATABASE_URL`.
+
+3. Aplica las migraciones existentes:
+
+   ```bash
+   npm run db:deploy
+   ```
+
+   Debe terminar con *All migrations have been successfully applied*.
+
+Si reinicias el computador, vuelve a levantar la base con `npm run db:dev` (o `npx prisma dev start finance`).
+Los datos se conservan entre reinicios.
+
+### Opción B: una rama de desarrollo en Neon
+
+1. Crea un proyecto gratis en [neon.tech](https://neon.tech) y una rama `dev`.
+2. Copia su cadena de conexión (termina en `?sslmode=require`) en `DATABASE_URL`.
+3. `npm run db:deploy`.
+
+---
+
+## 4. Crear tu usuario y arrancar
+
+### 4.1 Crear el usuario
+
+No hay registro público: el usuario se crea por script (también carga 10 entidades y 24 categorías
+colombianas por defecto).
 
 ```bash
-# Aplica las migraciones
-npm run db:migrate
-
-# Verifica que la BD esté lista
-npx prisma db push
+npm run user:create -- --username demo --name "Demo"
 ```
 
-#### Opción B: Rama de desarrollo de Neon
+Te pide la contraseña (mínimo 10 caracteres) y su confirmación.
 
-Si prefieres usar Neon (lo que usarás en producción), el equipo de Neon ofrece una "rama dev" para local:
-
-1. Ve a [Neon Console](https://console.neon.tech)
-2. Crea un proyecto y una "rama develop"
-3. Copia la URL `pooled` en `.env` como `DATABASE_URL`
-4. Para la shadow DB, crea una segunda rama (o usa `neon-shadow`) y pégala en `SHADOW_DATABASE_URL`
-
-Luego sigue igual:
+Otras opciones del mismo script (para usuarios que ya existen):
 
 ```bash
-npm run db:migrate
-npx prisma db push
+npm run user:create -- --username demo --reset-password   # cambiar contraseña olvidada
+npm run user:create -- --username demo --disable-2fa      # quitar 2FA (perdiste el celular)
 ```
 
-### Paso 5: Crear usuario de prueba
+### 4.2 Arrancar la app
 
-```bash
-npm run user:create -- \
-  --username demo \
-  --name "Demo User" \
-  --disable-2fa
-```
-
-Cuando te pida contraseña, ingresa algo seguro (ej. `ClaveDePrueba123`). Anota la contraseña; la usarás en el navegador.
-
-> **Nota:** `--disable-2fa` omite el 2FA en este usuario (útil para pruebas rápidas).
-> Para un usuario de producción, omite ese flag.
-
-### Paso 6: Iniciar el servidor de desarrollo
-
-En la Terminal:
+Con la base de datos corriendo (terminal 1):
 
 ```bash
 npm run dev
 ```
 
-Output esperado:
-
-```
-  ▲ Next.js 16.5.1
-  - Local:        http://localhost:3000
-  - Environments: .env
-
-✓ Ready in X.XXs
-```
-
-Abre [http://localhost:3000](http://localhost:3000) en tu navegador. Deberías ver el login.
+Abre <http://localhost:3000>. Te lleva a `/login`; entra con el usuario que creaste y llegarás a `/resumen`.
 
 ---
 
-## Verificación en el navegador
+## 5. Recorrido de prueba en el navegador
 
-Recorre estos pasos para verificar que todo funciona. **No saltes ninguno** — los errores se anotan en `docs/DEVELOPMENT_PLAN.md`.
+Marca cada punto; si algo falla, anota la pantalla, lo que hiciste y el mensaje de error (consola del
+navegador o de la terminal de `npm run dev`).
 
-### Checklist de prueba
+**Acceso**
+- [ ] Contraseña incorrecta → "Usuario o contraseña incorrectos".
+- [ ] Contraseña correcta → `/resumen` (página temporal con tarjetas del mes y accesos rápidos).
+- [ ] Sin sesión, abrir `http://localhost:3000/movimientos` redirige al login.
+- [ ] "Cerrar sesión" (abajo en la barra lateral) vuelve al login.
 
-#### Autenticación
-- [ ] **Pantalla de login** aparece limpia
-- [ ] **Login incorrecto**: ingresa `demo` y contraseña falsa → Error "Usuario o contraseña incorrectos"
-- [ ] **Login correcto**: ingresa `demo` y la contraseña que creaste → Redirige a `/resumen`
+**Navegación y tema**
+- [ ] Computador: barra lateral oscura con todas las secciones y botón de tema claro/oscuro.
+- [ ] Celular (o DevTools → modo responsive, ~390 px): barra inferior (Resumen, Movimientos, Cajitas, Más)
+      y botón flotante **+** visible para registrar.
+- [ ] CDTs, Inversiones, Tableros y Configuración muestran "Sección en construcción" (no 404).
 
-#### Navegación
-- [ ] **Desktop** (1440×900 o más): barra lateral izquierda con enlaces (Resumen, Movimientos, Cuentas, Cajitas, Fondos)
-- [ ] **Mobile** (375×667): barra inferior con pestañas (Resumen, Movimientos, Cajitas, "+Más") + botón flotante "+" rojo
+**Cuentas**
+- [ ] "Nueva cuenta": crea una de banco con saldo inicial. La primera queda como **Predeterminada**.
+- [ ] Crea una segunda (p. ej. Nequi). Edítala desde el menú **⋯**.
+- [ ] "Cuadrar saldo" con un valor distinto crea un ajuste por la diferencia.
 
-#### Resumen temporal (Fase 0.5.5)
-- [ ] Página `/resumen` carga: título "Hola, Demo User" + descripción con "Fase 9"
-- [ ] Tarjetas de estadísticas: Ingresos del mes ($0), Gastos del mes ($0), Cuentas y efectivo, Cajitas, Fondos
-- [ ] Grid de accesos rápidos: Movimientos, Cuentas, Cajitas, Fondos, Configuración
+**Registrar y Movimientos**
+- [ ] Botón "Registrar" (o **+** en el celular): registra un gasto y un ingreso; el saldo de la cuenta cambia.
+- [ ] Registra una transferencia entre tus dos cuentas.
+- [ ] En Movimientos: filtra por fecha ("Este mes"), tipo, cuenta y texto; "Limpiar" quita los filtros.
+- [ ] Edita y elimina un movimiento.
+- [ ] El botón **CSV** descarga el archivo y abre bien en Excel/Numbers (separador `;`, tildes correctas).
 
-#### Cuentas
-1. [ ] Ir a **Cuentas** (desde la navegación o desde Resumen)
-2. [ ] Botón "Nueva cuenta" abre diálogo
-3. [ ] Crear cuenta: nombre "Ahorros Bancolombia", tipo "Banco", saldo $2.500.000, fecha apertura hoy
-4. [ ] La cuenta aparece en la lista con saldo correcto
-5. [ ] Badge "Predeterminada" aparece al lado del nombre (porque es la única)
-6. [ ] Crear segunda cuenta "Efectivo", tipo "Efectivo", saldo $500.000
-7. [ ] Primera cuenta ya no tiene badge "Predeterminada" (porque ahora hay dos)
-8. [ ] Editar la primera: cambiar saldo a $2.600.000 → guarda
-9. [ ] Archivar la segunda → desaparece de la lista
+**Cajitas**
+- [ ] "Nueva cajita" con tasa E.A. y fecha de apertura pasada → muestra un estimado de rendimientos > 0.
+- [ ] Desde la tarjeta/detalle: editar, cambiar tasa, registrar rendimientos (pre-llenado con el estimado),
+      "Agregar dinero" y "Retirar dinero".
+- [ ] El detalle muestra gráfica, historial de tasas y movimientos.
 
-#### Movimientos
-1. [ ] Ir a **Movimientos**
-2. [ ] Tabla está vacía (sin transacciones aún)
-3. [ ] Botón "Registrar" (FAB rojo en móvil, o desde Resumen)
-4. [ ] Crear **gasto**: cantidad $45.000, categoría "Restaurantes", cuenta "Ahorros", hoy, nota "Almuerzo"
-5. [ ] [ ] Aparece en la tabla de Movimientos con icono y color rojo (gasto)
-6. [ ] [ ] El saldo en Cuentas bajó a $2.555.000 (2.500.000 − 45.000)
-7. [ ] Crear **ingreso**: cantidad $1.000.000, categoría "Salario", cuenta "Ahorros", hoy
-8. [ ] [ ] Aparece en la tabla con color verde (ingreso)
-9. [ ] [ ] El saldo en Cuentas subió a $3.555.000
-10. [ ] **Filtros**:
-    - [ ] Cambiar rango de fechas: "Últimos 30 días", "Este mes", "Personalizado" (rango picker)
-    - [ ] Filtrar por tipo: solo "Gastos" → solo aparece almuerzo
-    - [ ] Buscar: teclea "almuerzo" → solo aparece ese movimiento
-    - [ ] Botón "Limpiar" borra todos los filtros
-11. [ ] **Editar**: clickea en la fila del gasto de $45.000, edita a $48.500 y guarda
-12. [ ] [ ] El movimiento se actualiza; saldo en Cuentas es ahora $3.551.500
-13. [ ] **Exportar CSV**:
-    - [ ] Botón "Descargar" en la barra de Movimientos
-    - [ ] Se descarga un `.csv` con todas las transacciones (3 movimientos)
-    - [ ] Abre el CSV en Excel / Sheets: debe tener BOM UTF-8 (Excel lo abre correctamente con `;`)
+**Fondos**
+- [ ] "Nuevo fondo" con saldo o fondeado desde una cuenta.
+- [ ] "Registrar extracto" con un saldo mayor → aparece el rendimiento (+) en el detalle y en Movimientos.
+- [ ] Registra un segundo extracto, edita el primero y comprueba que el detalle se actualiza.
 
-#### Cajitas
-1. [ ] Ir a **Cajitas** (vacía)
-2. [ ] Crear cajita: nombre "Viaje", saldo $1.000.000, E.A. 9,25%, apertura hoy
-3. [ ] [ ] Aparece con tarjeta: saldo, estimado (similar al saldo hoy), E.A., sin meta
-4. [ ] Cambiar E.A.: menú "⋯" → "Editar tasa" → 8,5% vigente desde mañana
-5. [ ] [ ] Se debe ver saldo $1.000.000 + estimado (cálculo diario de 1 día al 9,25%)
-6. [ ] Ir a detalle: clickea en la tarjeta
-7. [ ] [ ] KPIs (saldo, estimado, tasa)
-8. [ ] [ ] Gráfica de evolución (hoy: 1 punto; mañana si hay cambio de tasa habrá 2 segmentos)
-9. [ ] [ ] Tabla de movimientos de la cajita (transferencia de apertura)
-10. [ ] [ ] Tabla de tasas vigentes (dos filas: 9,25% desde hoy, 8,5% desde mañana)
-11. [ ] Volver y registrar rendimiento: "+" → Registrar rendimiento → predillenado con estimado, cambiar a $1.500 → guardar
-12. [ ] [ ] Movimiento `YIELD` aparece en la tabla de Movimientos de la cajita
-
-#### Fondos
-1. [ ] Ir a **Fondos** (vacía)
-2. [ ] Crear fondo: nombre "FIC Horizonte 2050", perfil "Moderado", comisión 1,5%, apertura hoy, saldo inicial $1.000.000
-3. [ ] [ ] Aparece con tarjeta: saldo, fecha del último extracto (hoy), E.A. (N/A hasta segundo extracto), sin rendimiento
-4. [ ] Ir a detalle
-5. [ ] [ ] KPIs (saldo, E.A. implícita, comisión)
-6. [ ] [ ] Dos gráficas (una de saldo histórico, otra de E.A. implícita)
-7. [ ] [ ] Tabla de extractos (un extracto de hoy con saldo 1.000.000, rendimiento $0)
-8. [ ] [ ] Tabla de movimientos (aporte inicial de $1.000.000)
-9. [ ] Crear segundo extracto: hoy mismo, saldo $1.012.000 (rendimiento +$12.000)
-10. [ ] [ ] Movimiento `YIELD` aparece en la tabla de movimientos
-11. [ ] [ ] E.A. implícita se calcula (aunque sea 0 días, debe mostrar algo)
-12. [ ] Editar primer extracto: cambiar saldo a $1.010.000
-13. [ ] [ ] Segundo extracto se recalcula automáticamente (ahora rendimiento es +$2.000)
-14. [ ] Intentar crear extracto con fecha futura → rechazado con aviso
-
-#### Modo responsivo
-- [ ] En **móvil** (375×667):
-  - [ ] Título de página aparece en el encabezado (ej. "Movimientos")
-  - [ ] Tabla de Movimientos se convierte en lista (una fila por movimiento, compacta)
-  - [ ] Tarjetas de Cuentas/Cajitas se apilan verticalmente
-  - [ ] Formularios (crear cuenta, etc.) caben en pantalla sin scroll horizontal
-  - [ ] Bottom nav accesible sin pulsar un botón
-
-#### Páginas en construcción (Fase 0.5.5)
-- [ ] Ir a `/cdts` → "Sección en construcción" (Fase 5), con enlace a Movimientos
-- [ ] Ir a `/inversiones` → idem (Fase 7)
-- [ ] Ir a `/tableros` → idem (Fase 10)
-- [ ] Ir a `/configuracion` → idem (Fase 8)
-
-#### (Opcional, si activas 2FA)
-- [ ] Ir a Configuración → Seguridad → Activar 2FA
-- [ ] Leer QR con Google Authenticator y agregar
-- [ ] Ingresar código TOTP actual → aparecen 10 códigos de recuperación
-- [ ] Copiar y guardar en lugar seguro
-- [ ] Logout
-- [ ] Login con usuario/contraseña → pantalla de 2FA
-- [ ] Ingresar código TOTP actual → acceso otorgado
-- [ ] Logout y login de nuevo, pero esta vez ingresa un código de recuperación (ej. `XXXX-XXXX`)
-- [ ] Verificar que funciona
-
-#### Modo oscuro (opcional)
-- [ ] Si hay selector de tema en la pantalla, cambiar a oscuro
-- [ ] Verificar que los colores se adapten (fondo oscuro, texto claro)
+**Aún no se puede probar** (está en el plan):
+- Activar 2FA: el backend y la pantalla de código del login existen, pero la página de Configuración llega
+  en la **Fase 8**.
+- CDTs: el formulario "Nuevo CDT" (paso 5.4) ya existe, pero la página que lo muestra llega en el **paso 5.5**.
+- Inversiones (Fase 7), Resumen completo (Fase 9), Tableros (Fase 10), bot de Telegram (Fase 12).
 
 ---
 
-## Troubleshooting local
-
-### Error: "Cannot find module '@/generated/prisma/client'"
-
-**Causa:** El cliente de Prisma no se generó.
-
-**Solución:**
-
-```bash
-npx prisma generate
-npm run dev
-```
-
----
-
-### Error: "Port 3000 already in use"
-
-**Causa:** Otra aplicación está usando el puerto.
-
-**Solución:**
-
-```bash
-# Encuentra qué proceso está usando el puerto
-lsof -i :3000
-
-# Mata el proceso (reemplaza PID)
-kill -9 <PID>
-
-# Luego reinicia
-npm run dev
-```
-
-O cambia el puerto:
-
-```bash
-PORT=3001 npm run dev
-```
-
----
-
-### Error: "PGLite server running..." pero la app no conecta a la BD
-
-**Causa:** `DATABASE_URL` apunta a puerto incorrecto.
-
-**Solución:**
-
-En la terminal donde corre `npm run db:dev`, verifica qué puertos imprime (ej. 51214 para principal, 51215 para shadow).
-
-Actualiza `.env`:
-
-```env
-DATABASE_URL="postgres://postgres:postgres@localhost:51214/template1?sslmode=disable"
-SHADOW_DATABASE_URL="postgres://postgres:postgres@localhost:51215/template1?sslmode=disable"
-```
-
-Reinicia `npm run dev`.
-
----
-
-### Error: "Migration failed" al ejecutar `npm run db:migrate`
-
-**Causa:** Migraciones pendientes conflictivas o BD corrupta.
-
-**Solución:**
-
-Primero, verifica que el servidor de BD esté levantado (`npm run db:dev`).
-
-Si sigue fallando, resetea local (⚠️ **borra los datos**):
-
-```bash
-npm run db:dev  # En otra terminal
-npx prisma migrate reset  # En la terminal del proyecto
-# Pulsa "y" cuando pida confirmación
-```
-
-Luego crea de nuevo el usuario de prueba:
-
-```bash
-npm run user:create -- --username demo --name "Demo" --disable-2fa
-```
-
----
-
-### Error: "fetch failed... self-signed certificate"
-
-**Causa:** Proxy corporativo con certificado personalizado (raro en Mac con Homebrew).
-
-**Solución:**
-
-```bash
-export NODE_OPTIONS=--use-system-ca
-npm install
-```
-
----
-
-### Las transacciones no aparecen en la lista de Movimientos
-
-**Causa:** Pueden estar en otra cuenta o filtradas por fecha.
-
-**Verificación:**
-
-1. En Movimientos, pulsa "Limpiar" (borra filtros)
-2. Asegúrate de que rango de fechas incluya "hoy"
-3. Verifica en Cuentas que el saldo de la cuenta cambió
-
-Si sigue sin aparecer:
-
-```bash
-npx prisma studio  # Abre BD en navegador
-# Busca tabla `Transaction`: ¿está ahí el registro?
-```
-
----
-
-### "Código TOTP inválido" en 2FA
-
-**Causa:** Reloj del Mac desincronizado con servidor.
-
-**Solución:**
-
-```bash
-# Verifica la hora del Mac
-date
-
-# Si está muy desfasada, sincroniza
-# (Sistema → Ajustes → Fecha y Hora → Establecer automáticamente)
-```
-
-Los códigos TOTP tienen tolerancia de ±30 segundos.
-
----
-
-## Despliegue a Vercel + Neon
-
-> ⚠️ **Pendiente de validación** (Fase 16). Estos son los pasos planeados; pueden cambiar tras la prueba completa en local.
-
-### Requisitos previos
-
-- Cuenta en [GitHub](https://github.com)
-- Cuenta en [Vercel](https://vercel.com)
-- Cuenta en [Neon](https://neon.tech) (Vercel lo recomiendan)
-
-### Paso 1: Subir a GitHub
-
-```bash
-git remote add origin https://github.com/tu-usuario/my-personal-finance-app.git
-git branch -M main
-git push -u origin main
-```
-
-### Paso 2: Crear proyecto en Vercel
-
-1. Ve a [vercel.com](https://vercel.com) e inicia sesión
-2. Botón "New Project"
-3. Selecciona el repositorio `my-personal-finance-app`
-4. Framework: **Next.js** (auto-detectado)
-5. Node version: **24** (en "Build & Development Settings")
-
-### Paso 3: Conectar Neon (BD)
-
-1. En Vercel, en la pantalla del nuevo proyecto, ve a "Storage"
-2. Clic en "Create Database" → Selecciona **Neon** → Autoriza
-3. Vercel crea un proyecto en Neon y agrega `DATABASE_URL` automáticamente ✅
-4. Para la shadow DB: en Neon Console, crea una rama segunda (ej. "shadow") y copia su URL como variable `SHADOW_DATABASE_URL`
-
-Vercel te mostrará las variables creadas.
-
-### Paso 4: Agregar variables de entorno
-
-En Vercel → Ajustes (Settings) → Environment Variables:
-
-```
-SESSION_SECRET        → <el-valor-que-generaste>
-ENCRYPTION_KEY        → <el-valor-que-generaste>
-CRON_SECRET           → <el-valor-que-generaste>
-APP_URL               → https://tu-dominio.vercel.app (o tu dominio personalizado)
-TELEGRAM_BOT_TOKEN    → <si-tienes> o déjalo en blanco
-TELEGRAM_WEBHOOK_SECRET → <si-tienes> o déjalo en blanco
-ANTHROPIC_API_KEY     → <si-tienes> o déjalo en blanco
-```
-
-> **Importante:** Usa los **mismos valores** que en `.env` local (ej. `SESSION_SECRET`),
-> especialmente `ENCRYPTION_KEY` (si cambias, los 2FA se rompen).
-
-### Paso 5: Deploy inicial
-
-Vercel despliega automáticamente al hacer push a `main`.
-
-Puedes monitorear en [vercel.com/dashboard](https://vercel.com/dashboard) → tu proyecto → "Deployments".
-
-La build ejecuta:
-
-```bash
-npm run vercel-build  # = prisma generate && prisma migrate deploy && next build
-```
-
-### Paso 6: Crear usuario de producción
-
-Una vez que el deploy es verde, en tu máquina local:
-
-```bash
-export DATABASE_URL="<la-URL-pooled-de-Neon-desde-el-console>"
-npm run user:create -- --username tu-usuario --name "Tu Nombre"
-```
-
-Cuando pida contraseña, ingresa algo seguro.
-
-### Paso 7: Configurar webhook de Telegram (si usas bot)
-
-Cuando el bot esté listo (Fase 12), ejecuta:
-
-```bash
-export DATABASE_URL="<URL-de-Neon>"
-export TELEGRAM_BOT_TOKEN="<tu-token>"
-export TELEGRAM_WEBHOOK_SECRET="<tu-secreto>"
-export APP_URL="https://tu-dominio.vercel.app"
-npm run telegram:set-webhook
-```
-
-### Paso 8: Verificar cron diario
-
-Vercel ejecuta el cron en `/api/cron/daily` a la hora especificada en `vercel.json`.
-
-Verifica en Vercel → proyecto → "Cron Jobs" que esté registrado.
-
----
-
-## Resumen de comandos útiles
+## 6. Uso diario (resumen de comandos)
 
 | Comando | Qué hace |
 |---|---|
-| `npm run dev` | Servidor de desarrollo (puerto 3000) |
-| `npm run build` | Build de producción |
-| `npm run db:dev` | Postgres local (en otra terminal) |
-| `npm run db:migrate` | Aplica migraciones |
-| `npm run db:studio` | Prisma Studio (UI de BD en navegador) |
-| `npm run user:create -- --username X --name "Y"` | Crear usuario interactivo |
-| `npm run typecheck` | TypeScript check |
-| `npm run lint` | ESLint |
-| `npm test` | Vitest (pruebas unitarias) |
+| `npm run db:dev` | Levanta el Postgres local (déjalo abierto en otra terminal) |
+| `npm run dev` | App en <http://localhost:3000> |
+| `npm run db:deploy` | Aplica migraciones pendientes (tras un `git pull` que traiga migraciones nuevas) |
+| `npm run db:studio` | Prisma Studio: ver y editar la BD en el navegador |
+| `npm run user:create -- …` | Crear usuario / `--reset-password` / `--disable-2fa` |
+| `npm run typecheck` · `npm run lint` · `npm test` | Calidad (tipos, lint, pruebas unitarias) |
+| `npm run build` | Build de producción (lo mismo que hará Vercel) |
+
+Después de un `git pull`: `npm install` (si cambió `package.json`) → `npm run db:deploy` → `npm run dev`.
 
 ---
 
-## Notas finales
+## 7. Problemas frecuentes
 
-- **Backups:** Neon guarda backups automáticos en producción.
-- **Seguridad:** Nunca compartir `.env` ni variables de Vercel; usar secretos seguros.
-- **Logs:** En Vercel, ve a "Functions" para ver los logs del servidor; en local usa la consola de `npm run dev`.
-- **Custom domain:** En Vercel → Ajustes → Dominio, agrega tu dominio personalizado.
+| Síntoma | Causa probable | Solución |
+|---|---|---|
+| `Cannot find module '@/generated/prisma/...'` | No se generó el cliente de Prisma | `npx prisma generate` |
+| Error de conexión a la BD (`ECONNREFUSED`) | La base local no está corriendo o cambió el puerto | `npm run db:dev`; revisa la URL con `npx prisma dev ls` y actualiza `.env` |
+| Error que menciona `SESSION_SECRET` o `ENCRYPTION_KEY` | Falta la variable o tiene formato inválido | Genera de nuevo con `openssl rand -base64 32` y reinicia `npm run dev` |
+| `Port 3000 is in use` | Otro proceso usa el puerto | `lsof -i :3000` y `kill <PID>`, o `npx next dev -p 3001` (y cambia `APP_URL`) |
+| Error de tipos `PageProps<"/ruta">` al crear una página | Tipos de rutas desactualizados | `npx next typegen` |
+| Demasiados intentos de login | Límite de 5 fallos por usuario en 15 min | Espera 15 minutos o `--reset-password` |
+| Olvidé la contraseña / perdí el celular con 2FA | — | `npm run user:create -- --username X --reset-password` o `--disable-2fa` |
+| Quiero empezar con la BD vacía | — | `npx prisma migrate reset` (**borra todos los datos**) y vuelve a crear el usuario |
 
 ---
 
-**Válido desde:** paso 0.5.5 (2026-12-13)  
-**Próxima revisión:** Después de Fase 16 (Despliegue real)
+## 8. Despliegue en Vercel + Neon (pendiente de validar)
+
+> ⚠️ Plan de la **Fase 16**, aún no probado de punta a punta. Se actualizará al hacer el primer despliegue.
+
+1. **Código en GitHub** (ya está en `origin`).
+2. **Proyecto en Vercel:** *Add New → Project*, importa el repositorio (Next.js se detecta solo) y elige
+   Node.js 24 en *Settings → General*.
+3. **Base de datos:** en el proyecto de Vercel, *Storage → Create Database → Neon*. Vercel crea
+   `DATABASE_URL` automáticamente. En producción no se necesita `SHADOW_DATABASE_URL`.
+4. **Variables de entorno** (*Settings → Environment Variables*): `SESSION_SECRET`, `ENCRYPTION_KEY` y
+   `CRON_SECRET` **nuevos** (no reutilices los de local), `APP_URL` = `https://<tu-proyecto>.vercel.app`; y
+   opcionalmente `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `ANTHROPIC_API_KEY`.
+5. **Build:** Vercel ejecuta solo el script `vercel-build` de `package.json` (= `prisma generate && prisma migrate deploy && next build`;
+   aplica las migraciones en cada despliegue).
+6. **Usuario de producción**, desde tu Mac apuntando a Neon:
+   ```bash
+   DATABASE_URL="<url de Neon>" npm run user:create -- --username <tu-usuario> --name "<Tu nombre>"
+   ```
+7. **Activa 2FA** en producción (cuando exista la página de Configuración, Fase 8).
+8. **Telegram y cron** (Fases 12 y 13): `npm run telegram:set-webhook` y el cron diario de `vercel.json`.
+
+Neon guarda historial para restaurar la base (*point-in-time restore*) según tu plan.
