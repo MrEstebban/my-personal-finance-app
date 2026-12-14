@@ -11,9 +11,12 @@ export type ActionResult<T = undefined> =
   | { ok: false; error: string; fieldErrors?: Record<string, string> };
 
 export class UserError extends Error {
-  constructor(message: string) {
+  /** Campo del formulario donde mostrar el mensaje (además del aviso). */
+  readonly field?: string;
+  constructor(message: string, field?: string) {
     super(message);
     this.name = "UserError";
+    this.field = field;
   }
 }
 
@@ -21,6 +24,9 @@ export function ok<T>(data: T): ActionResult<T> {
   return { ok: true, data };
 }
 
-export function fail(error: string, fieldErrors?: Record<string, string>): ActionResult<never> {
+export function fail(
+  error: string,
+  fieldErrors?: Record<string, string>,
+): ActionResult<never> {
   return { ok: false, error, fieldErrors };
 }
