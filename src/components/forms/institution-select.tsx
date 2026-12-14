@@ -39,7 +39,7 @@ export function InstitutionSelect({
     >
       <SelectTrigger
         id={id}
-        className="w-full"
+        className="w-full min-w-0 overflow-hidden"
         aria-invalid={invalid || undefined}
       >
         <SelectValue

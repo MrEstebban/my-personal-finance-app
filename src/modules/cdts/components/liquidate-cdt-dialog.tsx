@@ -134,7 +134,7 @@ function LiquidateForm({
 
   return (
     <form onSubmit={form.submit} className="grid gap-4">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4">
         <Field
           label="El dinero llega a"
           htmlFor="liq-destination"
