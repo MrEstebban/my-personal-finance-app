@@ -415,7 +415,7 @@ Funciones que otros módulos (sobre todo Resumen/Tableros) deben consumir. **Man
 | pockets | `getPocketsOverview(userId)` → `{ pockets[{id,name,institution,balance,estimatedBalance,accruedYield,rateEa,goalAmount,goalDate,progressPct}], totalBalance, totalEstimated }`, `listPockets`, `getPocketDetail` | ✅ |
 | cdts | `listUpcomingMaturities(userId, withinDays=60)`, `getCdtsOverview(userId)` → `{activeCount,totalPrincipal,expectedNetInterest,accruedInterest}`, `listCdts` | ✅ |
 | funds | `getFundsOverview(userId)` → `{ funds[{id,name,institution,balance,rateEa,lastSnapshotDate,yieldLast30d}], totalBalance }`, `listFunds`, `getFundDetail` | ✅ |
-| investments | `getPositionsValueByAccount(userId, asOf?)` → `Map<accountId, valor>`; `getPositionsValueSeries(userId, monthEnds[])` → `Map<fecha, Map<accountId, valor>>`; `getPortfolio(userId)` | ⬜ (no existe `queries.ts`) |
+| investments | `getPositionsValueByAccount(userId, asOf?)` → `Map<accountId, valor>`; `getPositionsValueSeries(userId, monthEnds[])` → `Map<fecha, Map<accountId, valor>>`; `getPortfolio(userId)` → `{accounts[{id,name,currency,cash,open[],closed[],totals,totalValue,totalValueCop}], totalsCop, usdRate, missingRate, recentTrades[]}`. Valores en la moneda de la cuenta (sin efectivo en ByAccount/Series) | ✅ |
 | fx | `getRateAsOf(userId, currency, date?)`, `listRates`, `listRecentRates` | ✅ |
 | telegram | `listTelegramLinks`, `isTelegramBotConfigured`, `getTelegramBotUsername`, `sendCdtReminders`, `handleWebhookUpdate` | ✅ |
 | dashboard | `getMonthlyCashflow(userId, {end?, count?})` → `{months[{month,income,expense,net,savingsRate}], missingRate}`; `getMonthSummary(userId, month?)` → `{current, previous, missingRate}`; `getExpensesByCategory(userId, month?)` → `{items[{categoryId,name,color,icon,total,pct}], total, missingRate}` | ✅ |
@@ -682,10 +682,25 @@ desde él.
 | 7.2 | Servicio/acciones: cuentas de broker, instrumentos, operaciones (compra/venta/dividendo con su Transaction), precios | ✅ |
 | 7.3 | `PriceProvider` + `ManualPriceProvider` (sin API externa) | ✅ |
 | 7.4 | TRM: dominio de conversión, servicio, consultas (`getRateAsOf`), diálogo | ✅ |
-| 7.5 | **`modules/investments/queries.ts`**: `getPortfolio`, `getPositionsValueByAccount`, `getPositionsValueSeries` | ⬜ |
+| 7.5 | **`modules/investments/queries.ts`**: `getPortfolio`, `getPositionsValueByAccount`, `getPositionsValueSeries` | ✅ (ver detalle abajo) |
 | 7.6 | Componentes: nueva cuenta de inversión, nuevo instrumento, registrar operación, actualizar precio (reusar `decimal-input.tsx`) | ⬜ |
 | 7.7 | Página `/inversiones`: KPIs en COP, efectivo + tabla de posiciones por cuenta, dona de distribución, operaciones recientes, TRM, tarjeta explicativa "¿Qué es un ETF?" | ⬜ |
 | 7.8 | Prueba en navegador: cuenta USD, depositar desde COP, comprar ETF, actualizar precio y TRM | ⬜ |
+
+**Resultado de 7.5 (2026-12-14).**
+- Dominio puro `domain/portfolio.ts` (5 pruebas): `accountPositions(trades, prices, instruments, asOf)` → posiciones
+  abiertas (de mayor a menor valor, con precio, fecha y origen del precio: MANUAL/API/TRADE), cerradas con ganancia
+  realizada o dividendos (historia) y totales de la cuenta.
+- `queries.ts` carga operaciones, cotizaciones e instrumentos una sola vez (`loadInvestments`). Las cotizaciones se
+  leen de `PriceQuote` (como prevé `PriceProvider`); sin cotización se usa el precio de la última operación.
+  - `getPositionsValueByAccount` / `getPositionsValueSeries`: valor de las posiciones **sin el efectivo** (el efectivo
+    ya está en el libro contable), en la moneda de la cuenta; para 9.2 y 9.3.
+  - `getPortfolio`: por cuenta efectivo + posiciones + total, y total en COP con la TRM vigente hoy (null y
+    `missingRate` si falta). Una cuenta archivada solo aparece si aún tiene efectivo o posiciones. Últimas 10 operaciones.
+- Prueba de humo contra la BD local (script temporal, borrado; datos limpiados): depósito 8.000.000 COP → 2.000 USD,
+  compras 2 @ 500 (+1) y 1 @ 520, venta 1 @ 600 (−0,5), dividendo 10 (−1,5), cotización 550 → efectivo 1.087,
+  posiciones 1.100, costo promedio 507, G/P no realizada 86 y realizada 92,5; sin TRM avisa, con TRM 4.000 → 8.748.000 COP;
+  serie 31-oct 0 · 30-nov 1.560 (precio de la compra) · 13-dic 1.100.
 
 ### Fase 8 — Configuración ⬜
 
@@ -699,8 +714,8 @@ desde él.
 | Paso | Descripción | Estado |
 |---|---|---|
 | 9.1 | Módulo `modules/dashboard/queries.ts`: resumen del mes (ingresos, gastos, neto, tasa de ahorro), gastos por categoría, ingresos vs gastos últimos 12 meses | ✅ (ver detalle abajo) |
-| 9.2 | Patrimonio: total actual en COP (saldos de todas las cuentas + valor de posiciones × TRM + estimado de cajitas), distribución por tipo y por entidad. **Requiere 7.5** | ⬜ |
-| 9.3 | Patrimonio histórico mensual (con `monthlyLedgerDeltas` + `getPositionsValueSeries`). **Requiere 7.5** | ⬜ |
+| 9.2 | Patrimonio: total actual en COP (saldos de todas las cuentas + valor de posiciones × TRM + estimado de cajitas), distribución por tipo y por entidad (7.5 ya está) | ⬜ |
+| 9.3 | Patrimonio histórico mensual (con `monthlyLedgerDeltas` + `getPositionsValueSeries`) (7.5 ya está) | ⬜ |
 | 9.4 | Página `/resumen`: selector de mes, KPIs, dona por categoría, barras ingresos vs gastos, área de patrimonio, distribución, próximos vencimientos de CDT, metas de cajitas, últimos movimientos | ⬜ |
 
 **Dependencias de la Fase 9 (revisado 2026-12-14).** 9.1 y la parte de flujo de caja de 9.4 no dependen de las
@@ -796,7 +811,7 @@ Fases 7 ni 8. 9.2 y 9.3 necesitan el valor de las inversiones (`getPositionsValu
 | 17.4 | `docs/DATA_MODEL.md`, `docs/FINANCIAL_CALCULATIONS.md` (con ejemplos numéricos), `docs/SECURITY.md` (amenazas, 2FA, recuperación si pierdes el celular), `docs/TELEGRAM_BOT.md`, `docs/USER_GUIDE.md`, `docs/DESIGN_SYSTEM.md` (paleta y reglas de gráficas) | ⬜ |
 | 17.5 | `docs/adr/` (una ADR por decisión clave de la sección 6) y `README.md` raíz (hoy es el de la plantilla de Next) | ⬜ |
 
-**Orden recomendado:** 0.5 → 8 → 9 (9.2 y 9.3 después de 7.5) → 5 → 7 → 11 → 12 → 13 → 10 → 14 → 15 → 16 → 17 (la documentación
+**Orden recomendado:** 0.5 → 8 → 9 → 5 → 7 → 11 → 12 → 13 → 10 → 14 → 15 → 16 → 17 (la documentación
 de despliegue puede adelantarse si quieres publicar antes).
 
 ---
