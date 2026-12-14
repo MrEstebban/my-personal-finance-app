@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { TransactionType } from "@/generated/prisma/enums";
-import { isoDate, optionalId, optionalText, positiveMoney } from "@/lib/validation";
+import { isoDate, optionalId, optionalText, positiveMoney, requiredId } from "@/lib/validation";
 
 const base = {
   date: isoDate,
   amount: positiveMoney,
-  accountId: z.string().min(1, "Elige una cuenta"),
+  accountId: requiredId("Elige una cuenta"),
   note: optionalText(300),
 };
 
@@ -16,7 +16,7 @@ export const transactionInput = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("TRANSFER"),
     ...base,
-    counterpartAccountId: z.string().min(1, "Elige la cuenta destino"),
+    counterpartAccountId: requiredId("Elige la cuenta destino"),
     /** Solo si la cuenta destino tiene otra moneda. */
     counterpartAmount: positiveMoney.nullish(),
   }),

@@ -14,6 +14,11 @@ export const optionalText = (max = 500) =>
     .max(max)
     .nullish()
     .transform((v) => (v ? v : null));
+/**
+ * Id obligatorio de un selector. El mensaje va también como error de tipo: sin él,
+ * un campo sin elegir (undefined) mostraría el mensaje genérico de Zod en inglés.
+ */
+export const requiredId = (message: string) => z.string({ error: message }).min(1, message);
 export const optionalId = z
   .string()
   .optional()

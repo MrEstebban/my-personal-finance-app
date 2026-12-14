@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { formatNumber } from "@/lib/money";
-import { isoDate, money, optionalId, optionalText, positiveMoney } from "@/lib/validation";
+import { isoDate, money, optionalId, optionalText, positiveMoney, requiredId } from "@/lib/validation";
 
 export const INSTRUMENT_KINDS = ["ETF", "STOCK", "BOND", "CRYPTO", "OTHER"] as const;
 export type InstrumentKindValue = (typeof INSTRUMENT_KINDS)[number];
@@ -66,8 +66,8 @@ export const tradeInput = z
   .object({
     id: z.string().optional(),
     type: z.enum(["BUY", "SELL", "DIVIDEND"]),
-    accountId: z.string().min(1, "Elige la cuenta"),
-    instrumentId: z.string().min(1, "Elige el instrumento"),
+    accountId: requiredId("Elige la cuenta"),
+    instrumentId: requiredId("Elige el instrumento"),
     date: isoDate,
     quantity: quantity.default(0),
     price: unitPrice,
@@ -93,7 +93,7 @@ export type TradeData = z.output<typeof tradeInput>;
 // ───────────── Precios ─────────────
 
 export const priceQuoteInput = z.object({
-  instrumentId: z.string().min(1, "Elige el instrumento"),
+  instrumentId: requiredId("Elige el instrumento"),
   date: isoDate,
   price: positiveMoney,
 });

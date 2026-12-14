@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { isoDate, money, optionalId, optionalText, positiveMoney, ratePct } from "@/lib/validation";
+import { isoDate, money, optionalId, optionalText, positiveMoney, ratePct, requiredId } from "@/lib/validation";
 
 const cdtFields = {
-  institutionId: z.string().min(1, "Elige la entidad"),
+  institutionId: requiredId("Elige la entidad"),
   /** Opcional: por defecto "CDT Bancolombia · 180 días". */
   name: optionalText(80),
   principal: positiveMoney,
@@ -33,7 +33,7 @@ export type UpdateCdtInput = z.input<typeof updateCdtInput>;
 export const liquidateCdtInput = z
   .object({
     cdtId: z.string(),
-    destinationAccountId: z.string().min(1, "Elige a dónde llega el dinero"),
+    destinationAccountId: requiredId("Elige a dónde llega el dinero"),
     date: isoDate,
     grossInterest: money.min(0, "Los intereses no pueden ser negativos"),
     withholding: money.min(0, "La retención no puede ser negativa"),
@@ -47,6 +47,6 @@ export type LiquidateCdtInput = z.input<typeof liquidateCdtInput>;
 export const renewCdtInput = z.object({
   ...cdtFields,
   previousCdtId: z.string(),
-  fundingAccountId: z.string().min(1, "Elige la cuenta de origen"),
+  fundingAccountId: requiredId("Elige la cuenta de origen"),
 });
 export type RenewCdtInput = z.input<typeof renewCdtInput>;
