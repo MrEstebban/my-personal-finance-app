@@ -156,7 +156,9 @@ Estas cosas costaron tiempo descubrirlas; tenlas presentes:
 6. **Prisma bloquea `migrate reset` cuando lo ejecuta una IA** (pide consentimiento explícito del usuario).
    Por eso quedaron **dos migraciones** (`init` y `user_totp_last_step`) en vez de una sola. Es correcto así.
 7. **El repo está dentro de OneDrive.** `node_modules` y `.next` generan mucha sincronización. Recomendado:
-   mover el repo fuera de OneDrive o excluir esas carpetas de la sincronización.
+   mover el repo fuera de OneDrive o excluir esas carpetas de la sincronización. Síntoma visto (2026-12-14):
+   `npm run build` falla con `EPERM … unlink '.next\static\…'` porque OneDrive marcó la carpeta como solo lectura;
+   solución: `attrib -R .next\* /S /D` y borrar `.next` (se regenera).
 8. **`AGENTS.md`** lo genera/actualiza `next dev`: indica que esta versión de Next.js tiene cambios
    incompatibles y que la documentación correcta está en `node_modules/next/dist/docs/`. Consúltala antes
    de usar APIs de Next.
@@ -684,8 +686,24 @@ desde él.
 | 7.4 | TRM: dominio de conversión, servicio, consultas (`getRateAsOf`), diálogo | ✅ |
 | 7.5 | **`modules/investments/queries.ts`**: `getPortfolio`, `getPositionsValueByAccount`, `getPositionsValueSeries` | ✅ (ver detalle abajo) |
 | 7.6 | Componentes: nueva cuenta de inversión, nuevo instrumento, registrar operación, actualizar precio (reusar `decimal-input.tsx`) | ✅ (ver detalle abajo) |
-| 7.7 | Página `/inversiones`: KPIs en COP, efectivo + tabla de posiciones por cuenta, dona de distribución, operaciones recientes, TRM, tarjeta explicativa "¿Qué es un ETF?" | ⬜ |
+| 7.7 | Página `/inversiones`: KPIs en COP, efectivo + tabla de posiciones por cuenta, dona de distribución, operaciones recientes, TRM, tarjeta explicativa "¿Qué es un ETF?" | ✅ (ver detalle abajo) |
 | 7.8 | Prueba en navegador: cuenta USD, depositar desde COP, comprar ETF, actualizar precio y TRM | ⬜ |
+
+**Resultado de 7.7 (2026-12-14).** `src/app/(app)/inversiones/page.tsx` reemplaza la página temporal:
+- KPIs en COP (`getPortfolio().totalsCop`): valor total (posiciones + efectivo), ganancia no realizada, realizada y
+  dividendos; aviso con "Registrar TRM" si hay cuentas USD sin TRM.
+- `PortfolioAccountCard`: total en la moneda de la cuenta (≈ COP), efectivo, tabla de posiciones (lista en celular)
+  con "Actualizar precio" y "Vender" por fila, totales de la cuenta y posiciones cerradas plegables. Botones directos
+  (sin menú "⋯"): Registrar operación, Agregar dinero / Retirar (`MoveMoneyDialog`), Editar, Archivar/Restaurar y
+  Eliminar (`BrokerageAccountActions`, acciones genéricas de Cuentas). `PortfolioAccount` ahora trae `notes`.
+- Columna lateral: TRM (con `ExchangeRateDialog`), dona "Distribución" en COP por instrumento + efectivo
+  (`topWithOther`: ≤ 6 + "Otros"; la tabla de posiciones es la vista con valores exactos), "Instrumentos y precios"
+  (incluye los que aún no se compran) y "¿Qué es un ETF?" (también en el estado vacío).
+- "Operaciones recientes" con editar y eliminar.
+- Verificación: tipos, lint, 201 pruebas y build. **Prueba de render** con `next start` y una sesión temporal (datos y
+  sesión borrados al final): estado vacío; con datos sin TRM (efectivo 1.097, posición 1.100, costo prom. 507, cerrada
+  QQQ, avisos de TRM); con TRM 4.000 → total 8.788.000 COP y dona. `/movimientos`, `/resumen` y `/cuentas` siguen en 200.
+- Plan de pruebas: sección "Fase 7 — Inversiones" (INV-01 a 18); MOV-24 y la parte con TRM de MOV-25 desbloqueadas.
 
 **Resultado de 7.6 (2026-12-14).** Diálogos en `src/modules/investments/components/` (aún sin página → 7.7):
 - `BrokerageAccountDialog` (crear/editar; moneda USD/COP solo al crear). Archivar/eliminar: reutilizar las acciones

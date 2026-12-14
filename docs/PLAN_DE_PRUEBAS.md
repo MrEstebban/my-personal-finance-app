@@ -1,6 +1,6 @@
 # Plan de pruebas en el navegador — Mis Finanzas
 
-> Pruebas manuales de todo lo construido en las **Fases 0 a 6** del [plan de desarrollo](DEVELOPMENT_PLAN.md)
+> Pruebas manuales de todo lo construido en las **Fases 0 a 7** del [plan de desarrollo](DEVELOPMENT_PLAN.md)
 > (sección 11). Las etiquetas, mensajes y reglas de este documento se verificaron contra el código el 2026-12-14.
 > Para instalar y arrancar la app, sigue [DEPLOYMENT.md](DEPLOYMENT.md).
 
@@ -16,9 +16,10 @@
 8. [Fase 4 — Cajitas](#8-fase-4--cajitas)
 9. [Fase 5 — CDTs](#9-fase-5--cdts)
 10. [Fase 6 — Fondos (FIC)](#10-fase-6--fondos-fic)
-11. [Pruebas transversales](#11-pruebas-transversales)
-12. [Resumen por fase](#12-resumen-por-fase)
-13. [Registro de resultados](#13-registro-de-resultados)
+11. [Fase 7 — Inversiones](#11-fase-7--inversiones)
+12. [Pruebas transversales](#12-pruebas-transversales)
+13. [Resumen por fase](#13-resumen-por-fase)
+14. [Registro de resultados](#14-registro-de-resultados)
 
 ---
 
@@ -38,7 +39,7 @@
 - **H** = la fecha de hoy. **H−60** = hace 60 días, etc.
 - Los montos en pesos se muestran sin decimales y con punto de miles (`$ 2.500.000`).
 - Los mensajes de confirmación aparecen como avisos (toasts) arriba en el centro.
-- Marca `[x]` cuando el caso pase. Si falla, anota el ID y repórtalo (sección 3) y regístralo en la sección 13.
+- Marca `[x]` cuando el caso pase. Si falla, anota el ID y repórtalo (sección 3) y regístralo en la sección 14.
 
 ---
 
@@ -58,6 +59,8 @@ Crea estos datos en el orden de las secciones; los resultados esperados los usan
 | Cajita B | **Emergencias** · "Mover desde una cuenta" Ahorros Bancolombia $ 500.000 · tasa 9 % · meta $ 2.000.000 |
 | CDT 1 | Bancolombia · $ 10.000.000 · apertura H−90 · 90 días · 12 % E.A. · "Ya tengo el CDT" → vence **hoy**: bruto ≈ $ 283.382, retención $ 11.335, neto $ 272.047, total $ 10.272.047 |
 | CDT 2 | Davivienda (o cualquier entidad) · $ 2.000.000 · apertura H · 180 días · 10 % E.A. · "Sale de una cuenta" Ahorros Bancolombia |
+| Cuenta de inversión | **Trii USD** · moneda USD · "Agregar dinero" desde Ahorros Bancolombia: 4.000.000 COP → 1.000 USD · TRM 4.000 |
+| Instrumento | **VOO** · Vanguard S&P 500 ETF · ETF · USD |
 | Fondo | **Renta Fija** · riesgo Conservador · comisión 1,5 % · "Ya tengo saldo" $ 1.000.000 a H−60 |
 
 > Ejemplo de la vista previa del CDT 1: la tarjeta y la vista previa redondean sobre centavos (neto $ 272.046,
@@ -89,7 +92,7 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 | ENT-03 | [x] | Ver `/resumen` sin datos. | Título "Hola, \<tu nombre\>", texto "Resumen de \<mes año\>… llega en la Fase 9". Tarjetas: Ingresos del mes, Gastos del mes, Cuentas y efectivo (pista "Solo COP"), Cajitas (con "≈ … estimado hoy"), Fondos; todas en $ 0. |
 | ENT-04 | [x] | En `/resumen`, revisar "Accesos rápidos" y pulsar cada uno. | Cinco accesos: Movimientos, Cuentas, Cajitas, Fondos, Configuración; cada uno abre su sección. |
 | ENT-05 | [x] | Después de crear los datos de la sección 2, volver a `/resumen`. | Ingresos y gastos del mes coinciden con lo registrado este mes; "Cuentas y efectivo" suma solo cuentas COP de banco, billetera y efectivo; Cajitas y Fondos muestran sus totales. |
-| ENT-06 | [x] | Abrir `/inversiones`, `/tableros` y `/configuracion`. | Cada una muestra "Sección en construcción", la fase donde se construye (7, 10 y 8), la lista de lo que incluirá y el botón "Ir a Movimientos" (funciona). Ninguna da 404. |
+| ENT-06 | [x] | Abrir `/tableros` y `/configuracion`. | Cada una muestra "Sección en construcción", la fase donde se construye (10 y 8), la lista de lo que incluirá y el botón "Ir a Movimientos" (funciona). Ninguna da 404. |
 | ENT-07 | [x] | Abrir una ruta inexistente (`/no-existe`). | Página 404 de Next.js (la personalizada llega en la Fase 14). |
 
 ---
@@ -204,8 +207,8 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 | MOV-21 | [x] | Pulsar "CSV" con filtros activos. | Descarga `movimientos-AAAA-MM-DD.csv` solo con lo filtrado. |
 | MOV-22 | [x] | Abrir el CSV en Excel o Numbers. | Columnas Fecha;Tipo;Categoría;Cuenta;Entidad;Cuenta destino;Monto;Moneda;Nota;Origen. Tildes correctas (archivo con BOM UTF-8), separador `;`, decimales con coma; gastos con signo negativo. La columna Origen dice Web, Telegram o Automático (D-4, corregido: antes salía WEB/SYSTEM). |
 | MOV-23 | [ ] | Registrar un gasto con nota `=1+1` y exportar. | En la hoja la nota aparece como texto `'=1+1` (no se ejecuta como fórmula). |
-| MOV-25 | [ ] | Registrar un gasto en la Cuenta USD (sin TRM registrada) y mirar los totales de Movimientos. | Los totales no incluyen el monto en USD y aparece el aviso "Hay movimientos en USD de meses sin TRM registrada…" (D-3, corregido: antes sumaba dólares como pesos). Con TRM registrada (se podrá registrar en la Fase 7) el monto se convierte con la TRM al cierre de su mes y el aviso cambia a "Totales en pesos…". |
-| MOV-24 | [ ] | Operaciones de inversión no borrables. | **Bloqueado hasta la Fase 7** (no hay UI para crear operaciones). Entonces: una "Compra inversión"/"Venta inversión" no muestra botón de eliminar en Movimientos. |
+| MOV-25 | [ ] | Registrar un gasto en la Cuenta USD (sin TRM registrada) y mirar los totales de Movimientos. | Los totales no incluyen el monto en USD y aparece el aviso "Hay movimientos en USD de meses sin TRM registrada…" (D-3, corregido: antes sumaba dólares como pesos). Con TRM registrada (tarjeta "TRM (dólar)" → "Actualizar" en Inversiones) el monto se convierte con la TRM al cierre de su mes y el aviso cambia a "Totales en pesos…". |
+| MOV-24 | [ ] | Tras registrar una compra en Inversiones (INV-07), buscarla en Movimientos ("Compra inversión"). | No tiene botón de eliminar ni de editar en Movimientos: se gestiona desde Inversiones. |
 
 ---
 
@@ -289,7 +292,34 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 
 ---
 
-## 11. Pruebas transversales
+## 11. Fase 7 — Inversiones
+
+Usa la Cuenta de inversión y el Instrumento de la sección 2. Los montos esperados suponen que empiezas sin TRM.
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| INV-01 | [ ] | Abrir `/inversiones` sin cuentas de inversión. | "Aún no tienes cuentas de inversión" con "Nueva cuenta de inversión" y la tarjeta "¿Qué es un ETF?". |
+| INV-02 | [ ] | "Nueva cuenta de inversión": Trii USD, moneda "Dólares (USD)". | Aviso "Cuenta de inversión creada". Tarjeta con "Efectivo disponible" US$ 0,00 y "Sin posiciones abiertas…". Arriba aparece "Registrar operación". |
+| INV-03 | [ ] | Mirar la página sin TRM registrada. | Aviso "Tienes cuentas en dólares y no hay TRM registrada…" con "Registrar TRM"; la tarjeta de la cuenta dice "Sin TRM para pasar a pesos"; la tarjeta TRM dice "Sin registrar". |
+| INV-04 | [ ] | En la cuenta, "Agregar dinero" desde Ahorros Bancolombia: 4.000.000 y monto recibido 1.000 USD. | Efectivo disponible US$ 1.000,00; Ahorros Bancolombia baja $ 4.000.000. Sin "Monto recibido" sale el error de REG-09. |
+| INV-05 | [ ] | Tarjeta "TRM (dólar)" → "Actualizar": 4.000, hoy. | Aviso "TRM actualizada"; desaparece el aviso de INV-03; "Valor total" $ 4.000.000 y la cuenta muestra "≈ $ 4.000.000". |
+| INV-06 | [ ] | "Instrumentos y precios" → "Nuevo instrumento": VOO, Vanguard S&P 500 ETF, ETF, USD. Luego intentar crear otro VOO. | Aviso "Instrumento creado"; aparece con "Sin precio registrado". El duplicado: "Ya tienes el instrumento VOO". |
+| INV-07 | [ ] | "Registrar operación" → Compra, Trii USD, VOO, cantidad 1,5, precio 500, comisión 1. | El instrumento solo lista los de USD. Vista previa: "Sale de la cuenta" −US$ 751,00 y "Efectivo después" US$ 249,00. Aviso "Operación registrada". Posición: 1,5 VOO, costo prom. US$ 500,67, precio "de la última operación", valor US$ 750,00. |
+| INV-08 | [ ] | Abrir otra compra de 1 VOO a 600. | Aviso en rojo "La cuenta quedaría en negativo…" (se puede guardar igual). Cancelar. |
+| INV-09 | [ ] | Ícono de etiqueta ("Actualizar precio") en la fila de VOO: 550, hoy. | Aviso "Precio guardado"; precio "al <hoy>"; valor US$ 825,00; G/P no realizada +US$ 74,00 (+9,9 %). La tarjeta "Ganancia no realizada" muestra el equivalente en pesos (+$ 296.000). |
+| INV-10 | [ ] | "Vender" en la fila de VOO. | Viene con Venta, Trii USD y VOO elegidos; "Tienes 1,5 unidades" y "Vender todo (1,5)". Con cantidad 2: aviso "Solo tienes 1,5 unidades" y al guardar "No tienes suficientes VOO…". |
+| INV-11 | [ ] | Vender 0,5 VOO a 560 con comisión 0,5. | Entra +US$ 279,50. Ganancia realizada de la cuenta +US$ 29,17; quedan 1 VOO. |
+| INV-12 | [ ] | "Registrar operación" → Dividendo VOO, bruto 3, retención 0,45. | Entra +US$ 2,55; "Dividendos recibidos" lo incluye (en pesos). |
+| INV-13 | [ ] | "Operaciones recientes": editar la compra (lápiz) cambiando la cantidad a 2; luego borrar esa compra. | La edición se guarda ("Operación actualizada") y su nota se regenera ("Compra 2 VOO"). El borrado se rechaza si deja la venta sin unidades ("No tienes suficientes VOO…"). |
+| INV-14 | [ ] | Vender todo lo que queda de VOO. | La fila desaparece de la tabla y aparece en "Posiciones cerradas (1)" con su ganancia realizada. |
+| INV-15 | [ ] | Tarjeta "Distribución". | Dona con VOO y Efectivo (en pesos), leyenda con montos y porcentajes, tooltip al pasar el mouse. |
+| INV-16 | [ ] | Editar VOO (lápiz en "Instrumentos y precios"). Crear un instrumento "PRUEBA" sin operaciones y eliminarlo. | En VOO "Cotiza en" está bloqueado ("Tiene operaciones…") y no hay botón de eliminar. PRUEBA se elimina ("Instrumento eliminado"). |
+| INV-17 | [ ] | En la cuenta: "Editar" (moneda bloqueada), "Archivar" (con posiciones avisa que seguirán contando) y "Eliminar". | Eliminar una cuenta con movimientos: "La cuenta tiene movimientos. Archívala en lugar de borrarla." Archivada aparece con la insignia "Archivada" si aún tiene efectivo o posiciones. |
+| INV-18 | [ ] | Celular (~390 px). | La tabla de posiciones pasa a lista compacta con "Vender" y "Actualizar precio"; las tarjetas laterales (TRM, Distribución, Instrumentos, ETF) van debajo. |
+
+---
+
+## 12. Pruebas transversales
 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
@@ -306,19 +336,20 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 
 ---
 
-## 12. Resumen por fase
+## 13. Resumen por fase
 
 | Fase | Sección | Casos | Bloqueados | Estado |
 |---|---|---|---|---|
 | 0 — Entorno y páginas temporales | 4 | 7 | 0 | ✅ Completa |
 | 1 — Base técnica | 5 | 10 | 0 | ✅ Completa |
 | 2 — Autenticación y seguridad | 6 | 14 | 5 (2FA y Configuración → Fase 8) | 🟡 11 de 14 pasan · AUTH-01 por volver a probar |
-| 3 — Núcleo contable | 7 | 48 | 1 (MOV-24 → Fase 7) | 🟡 24 de 48 pasan · repetir MOV-22 (columna Origen) |
+| 3 — Núcleo contable | 7 | 48 | 0 | 🟡 24 de 48 pasan · repetir MOV-22 (columna Origen) |
 | 4 — Cajitas | 8 | 17 | 0 | ⬜ Pendiente |
 | 5 — CDTs | 9 | 26 | 0 | ⬜ Pendiente |
 | 6 — Fondos | 10 | 16 | 0 | ⬜ Pendiente |
-| Transversales | 11 | 10 | 0 | ⬜ Pendiente |
-| **Total** | | **148** | **6** | **52 pasan** |
+| 7 — Inversiones | 11 | 18 | 0 | ⬜ Pendiente |
+| Transversales | 12 | 10 | 0 | ⬜ Pendiente |
+| **Total** | | **166** | **5** | **52 pasan** |
 
 También bloqueado hasta la Fase 8: gestión de **entidades** y **categorías** (los componentes existen pero no hay
 página) y elegir la cuenta predeterminada desde Preferencias.
@@ -334,7 +365,7 @@ página) y elegir la cuenta predeterminada desde Preferencias.
 
 ---
 
-## 13. Registro de resultados
+## 14. Registro de resultados
 
 ### Ronda 1 — 2026-12-14 (Mac, escritorio y celular)
 

@@ -81,6 +81,7 @@ export type PortfolioAccount = {
   name: string;
   currency: CurrencyCode;
   archived: boolean;
+  notes: string | null;
   institution: { id: string; name: string; color: string | null } | null;
   /** Efectivo disponible en el broker (saldo contable). */
   cash: number;
@@ -154,6 +155,7 @@ export async function getPortfolio(userId: string): Promise<Portfolio> {
       name: a.name,
       currency: a.currency,
       archived: a.archived,
+      notes: a.notes,
       institution: a.institution,
       cash: a.balance,
       open: positions.open,
