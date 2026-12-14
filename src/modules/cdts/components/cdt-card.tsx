@@ -1,6 +1,7 @@
 import {
   CalendarClock,
   Clock,
+  HandCoins,
   Pencil,
   RefreshCw,
   TriangleAlert,
@@ -10,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Amount } from "@/components/amount";
+import type { AccountChoice } from "@/components/forms/entity-selects";
 import type { InstitutionChoice } from "@/components/forms/institution-select";
 import { formatDate, todayIso } from "@/lib/dates";
 import { formatMoney, formatPct } from "@/lib/money";
@@ -17,6 +19,7 @@ import { elapsedDays, INTEREST_PAYMENT_LABELS } from "../domain/cdt";
 import type { CdtSummary } from "../queries";
 import { DeleteCdtButton } from "./cdt-actions";
 import { CdtFormDialog } from "./cdt-form-dialog";
+import { LiquidateCdtDialog } from "./liquidate-cdt-dialog";
 
 /** Días antes del vencimiento en que se avisa "Vence pronto". */
 const SOON_DAYS = 15;
@@ -56,9 +59,13 @@ export function CdtStatusBadge({
 export function CdtCard({
   cdt,
   institutions,
+  accounts,
+  defaultAccountId,
 }: {
   cdt: CdtSummary;
   institutions: InstitutionChoice[];
+  accounts: AccountChoice[];
+  defaultAccountId: string | null;
 }) {
   const matured = cdt.displayStatus === "MATURED";
   const elapsed = elapsedDays(cdt.startDate, cdt.termDays, todayIso());
@@ -163,6 +170,16 @@ export function CdtCard({
         </p>
 
         <div className="flex flex-wrap gap-2">
+          <LiquidateCdtDialog
+            cdt={cdt}
+            accounts={accounts}
+            defaultAccountId={defaultAccountId}
+            trigger={
+              <Button size="sm" variant={matured ? "default" : "outline"}>
+                <HandCoins /> Liquidar
+              </Button>
+            }
+          />
           <CdtFormDialog
             institutions={institutions}
             initial={{

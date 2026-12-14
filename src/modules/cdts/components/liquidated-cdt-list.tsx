@@ -1,13 +1,28 @@
 import { ArrowRight, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Amount } from "@/components/amount";
+import type { AccountChoice } from "@/components/forms/entity-selects";
+import type { InstitutionChoice } from "@/components/forms/institution-select";
 import { formatDate } from "@/lib/dates";
 import { formatPct, round2 } from "@/lib/money";
 import type { CdtSummary } from "../queries";
 import { RevertCdtButton } from "./cdt-actions";
+import { RenewCdtDialog } from "./renew-cdt-dialog";
 
 /** Historial de CDTs liquidados: cuánto llegó, a dónde y cuánto rindió. */
-export function LiquidatedCdtList({ cdts }: { cdts: CdtSummary[] }) {
+export function LiquidatedCdtList({
+  cdts,
+  institutions,
+  accounts,
+  renewId,
+}: {
+  cdts: CdtSummary[];
+  institutions: InstitutionChoice[];
+  accounts: AccountChoice[];
+  /** CDT cuya renovación se abre sola (`?renovar=<id>`). */
+  renewId?: string;
+}) {
   return (
     <Card>
       <CardContent className="divide-y">
@@ -63,6 +78,19 @@ export function LiquidatedCdtList({ cdts }: { cdts: CdtSummary[] }) {
                     Intereses netos <Amount value={netInterest} signed />
                   </p>
                 </div>
+                {cdt.renewedTo ? null : (
+                  <RenewCdtDialog
+                    cdt={cdt}
+                    institutions={institutions}
+                    accounts={accounts}
+                    autoOpen={cdt.id === renewId}
+                    trigger={
+                      <Button size="sm" variant="outline">
+                        <RefreshCw /> Renovar
+                      </Button>
+                    }
+                  />
+                )}
                 <RevertCdtButton id={cdt.id} name={cdt.name} />
               </div>
             </div>

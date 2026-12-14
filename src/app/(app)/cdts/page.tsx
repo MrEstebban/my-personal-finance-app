@@ -29,8 +29,9 @@ export const metadata: Metadata = { title: "CDTs" };
 const sum = (items: CdtSummary[], pick: (c: CdtSummary) => number) =>
   round2(items.reduce((s, c) => s + pick(c), 0));
 
-export default async function CdtsPage() {
+export default async function CdtsPage({ searchParams }: PageProps<"/cdts">) {
   const user = await requireUser();
+  const { renovar } = await searchParams;
   const [cdts, institutions, accounts] = await Promise.all([
     listCdts(user.id),
     listInstitutions(user.id),
@@ -146,6 +147,8 @@ export default async function CdtsPage() {
                     key={cdt.id}
                     cdt={cdt}
                     institutions={institutionChoices}
+                    accounts={accounts}
+                    defaultAccountId={user.defaultAccountId}
                   />
                 ))}
               </div>
@@ -164,7 +167,12 @@ export default async function CdtsPage() {
               >
                 Liquidados
               </h2>
-              <LiquidatedCdtList cdts={liquidated} />
+              <LiquidatedCdtList
+                cdts={liquidated}
+                institutions={institutionChoices}
+                accounts={accounts}
+                renewId={typeof renovar === "string" ? renovar : undefined}
+              />
             </section>
           ) : null}
         </>

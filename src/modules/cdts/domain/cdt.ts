@@ -15,16 +15,26 @@ export function maturityDate(start: IsoDate, termDays: number): IsoDate {
 }
 
 /** Interés bruto al vencimiento: principal × ((1 + EA)^(días/365) − 1). */
-export function grossInterest(principal: number, rateEa: number, termDays: number): number {
+export function grossInterest(
+  principal: number,
+  rateEa: number,
+  termDays: number,
+): number {
   return round2(compoundInterest(principal, rateEa, termDays));
 }
 
 /** Retención en la fuente sobre los rendimientos (por defecto 4 %). */
-export function withholding(gross: number, pct: number = DEFAULT_WITHHOLDING_PCT): number {
+export function withholding(
+  gross: number,
+  pct: number = DEFAULT_WITHHOLDING_PCT,
+): number {
   return round2((Math.max(0, gross) * pct) / 100);
 }
 
-export function netInterest(gross: number, pct: number = DEFAULT_WITHHOLDING_PCT): number {
+export function netInterest(
+  gross: number,
+  pct: number = DEFAULT_WITHHOLDING_PCT,
+): number {
   return round2(gross - withholding(gross, pct));
 }
 
@@ -64,7 +74,9 @@ export function periodicInterest(
   if (payment === "AT_MATURITY") return null;
   const periodDays = PERIOD_MONTHS[payment] * 30;
   const periods = Math.max(1, Math.round(termDays / periodDays));
-  const grossPerPeriod = round2(compoundInterest(principal, rateEa, periodDays));
+  const grossPerPeriod = round2(
+    compoundInterest(principal, rateEa, periodDays),
+  );
   const withholdingPerPeriod = withholding(grossPerPeriod, withholdingPct);
   return {
     periods,
@@ -100,18 +112,34 @@ export function cdtProjection(terms: CdtTerms) {
     : grossInterest(terms.principal, terms.rateEa, terms.termDays);
   const tax = withholding(gross, terms.withholdingPct);
   const net = round2(gross - tax);
-  return { gross, withholding: tax, net, total: round2(terms.principal + net), periodic };
+  return {
+    gross,
+    withholding: tax,
+    net,
+    total: round2(terms.principal + net),
+    periodic,
+  };
 }
 
 /** Días transcurridos del plazo a `asOf` (entre 0 y termDays). */
-export function elapsedDays(startDate: IsoDate, termDays: number, asOf: IsoDate): number {
+export function elapsedDays(
+  startDate: IsoDate,
+  termDays: number,
+  asOf: IsoDate,
+): number {
   return Math.min(termDays, Math.max(0, diffDays(startDate, asOf)));
 }
 
 /** Porcentaje del plazo transcurrido (0–100). */
-export function elapsedPct(startDate: IsoDate, termDays: number, asOf: IsoDate): number {
+export function elapsedPct(
+  startDate: IsoDate,
+  termDays: number,
+  asOf: IsoDate,
+): number {
   if (termDays <= 0) return 100;
-  return Math.round((elapsedDays(startDate, termDays, asOf) / termDays) * 1000) / 10;
+  return (
+    Math.round((elapsedDays(startDate, termDays, asOf) / termDays) * 1000) / 10
+  );
 }
 
 /** Interés bruto causado a la fecha (valoración), con tope en el vencimiento. */
@@ -122,18 +150,53 @@ export function accruedInterestToDate(
   termDays: number,
   asOf: IsoDate,
 ): number {
-  return round2(compoundInterest(principal, rateEa, elapsedDays(startDate, termDays, asOf)));
+  return round2(
+    compoundInterest(principal, rateEa, elapsedDays(startDate, termDays, asOf)),
+  );
 }
 
 export type CdtDisplayStatus = "ACTIVE" | "MATURED" | "LIQUIDATED";
 
 /** ACTIVE vigente, MATURED vencido pendiente por liquidar, LIQUIDATED liquidado. */
-export function cdtStatus(today: IsoDate, maturity: IsoDate, status: "ACTIVE" | "LIQUIDATED"): CdtDisplayStatus {
+export function cdtStatus(
+  today: IsoDate,
+  maturity: IsoDate,
+  status: "ACTIVE" | "LIQUIDATED",
+): CdtDisplayStatus {
   if (status === "LIQUIDATED") return "LIQUIDATED";
   return today >= maturity ? "MATURED" : "ACTIVE";
 }
 
 /** Nombre por defecto: "CDT Bancolombia · 180 días". */
-export function defaultCdtName(institution: string | null, termDays: number): string {
+export function defaultCdtName(
+  institution: string | null,
+  termDays: number,
+): string {
   return `CDT${institution ? ` ${institution}` : ""} · ${termDays} días`;
+}
+
+/**
+ * Intereses y retención sugeridos al liquidar en `date`, en pesos enteros (el
+ * banco no paga centavos). Al vencimiento o después: la proyección completa;
+ * antes: lo causado a esa fecha.
+ */
+export function suggestedLiquidation(
+  terms: CdtTerms & { startDate: IsoDate },
+  date: IsoDate,
+) {
+  const gross =
+    date >= maturityDate(terms.startDate, terms.termDays)
+      ? cdtProjection(terms).gross
+      : accruedInterestToDate(
+          terms.principal,
+          terms.rateEa,
+          terms.startDate,
+          terms.termDays,
+          date,
+        );
+  const rounded = Math.round(gross);
+  return {
+    gross: rounded,
+    withholding: Math.round((rounded * terms.withholdingPct) / 100),
+  };
 }

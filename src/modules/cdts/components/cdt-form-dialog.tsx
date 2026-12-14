@@ -39,7 +39,7 @@ import type { InterestPayment } from "@/generated/prisma/enums";
 import { useFormAction } from "@/hooks/use-form-action";
 import { formatDateLong, todayIso, type IsoDate } from "@/lib/dates";
 import { formatPct } from "@/lib/money";
-import { createCdtAction, updateCdtAction } from "../actions";
+import { createCdtAction, renewCdtAction, updateCdtAction } from "../actions";
 import {
   cdtProjection,
   defaultCdtName,
@@ -47,7 +47,7 @@ import {
   INTEREST_PAYMENT_LABELS,
   maturityDate,
 } from "../domain/cdt";
-import { createCdtInput, updateCdtInput } from "../schemas";
+import { createCdtInput, renewCdtInput, updateCdtInput } from "../schemas";
 
 export type CdtFormValues = {
   id: string;
@@ -69,6 +69,13 @@ const INTEREST_PAYMENTS = Object.keys(
   INTEREST_PAYMENT_LABELS,
 ) as InterestPayment[];
 const FUNDING_TYPES = new Set(["BANK", "WALLET", "CASH", "POCKET"]);
+
+/** Cuentas en pesos desde/hacia las que se mueve el dinero de un CDT. */
+export function cdtMoneyAccounts(accounts: AccountChoice[]) {
+  return accounts.filter(
+    (a) => a.currency === "COP" && FUNDING_TYPES.has(a.type),
+  );
+}
 
 /** Crear o editar un CDT, con vista previa en vivo del vencimiento y los intereses. */
 export function CdtFormDialog({
@@ -449,9 +456,7 @@ function CreateCdtForm({
   accounts: AccountChoice[];
   onDone: () => void;
 }) {
-  const funding = accounts.filter(
-    (a) => a.currency === "COP" && FUNDING_TYPES.has(a.type),
-  );
+  const funding = cdtMoneyAccounts(accounts);
   const [mode, setMode] = useState<"existing" | "transfer">("existing");
   const form = useFormAction(createCdtInput, createCdtAction, {
     initial: {
@@ -580,6 +585,82 @@ function EditCdtForm({
         institutions={institutions}
       />
       <SubmitButton pending={form.pending}>Guardar cambios</SubmitButton>
+    </form>
+  );
+}
+
+export type RenewCdtDefaults = {
+  previousCdtId: string;
+  institutionId: string;
+  principal: number;
+  startDate: IsoDate;
+  termDays: number;
+  rateEa: number;
+  interestPayment: InterestPayment;
+  withholdingPct: number;
+  autoRenew: boolean;
+  fundingAccountId: string | null;
+};
+
+/**
+ * Nuevo CDT que reemplaza a uno liquidado: el dinero sale de la cuenta donde
+ * llegó la liquidación y ambos quedan enlazados ("Renovado en …").
+ */
+export function RenewCdtForm({
+  institutions,
+  accounts,
+  defaults,
+  onDone,
+}: {
+  institutions: InstitutionChoice[];
+  accounts: AccountChoice[];
+  defaults: RenewCdtDefaults;
+  onDone: () => void;
+}) {
+  const funding = cdtMoneyAccounts(accounts);
+  const form = useFormAction(renewCdtInput, renewCdtAction, {
+    initial: {
+      ...defaults,
+      fundingAccountId: defaults.fundingAccountId ?? funding[0]?.id ?? "",
+    },
+    successMessage: "CDT renovado",
+    onSuccess: onDone,
+  });
+  const v = form.values;
+  const set = form.set as SetValue;
+
+  return (
+    <form onSubmit={form.submit} className="grid gap-4">
+      <TermsFields
+        values={v}
+        set={set}
+        errors={form.errors}
+        institutions={institutions}
+      />
+      <p className="text-muted-foreground -mt-2 text-xs">
+        Confirma con el banco la tasa de la renovación: suele cambiar.
+      </p>
+      <CdtPreview values={v} />
+      <Field
+        label="El dinero sale de"
+        htmlFor="cdt-renew-funding"
+        error={form.errors.fundingAccountId}
+        hint="Normalmente la cuenta donde llegó la liquidación."
+      >
+        <AccountSelect
+          id="cdt-renew-funding"
+          accounts={funding}
+          value={v.fundingAccountId}
+          onChange={(id) => set("fundingAccountId", id)}
+        />
+      </Field>
+      <DetailFields
+        values={v}
+        set={set}
+        errors={form.errors}
+        institutions={institutions}
+      />
+      <SubmitButton pending={form.pending}>Renovar CDT</SubmitButton>
     </form>
   );
 }

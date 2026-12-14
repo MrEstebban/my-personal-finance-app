@@ -220,6 +220,12 @@ navegador o de la terminal de `npm run dev`).
 - [ ] Crea uno "Ya tengo el CDT" y otro "Sale de una cuenta" (el saldo de esa cuenta baja por el monto).
 - [ ] Un CDT con fecha de apertura antigua (ya vencido) aparece como "Vencido — pendiente por liquidar" y con aviso arriba.
 - [ ] "Editar" cambia plazo o monto y la tarjeta se actualiza; "Eliminar" lo borra y devuelve el dinero a la cuenta de origen.
+- [ ] "Liquidar" un CDT vencido hacia una cajita: intereses y retención vienen pre-llenados; al cambiar los
+      intereses, la retención se recalcula. El CDT pasa a "Liquidados" y el saldo de la cajita sube por el total.
+- [ ] En Movimientos aparecen los intereses, la retención y el traslado de la liquidación.
+- [ ] "Revertir" en Liquidados: el CDT vuelve a Activos y los saldos regresan.
+- [ ] "Liquidar" con "Renovar al liquidar" activado: se abre el formulario del nuevo CDT con el dinero recibido;
+      al guardarlo, el anterior muestra "Renovado en …". Si cierras sin renovar, usa "Renovar" en Liquidados.
 
 **Fondos**
 - [ ] "Nuevo fondo" con saldo o fondeado desde una cuenta.
@@ -229,7 +235,6 @@ navegador o de la terminal de `npm run dev`).
 **Aún no se puede probar** (está en el plan):
 - Activar 2FA: el backend y la pantalla de código del login existen, pero la página de Configuración llega
   en la **Fase 8**.
-- CDTs: liquidar y renovar llegan en el **paso 5.6**.
 - Inversiones (Fase 7), Resumen completo (Fase 9), Tableros (Fase 10), bot de Telegram (Fase 12).
 
 ---

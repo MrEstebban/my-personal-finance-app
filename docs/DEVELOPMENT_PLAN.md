@@ -615,7 +615,7 @@ desde él.
 | 5.3 | Consultas: `listCdts`, `listUpcomingMaturities`, `getCdtsOverview` | ✅ |
 | 5.4 | Diálogo "Nuevo CDT" con vista previa en vivo (vencimiento e interés neto) | ✅ `CdtFormDialog` (crear y editar), ver detalle abajo |
 | 5.5 | Página `/cdts`: KPIs, lista de activos con barra de progreso y estado ("Vencido — pendiente por liquidar" con ícono + texto), historial de liquidados | ✅ (ver detalle abajo) |
-| 5.6 | Diálogo **Liquidar**: destino (cuenta o cajita), fecha, interés y retención pre-llenados y editables, total a recibir, opción de renovar | ⬜ |
+| 5.6 | Diálogo **Liquidar**: destino (cuenta o cajita), fecha, interés y retención pre-llenados y editables, total a recibir, opción de renovar | ✅ (ver detalle abajo) |
 | 5.7 | Prueba en navegador: crear CDT → liquidar hacia una cajita → verificar saldos y movimientos → revertir | ⬜ |
 
 **Resultado de 5.4 (2026-12-13).** `src/modules/cdts/components/cdt-form-dialog.tsx`:
@@ -647,6 +647,21 @@ desde él.
 - `LiquidatedCdtList`: fecha, destino, renovado en, total recibido, intereses netos y botón Revertir.
 - Estado vacío con el botón "Nuevo CDT". `npm run build` pasa.
 - Falta el botón **Liquidar** en la tarjeta (paso 5.6).
+
+**Resultado de 5.6 (2026-12-13).**
+- `LiquidateCdtDialog` (`components/liquidate-cdt-dialog.tsx`), botón "Liquidar" en cada tarjeta (destacado si ya
+  venció). Destino: la cuenta predeterminada del usuario si es válida (cuentas COP de banco, billetera, efectivo o
+  cajita: `cdtMoneyAccounts`). Fecha: hoy o el vencimiento si es anterior (no acepta fechas futuras ni anteriores a
+  la apertura). Intereses y retención pre-llenados con `suggestedLiquidation` (dominio, con prueba: en pesos
+  enteros; proyección completa desde el vencimiento, causado si se liquida antes, con aviso). Mientras el usuario no
+  los edite, siguen a la fecha; la retención sigue a los intereses. Muestra capital, netos y total a recibir.
+- **Renovar.** Al liquidar, la página se revalida y la tarjeta sale de "Activos" (el diálogo se desmonta), así que
+  la renovación no puede seguir en el mismo diálogo. Decisión: si se marcó "Renovar al liquidar" (por defecto =
+  `autoRenew` del CDT), se navega a `/cdts?renovar=<id>` y el `RenewCdtDialog` de esa fila en Liquidados se abre
+  solo (al cerrarlo se limpia la URL). También hay un botón "Renovar" en cada liquidado sin renovar.
+- `RenewCdtForm` (en `cdt-form-dialog.tsx`, reutiliza los campos y la vista previa) usa `renewCdtAction`: monto =
+  lo recibido, fecha = la de liquidación, mismo plazo, tasa, banco y retención, fondeado desde la cuenta destino.
+- Pendiente para la ronda de pruebas (5.7): liquidar → renovar de punta a punta en el navegador.
 
 ### Fase 6 — Fondos (FIC)
 
