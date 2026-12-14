@@ -1,5 +1,5 @@
 import "server-only";
-import type { TradeType } from "@/generated/prisma/enums";
+import type { InstrumentKind, TradeType } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { fromDbDate, todayIso, type IsoDate } from "@/lib/dates";
 import { round2, toNumber, type CurrencyCode } from "@/lib/money";
@@ -97,7 +97,9 @@ export type RecentTrade = {
   id: string;
   date: IsoDate;
   type: TradeType;
+  instrumentId: string;
   ticker: string;
+  note: string | null;
   account: { id: string; name: string; currency: CurrencyCode };
   quantity: number;
   price: number;
@@ -127,7 +129,11 @@ export async function getPortfolio(userId: string): Promise<Portfolio> {
       where: { account: { userId } },
       orderBy: [{ date: "desc" }, { createdAt: "desc" }],
       take: 10,
-      include: { instrument: { select: { ticker: true } }, account: { select: { id: true, name: true, currency: true } } },
+      include: {
+        instrument: { select: { ticker: true } },
+        account: { select: { id: true, name: true, currency: true } },
+        transaction: { select: { note: true } },
+      },
     }),
   ]);
   // listRates viene ordenado por fecha: la última ≤ hoy es la vigente.
@@ -189,7 +195,9 @@ export async function getPortfolio(userId: string): Promise<Portfolio> {
         id: t.id,
         date: fromDbDate(t.date),
         type: t.type,
+        instrumentId: t.instrumentId,
         ticker: t.instrument.ticker,
+        note: t.transaction.note,
         account: t.account,
         quantity,
         price,
@@ -200,3 +208,33 @@ export async function getPortfolio(userId: string): Promise<Portfolio> {
   };
 }
 
+export type InstrumentSummary = {
+  id: string;
+  ticker: string;
+  name: string;
+  kind: InstrumentKind;
+  currency: CurrencyCode;
+  exchange: string | null;
+  /** Última cotización registrada (manual o de API). */
+  lastQuote: { date: IsoDate; price: number } | null;
+  tradeCount: number;
+};
+
+/** Instrumentos del usuario (para formularios y la lista de precios). */
+export async function listInstruments(userId: string): Promise<InstrumentSummary[]> {
+  const rows = await db.instrument.findMany({
+    where: { userId },
+    orderBy: { ticker: "asc" },
+    include: { prices: { orderBy: { date: "desc" }, take: 1 }, _count: { select: { trades: true } } },
+  });
+  return rows.map((i) => ({
+    id: i.id,
+    ticker: i.ticker,
+    name: i.name,
+    kind: i.kind,
+    currency: i.currency,
+    exchange: i.exchange,
+    lastQuote: i.prices[0] ? { date: fromDbDate(i.prices[0].date), price: toNumber(i.prices[0].price) } : null,
+    tradeCount: i._count.trades,
+  }));
+}

@@ -415,7 +415,7 @@ Funciones que otros módulos (sobre todo Resumen/Tableros) deben consumir. **Man
 | pockets | `getPocketsOverview(userId)` → `{ pockets[{id,name,institution,balance,estimatedBalance,accruedYield,rateEa,goalAmount,goalDate,progressPct}], totalBalance, totalEstimated }`, `listPockets`, `getPocketDetail` | ✅ |
 | cdts | `listUpcomingMaturities(userId, withinDays=60)`, `getCdtsOverview(userId)` → `{activeCount,totalPrincipal,expectedNetInterest,accruedInterest}`, `listCdts` | ✅ |
 | funds | `getFundsOverview(userId)` → `{ funds[{id,name,institution,balance,rateEa,lastSnapshotDate,yieldLast30d}], totalBalance }`, `listFunds`, `getFundDetail` | ✅ |
-| investments | `getPositionsValueByAccount(userId, asOf?)` → `Map<accountId, valor>`; `getPositionsValueSeries(userId, monthEnds[])` → `Map<fecha, Map<accountId, valor>>`; `getPortfolio(userId)` → `{accounts[{id,name,currency,cash,open[],closed[],totals,totalValue,totalValueCop}], totalsCop, usdRate, missingRate, recentTrades[]}`. Valores en la moneda de la cuenta (sin efectivo en ByAccount/Series) | ✅ |
+| investments | `listInstruments(userId)` → `[{id,ticker,name,kind,currency,exchange,lastQuote,tradeCount}]`; `getPositionsValueByAccount(userId, asOf?)` → `Map<accountId, valor>`; `getPositionsValueSeries(userId, monthEnds[])` → `Map<fecha, Map<accountId, valor>>`; `getPortfolio(userId)` → `{accounts[{id,name,currency,cash,open[],closed[],totals,totalValue,totalValueCop}], totalsCop, usdRate, missingRate, recentTrades[]}`. Valores en la moneda de la cuenta (sin efectivo en ByAccount/Series) | ✅ |
 | fx | `getRateAsOf(userId, currency, date?)`, `listRates`, `listRecentRates` | ✅ |
 | telegram | `listTelegramLinks`, `isTelegramBotConfigured`, `getTelegramBotUsername`, `sendCdtReminders`, `handleWebhookUpdate` | ✅ |
 | dashboard | `getMonthlyCashflow(userId, {end?, count?})` → `{months[{month,income,expense,net,savingsRate}], missingRate}`; `getMonthSummary(userId, month?)` → `{current, previous, missingRate}`; `getExpensesByCategory(userId, month?)` → `{items[{categoryId,name,color,icon,total,pct}], total, missingRate}` | ✅ |
@@ -683,9 +683,24 @@ desde él.
 | 7.3 | `PriceProvider` + `ManualPriceProvider` (sin API externa) | ✅ |
 | 7.4 | TRM: dominio de conversión, servicio, consultas (`getRateAsOf`), diálogo | ✅ |
 | 7.5 | **`modules/investments/queries.ts`**: `getPortfolio`, `getPositionsValueByAccount`, `getPositionsValueSeries` | ✅ (ver detalle abajo) |
-| 7.6 | Componentes: nueva cuenta de inversión, nuevo instrumento, registrar operación, actualizar precio (reusar `decimal-input.tsx`) | ⬜ |
+| 7.6 | Componentes: nueva cuenta de inversión, nuevo instrumento, registrar operación, actualizar precio (reusar `decimal-input.tsx`) | ✅ (ver detalle abajo) |
 | 7.7 | Página `/inversiones`: KPIs en COP, efectivo + tabla de posiciones por cuenta, dona de distribución, operaciones recientes, TRM, tarjeta explicativa "¿Qué es un ETF?" | ⬜ |
 | 7.8 | Prueba en navegador: cuenta USD, depositar desde COP, comprar ETF, actualizar precio y TRM | ⬜ |
+
+**Resultado de 7.6 (2026-12-14).** Diálogos en `src/modules/investments/components/` (aún sin página → 7.7):
+- `BrokerageAccountDialog` (crear/editar; moneda USD/COP solo al crear). Archivar/eliminar: reutilizar las acciones
+  genéricas de Cuentas (`archiveAccountAction`/`deleteAccountAction`). Depositar: `MoveMoneyDialog` ("Agregar dinero")
+  desde una cuenta COP, que pide el monto recibido en USD.
+- `InstrumentDialog` (crear/editar; moneda bloqueada si tiene operaciones) y `DeleteInstrumentButton`.
+- `PriceDialog` (instrumento preseleccionable, muestra el último precio registrado; reemplaza el del mismo día).
+- `TradeDialog` (crear/editar compra, venta o dividendo) y `DeleteTradeButton`. Recibe `accounts: BrokerChoice[]`
+  ({id, name, currency, cash, holdings: instrumentId → unidades}) e `instruments: PricedInstrument[]`; la página los
+  arma con `getPortfolio` (cash y `open[].quantity`) y `listInstruments`. Solo ofrece instrumentos de la moneda de la
+  cuenta; sugiere el último precio; muestra en vivo el efectivo que mueve y el saldo resultante, avisa si queda en
+  negativo o si se vende más de lo que se tiene (el servidor lo bloquea), y "Vender todo". Al editar, una nota
+  automática se deja vacía para que se regenere. `defaults` permite abrirlo como "Vender" desde una posición.
+- Consultas nuevas: `listInstruments` (con último precio y número de operaciones); `RecentTrade` ahora trae
+  `instrumentId` y `note` (para editar desde la lista).
 
 **Resultado de 7.5 (2026-12-14).**
 - Dominio puro `domain/portfolio.ts` (5 pruebas): `accountPositions(trades, prices, instruments, asOf)` → posiciones
