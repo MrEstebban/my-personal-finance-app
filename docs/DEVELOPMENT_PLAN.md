@@ -57,18 +57,19 @@
 Las piezas 🟡 están en Git pero **no han sido revisadas a fondo ni probadas en el navegador** (las
 escribieron sub-agentes que se interrumpieron). Se revisan módulo por módulo en la Fase 0.5.
 
-**Verificación hecha el 2026-12-13 sobre TODO el árbol** (actualizada tras el paso 0.5.5):
+**Verificación hecha el 2026-12-13 sobre TODO el árbol** (actualizada tras el paso 5.4):
 
 | Chequeo | Resultado |
 |---|---|
 | `npx tsc --noEmit` (tras `npx next typegen`) | ✅ 0 errores |
 | `npx eslint src scripts` | ✅ sin problemas |
 | `npx vitest run` | ✅ 15 archivos, 180 pruebas pasan |
-| `npm run build` | ✅ Build limpio, Next.js compila todo |
-| Prueba manual en navegador (`npm run dev`) | ✅ Recorrido completo (ver 0.5.5 resultado) |
+| `npm run build` | ✅ pasa (paso 0.5.5) |
+| Prueba manual en navegador (`npm run dev`) | 🟡 primer recorrido en 0.5.5 (ver resultado); la ronda completa se hace al terminar las funcionalidades básicas |
 
-> ✅ Proyecto funcional en local: login, cuentas, movimientos+CSV, cajitas, fondos, páginas placeholder.
-> Listo para verificación en Mac del usuario (siguiente paso: ejecutar `npm run dev` y seguir checklist en DEPLOYMENT.md).
+> Decisión del usuario (2026-12-13): las pruebas en navegador se hacen **al final de las funcionalidades
+> básicas**, siguiendo el recorrido de `docs/DEPLOYMENT.md` (sección 5). Mientras tanto cada paso se verifica
+> con tipos, lint y pruebas unitarias.
 
 ---
 
@@ -448,7 +449,7 @@ Verificación estándar (en todos los pasos): `npx next typegen && npm run typec
 | 0.5.2 | Revisar módulo **Cajitas** (`src/modules/pockets`, `src/app/(app)/cajitas`). Commit aparte. | ✅ (ver detalle abajo) |
 | 0.5.3 | Revisar módulo **Fondos** (`src/modules/funds`, `src/app/(app)/fondos`). Commit aparte. | ✅ (ver detalle abajo) |
 | 0.5.4 | Revisar backend de **CDTs**, **Inversiones**, **TRM**, **Telegram** y dominio de **Recurrentes** (sin UI). Commit aparte por módulo. | ✅ (ver detalle abajo) |
-| 0.5.5 | Crear `/resumen` temporal (KPIs + accesos rápidos), páginas placeholder para CDTs/Inversiones/Tableros/Configuración, corregir FAB mobile + header, implementar `repairDefaultAccount`. Escribir `docs/DEPLOYMENT.md`. | 🟡 (ver detalle abajo) |
+| 0.5.5 | Crear una página temporal mínima `/resumen` para que el login no termine en 404, y hacer el **primer recorrido en navegador**. Anotar bugs. Guía local en `docs/DEPLOYMENT.md`. | ✅ (ver detalle abajo) |
 
 **Resultado de 0.5.1 (2026-12-13).** Correcciones hechas:
 - Filtros de Movimientos: al pulsar "Limpiar" con una búsqueda pendiente, la búsqueda reconstruía la URL con
@@ -531,60 +532,30 @@ temporales (ya borrados) y datos que se limpiaron al final.
 *Aceptación de la fase:* la app arranca con `npm run dev` y se puede iniciar sesión.
 *Verificación:* estándar + recorrido manual.
 
-**Resultado de 0.5.5 (2026-12-13).** Página temporal `/resumen`, páginas placeholder, correcciones y documentación.
+**Resultado de 0.5.5 (2026-12-13).** Primer recorrido en el navegador (escritorio 1440×900 y celular) contra la BD
+local, con `npm run dev`; `npm run build` también pasa. Cambios hechos:
+- `/resumen` **temporal** (`src/app/(app)/resumen/page.tsx`): ingresos y gastos del mes, saldo en cuentas, cajitas
+  y fondos, y accesos rápidos. Se reemplaza en la Fase 9.
+- Páginas "en construcción" (`src/components/coming-soon.tsx`) para `/cdts`, `/inversiones`, `/tableros` y
+  `/configuracion`, para que la navegación no dé 404. Se reemplazan en sus fases (5, 7, 10, 8).
+- **Bug:** en el celular el botón flotante "+" quedaba fuera de la pantalla porque el `backdrop-blur` del
+  encabezado lo convertía en el contenedor de los elementos `fixed`. Se quitó el desenfoque.
+- **Bug:** `User.defaultAccountId` no tiene llave foránea y quedaba apuntando a cuentas borradas, así que la
+  primera cuenta nueva no quedaba "Predeterminada". Nueva `repairDefaultAccount` (se llama al crear, archivar y
+  borrar cuentas); `setDefaultAccount` ya no acepta cuentas archivadas ni de otros tipos.
+- `docs/DEPLOYMENT.md`: guía local para macOS (corregida en el paso 5.4: el primer borrador tenía comandos
+  incorrectos).
 
-Cambios de código:
-- **`src/app/(app)/resumen/page.tsx`** (nueva): página temporal con KPIs mensuales (ingresos, gastos, cuentas, cajitas, fondos), 5 accesos rápidos y descripción "Tablero completo en Fase 9"
-- **`src/components/coming-soon.tsx`** (nueva): componente placeholder reutilizable para CDTs/Inversiones/Tableros/Configuración (Fases 5, 7, 10, 8)
-- **`src/app/(app)/cdts/page.tsx`, `/inversiones/page.tsx`, `/tableros/page.tsx`, `/configuracion/page.tsx`** (nuevas): placeholder pages
-- **`src/app/(app)/layout.tsx`**: encabezado cambió de `sticky top-0 ... backdrop-blur-sm` a `sticky top-0 ... (sin backdrop-filter)` para que el FAB flotante en móvil no se salga de pantalla (`y=-84` → `y=757`)
-- **`src/modules/accounts/service.ts`**: agregada `repairDefaultAccount(userId)` que valida que `User.defaultAccountId` apunte a una cuenta activa (tipo BANK/WALLET/CASH), de lo contrario elige la más antigua o null; llamada automáticamente tras crear/editar/borrar cuentas y al archivar
-- **`src/modules/accounts/service.ts`**: `setDefaultAccount` ahora valida que la cuenta no esté archivada (antes se permitía)
-- **docs/DEPLOYMENT.md** (nuevo): guía completa para Mac local (prereqs Node 24, Clone, npm install, .env, Postgres local o Neon, migraciones, crear usuario, `npm run dev`, checklist de verificación en navegador, troubleshooting, Vercel + Neon)
+Probado en el navegador: login (fallido y correcto), redirección sin sesión, crear y editar cuentas
+("Predeterminada"), registrar un gasto con el botón flotante, Movimientos (filtros, "Limpiar", editar, CSV con
+BOM), crear y editar una cajita con fecha de apertura pasada (estimado > 0), crear un fondo con extracto y ver su
+detalle con gráficas.
 
-Verificaciones hechas:
-- **Build:** `npm run build` limpio (todos los tipos se resuelven, Turbopack compila)
-- **TypeScript + ESLint:** `npx next typegen && npm run typecheck && npm run lint` → sin errores
-- **Pruebas unitarias:** `npm test` → 15 archivos, 180 pruebas pasan
-- **Recorrido en navegador** (1440×900 desktop + 375×667 móvil):
-  - Login: usuario/contraseña incorrecto → error; correcto → `/resumen`
-  - Crear cuentas (Ahorros Bancolombia $2.5M, Nequi $350k): "Predeterminada" badge aparece tras fix
-  - Registrar gasto $45k (Restaurantes) vía FAB: movimiento aparece, saldo se actualiza
-  - Movimientos con filtros (rango, tipo, búsqueda): "Limpiar" preserva estado, CSV descarga con BOM
-  - Editar transacción ($45k → $48,5k): guarda correctamente
-  - Crear cajita $1M a 9,25% con opening date pasada: vigencia de tasa se sincroniza automáticamente (fix 0.5.2)
-  - Registrar rendimiento: se guarda como `YIELD` con `source WEB`
-  - Fondo: crear $1M, aporte, snapshot, rendimiento +$12k, E.A. implícita se calcula
-  - Páginas placeholder CDTs/Inversiones/Tableros/Configuración: se cargan sin 404, mensajes "Fase X"
-  - Encabezado: sin `backdrop-filter` → FAB mobile está en pantalla (y=757, no fuera)
-  - Responsive: layout adapta bien en móvil, tablas → listas, bottom nav accesible
+No probado (queda para la ronda de pruebas final): 2FA (falta la página, Fase 8), modo oscuro, cerrar sesión,
+registrar rendimientos y mover dinero en cajitas, archivar.
 
-Bugs conocidos y observaciones:
-- **UX menor:** dropdown menu en Cuentas y Cajitas (editar, archivado) queda abierto después de guardar diálogo (no es bloqueante)
-- **2FA:** no fue probado completamente (Fase 8 / paso 2.8); checklist en DEPLOYMENT.md lo cubre
-- **Dark mode:** no fue probado a fondo (Fase 14)
-- **Logout:** no fue probado
-- **Movimiento hacia/desde cajita:** no fue probado (es funcional pero falta UI de Fase 4.2)
-
-Requisito usuario cumplido: `docs/DEPLOYMENT.md` escrita con:
-- Paso a paso para Mac (Homebrew, Node 24, fnm, git, generar claves)
-- Clone, `npm install`, `.env.example` → `.env` rellenado
-- Dos opciones de BD local: Prisma `dev` (sin Docker) o Neon dev branch
-- Crear usuario de prueba
-- `npm run dev` y browser checklist completo (autenticación, navegación, cuentas, movimientos+CSV, cajitas, fondos, responsive, páginas placeholder)
-- Troubleshooting exhaustivo (módulo no encontrado, puerto ocupado, BD no conecta, migraciones fallidas, certificado SSL, transacciones no aparecen, TOTP desincronizado)
-- Despliegue Vercel + Neon (GitHub → Vercel integración → Neon del Marketplace → variables de entorno → usuario de prod → webhook Telegram → cron)
-- Resumen de comandos npm útiles
-- Notas de seguridad y backups
-
-| Verificación | Resultado |
-|---|---|
-| `npx next typegen && npm run typecheck` | ✅ |
-| `npm run lint` | ✅ |
-| `npm test` | ✅ 180 pruebas |
-| `npm run build` | ✅ |
-| Recorrido navegador (desktop + móvil) | ✅ (checklist en DEPLOYMENT.md) |
-| Documentación DEPLOYMENT.md | ✅ (Mac-ready) |
+Observación UX menor: en Cuentas y Cajitas, el menú "⋯" queda abierto después de guardar el diálogo que se abrió
+desde él.
 
 ### Fase 1 — Base técnica ✅
 
@@ -642,10 +613,27 @@ Requisito usuario cumplido: `docs/DEPLOYMENT.md` escrita con:
 | 5.1 | Dominio: vencimiento, interés bruto/neto, retención, causado, estado (activo/vencido/liquidado), pagos periódicos (con pruebas) | ✅ |
 | 5.2 | Servicio/acciones: crear (con fondeo opcional), editar, **liquidar**, revertir, renovar, eliminar | ✅ |
 | 5.3 | Consultas: `listCdts`, `listUpcomingMaturities`, `getCdtsOverview` | ✅ |
-| 5.4 | Diálogo "Nuevo CDT" con vista previa en vivo (vencimiento e interés neto) | ⬜ |
+| 5.4 | Diálogo "Nuevo CDT" con vista previa en vivo (vencimiento e interés neto) | ✅ `CdtFormDialog` (crear y editar), ver detalle abajo |
 | 5.5 | Página `/cdts`: KPIs, lista de activos con barra de progreso y estado ("Vencido — pendiente por liquidar" con ícono + texto), historial de liquidados | ⬜ |
 | 5.6 | Diálogo **Liquidar**: destino (cuenta o cajita), fecha, interés y retención pre-llenados y editables, total a recibir, opción de renovar | ⬜ |
 | 5.7 | Prueba en navegador: crear CDT → liquidar hacia una cajita → verificar saldos y movimientos → revertir | ⬜ |
+
+**Resultado de 5.4 (2026-12-13).** `src/modules/cdts/components/cdt-form-dialog.tsx`:
+- `CdtFormDialog` crea (`createCdtAction`) o edita (`updateCdtAction`, con `initial: CdtFormValues`) un CDT. Campos
+  principales: entidad (obligatoria), monto, fecha de apertura, plazo en días (con atajos 90/180/360/540), tasa E.A.
+  y pago de intereses. En "Más detalles" (plegable, se abre solo si hay errores ahí): nombre (vacío = automático,
+  p. ej. "CDT Bancolombia · 180 días"), n.º de certificado, retención (4 % por defecto), renovación automática y notas.
+- Al crear: "Ya tengo el CDT" (abre con saldo = monto) o "Sale de una cuenta" (traslado desde una cuenta COP de tipo
+  banco, billetera, efectivo o cajita).
+- Al editar: si el nombre guardado es el automático, se deja vacío para que se regenere al cambiar plazo o entidad.
+- `CdtPreview` (exportado, reutilizable en el diálogo de renovación del 5.6): valida con un `pick` de
+  `createCdtInput` y calcula con `cdtProjection` y `maturityDate` del dominio (los mismos del servidor):
+  vencimiento, intereses brutos, retención, netos, total; con pago periódico, número y valor de cada pago. Si la
+  fecha de vencimiento ya pasó, avisa que quedará pendiente por liquidar. `aria-live` para lectores de pantalla.
+- Cambios compartidos: `InstitutionSelect` acepta `allowNone={false}` e `invalid`; `DecimalInput` deja más
+  espacio a sufijos largos ("% E.A.").
+- Tasa vacía = error ("Tasa inválida"), no 0 %. Retención vacía = 0 %.
+- Aún no está montado en ninguna página: se usa desde `/cdts` en el paso 5.5. Prueba en navegador → ronda final (5.7).
 
 ### Fase 6 — Fondos (FIC)
 
@@ -756,7 +744,7 @@ Requisito usuario cumplido: `docs/DEPLOYMENT.md` escrita con:
 |---|---|---|
 | 17.1 | `docs/DEVELOPMENT_PLAN.md` (este documento) | ✅ |
 | 17.2 | `docs/ARCHITECTURE.md` (capas, módulos, flujo de una request, diagramas Mermaid, ER) — puede partir de las secciones 6–10 | ⬜ |
-| 17.3 | `docs/DEPLOYMENT.md` (local paso a paso y Vercel + Neon) — puede partir de la sección 5 y la Fase 16 | ✅ (Mac-ready, paso 0.5.5) |
+| 17.3 | `docs/DEPLOYMENT.md` (local paso a paso y Vercel + Neon) — puede partir de la sección 5 y la Fase 16 | 🟡 parte local ✅ (macOS); la parte de Vercel + Neon se valida en la Fase 16 |
 | 17.4 | `docs/DATA_MODEL.md`, `docs/FINANCIAL_CALCULATIONS.md` (con ejemplos numéricos), `docs/SECURITY.md` (amenazas, 2FA, recuperación si pierdes el celular), `docs/TELEGRAM_BOT.md`, `docs/USER_GUIDE.md`, `docs/DESIGN_SYSTEM.md` (paleta y reglas de gráficas) | ⬜ |
 | 17.5 | `docs/adr/` (una ADR por decisión clave de la sección 6) y `README.md` raíz (hoy es el de la plantilla de Next) | ⬜ |
 
@@ -767,10 +755,10 @@ de despliegue puede adelantarse si quieres publicar antes).
 
 ## 12. Riesgos, deudas técnicas y cosas a vigilar
 
-1. **Nada se ha probado todavía en el navegador.** El código de los sub-agentes ya se revisó y la lógica de
-   servidor se probó contra la BD local (pasos 0.5.1–0.5.4), pero las pantallas y diálogos no. → 0.5.5.
-2. **`npm run build` nunca se ha ejecutado.** Puede revelar errores que el typecheck no detecta
-   (p. ej. límites cliente/servidor). → Paso 15.1 (o antes, en 0.5.5).
+1. **Pruebas en navegador parciales.** El primer recorrido (0.5.5) cubrió login, cuentas, movimientos, cajitas y
+   fondos; lo construido después (desde 5.4) solo tiene tipos, lint y pruebas unitarias hasta la ronda final.
+2. **`npm run build`** pasó en 0.5.5; correrlo de nuevo antes de cada ronda de pruebas (detecta errores de límites
+   cliente/servidor que el typecheck no ve).
 3. `next/font/google` descarga Geist en build; detrás del proxy corporativo podría fallar en local
    (en Vercel no). Si pasa, usar `NODE_OPTIONS=--use-system-ca`.
 4. HSTS se envía también en desarrollo (localhost); inofensivo pero se puede limitar a producción.
