@@ -13,6 +13,8 @@ export const changePasswordInput = z
     path: ["confirmPassword"],
   });
 
+export const passwordInput = z.object({ password: z.string().min(1, "Ingresa tu contraseña") });
+
 export const totpCodeInput = z.object({ code: z.string().trim().length(6, "El código tiene 6 dígitos") });
 
 export const passwordAndCodeInput = z.object({

@@ -164,7 +164,7 @@ Otras opciones del mismo script (para usuarios que ya existen):
 
 ```bash
 npm run user:create -- --username demo --reset-password   # cambiar contraseña olvidada
-npm run user:create -- --username demo --disable-2fa      # quitar 2FA (perdiste el celular)
+npm run user:create -- --username demo --disable-2fa      # quitar 2FA (perdiste el celular); cierra las sesiones
 ```
 
 ### 4.2 Arrancar la app

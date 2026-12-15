@@ -185,7 +185,9 @@ la sección 4.
 ### 3.2 Activarla desde la app
 
 1. Entra a **Configuración** (pestaña **Seguridad**), tarjeta **"Verificación en dos pasos"**.
-2. Pulsa **"Activar verificación en dos pasos"**. Aparecen estas instrucciones:
+2. Escribe **"Tu contraseña"** y pulsa **"Activar verificación en dos pasos"** (se pide para que con solo una sesión
+   robada nadie pueda amarrar tu cuenta a su celular; con una equivocada dice "Contraseña incorrecta" y no muestra el
+   QR). Aparecen estas instrucciones:
    1. "Abre Google Authenticator (o Authy, 1Password…) y toca "+" → "Escanear código QR"."
    2. "Escanea este código. Si no puedes, ingresa la clave manualmente." (debajo del QR está la **"Clave manual:"**).
    3. "Escribe el código de 6 dígitos que aparece en la app."
@@ -289,14 +291,15 @@ de Neon). Quien tenga esa URL puede hacer esto: por eso es el secreto más impor
    Remove-Item Env:DATABASE_URL
    ```
 
-3. Debe responder: `2FA desactivado para "<tu-usuario>". Actívalo de nuevo desde Configuración.`
-   - Si en cambio te pide `Contraseña (mínimo 10 caracteres):`, **el usuario no existe en esa base** (usuario mal
-     escrito o URL equivocada): cancela con `Ctrl+C`. Si continúas, el script **crea un usuario nuevo**.
+3. Debe responder: `2FA desactivado para "<tu-usuario>" y sesiones cerradas. Actívalo de nuevo desde Configuración →
+   Seguridad.`
+   - Si responde `El usuario "…" no existe. Revisa cómo lo escribiste…`, el usuario está mal escrito o la URL es de
+     otra base. El script **nunca crea un usuario** con `--disable-2fa` o `--reset-password`.
 4. Entra con usuario y contraseña (ya no pide código).
 5. Vuelve a activar la 2FA con el celular nuevo (3.2) y guarda los 10 códigos nuevos.
 
-El script borra el secreto TOTP y los códigos de recuperación. **No** cambia la contraseña ni cierra sesiones: si el
-celular quedó en manos de otra persona, sigue con 4.4. No necesita `SESSION_SECRET` ni `ENCRYPTION_KEY`.
+El script borra el secreto TOTP y los códigos de recuperación y **cierra todas las sesiones**. **No** cambia la
+contraseña: si el celular quedó en manos de otra persona, sigue con 4.4. No necesita `SESSION_SECRET` ni `ENCRYPTION_KEY`.
 
 ### 4.3 Olvidaste la contraseña
 
@@ -313,8 +316,8 @@ npm run user:create -- --username <tu-usuario> --reset-password
 
 Notas:
 
-- Si además perdiste el celular, corre **dos veces** el script (`--disable-2fa` y luego `--reset-password`): con las
-  dos opciones juntas solo se aplica `--disable-2fa`.
+- Si además perdiste el celular, usa las **dos opciones juntas** (`--disable-2fa --reset-password`): primero quita la
+  2FA y luego pide la contraseña nueva.
 - Si estás bloqueado por intentos fallidos, cambiar la contraseña no te desbloquea: espera 15 minutos.
 - Existe `NEW_USER_PASSWORD` para pasar la contraseña sin preguntarla (sin confirmación); evítala fuera de
   automatizaciones porque queda en el historial de la terminal.
@@ -397,9 +400,10 @@ Efecto real de cada cambio, según el código:
 2. Cambia la variable en Vercel y redespliega.
 3. Vuelve a activarla (3.2). Se genera un secreto nuevo, cifrado con la clave nueva.
 
-Si la cambias con la 2FA activa: el código de la app autenticadora deja de funcionar en `/login/2fa` (descifrar falla
-y se ve la pantalla de error), los **códigos de recuperación siguen sirviendo** para entrar (solo se comparan hashes),
-pero "Desactivar" responde "Ocurrió un error inesperado. Intenta de nuevo.". Sal con `--disable-2fa` (4.2) y reactívala.
+Si la cambias con la 2FA activa: el código de la app autenticadora deja de funcionar en `/login/2fa` y la página
+explica "No se pudo verificar el código: la clave de cifrado del servidor cambió…" (con qué hacer); los **códigos de
+recuperación siguen sirviendo** para entrar (solo se comparan hashes) y "Desactivar" o "Nuevos códigos" muestran el
+mismo mensaje. Entra con un código de recuperación y sal con `--disable-2fa` (4.2) para reactivarla.
 Lo mismo pasa si restauras un respaldo de la base con otra clave (9.4).
 
 Reglas generales:

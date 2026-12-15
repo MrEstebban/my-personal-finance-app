@@ -1383,9 +1383,11 @@ de despliegue puede adelantarse si quieres publicar antes).
 
 **Encontrados al escribir la documentación (17.4, 2026-12-15) — pendientes de decidir:**
 - *Sesión*: la cookie no se re-emite al extender la sesión; dura 14 días desde el login aunque se use a diario.
-- *Seguridad*: `user:create --disable-2fa`/`--reset-password` con un usuario inexistente sigue al flujo de creación;
+- *Seguridad*: ~~`user:create --disable-2fa`/`--reset-password` con un usuario inexistente sigue al flujo de creación;
   activar 2FA no pide la contraseña; cambiar `ENCRYPTION_KEY` con 2FA activo da una pantalla de error al iniciar sesión
-  (no un mensaje); anti-replay y consumo de códigos de recuperación sin actualización condicional (carrera teórica);
+  (no un mensaje)~~ **corregidos el 2026-12-15** (el script exige que el usuario exista y `--disable-2fa` cierra
+  sesiones; activar pide la contraseña; `TotpSecretUnreadableError` con mensaje y salida por código de recuperación).
+  Siguen pendientes: anti-replay y consumo de códigos de recuperación sin actualización condicional (carrera teórica);
   desde la app no se puede pasar el 2FA a un celular nuevo con un código de recuperación. Detalle en SECURITY.md.
 - *Bot*: ~~`venta 50000` cae en Impuestos; el primer número es el monto (`taxi 2 personas 20000` registra $ 2)~~
   **corregidos el 2026-12-15** (tipeo con la misma primera letra, "venta/vendí" al inicio = ingreso, monto = el número

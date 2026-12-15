@@ -695,7 +695,7 @@ La pestaña elegida queda en la dirección de la página, así que puedes recarg
 **Verificación en dos pasos** (muy recomendada): además de la contraseña, la app te pide un código de 6 dígitos de
 tu celular al iniciar sesión.
 
-1. **Activar verificación en dos pasos**.
+1. Escribe **Tu contraseña** y pulsa **Activar verificación en dos pasos** (la app la pide para confirmar que eres tú).
 2. En Google Authenticator (o Authy, 1Password…) toca "+" → "Escanear código QR" y escanea el código. Si no puedes,
    usa la **Clave manual**.
 3. Escribe el código de 6 dígitos que muestra la app del celular y pulsa **Activar**. Si dice "Código inválido. Revisa

@@ -6,10 +6,18 @@ import { db } from "@/lib/db";
 import { authedAction } from "@/lib/action";
 import { fail, UserError, type ActionResult } from "@/lib/action-result";
 import { hashPassword, verifyPassword } from "./password";
-import { changePasswordInput, passwordAndCodeInput, totpCodeInput } from "./schemas";
+import { changePasswordInput, passwordAndCodeInput, passwordInput, totpCodeInput } from "./schemas";
 import { isLoginBlocked, recordLoginAttempt } from "./rate-limit";
 import { clearPreAuth, clientIp, createSession, destroyCurrentSession, getPreAuthUserId, setPreAuth } from "./session";
-import { generateRecoveryCodes, hashRecoveryCode, newTotpSecret, totpQrDataUrl, verifyTotp } from "./totp";
+import {
+  generateRecoveryCodes,
+  hashRecoveryCode,
+  newTotpSecret,
+  TOTP_UNREADABLE_HELP,
+  TotpSecretUnreadableError,
+  totpQrDataUrl,
+  verifyTotp,
+} from "./totp";
 
 const BLOCKED_MSG = "Demasiados intentos fallidos. Espera 15 minutos e intenta de nuevo.";
 
@@ -66,7 +74,14 @@ export async function verifyTwoFactorAction(input: z.input<typeof twoFactorSchem
   const code = parsed.data.code;
   let accepted = false;
   if (/^\d{3}\s?\d{3}$/.test(code)) {
-    const step = await verifyTotp(user.totpSecretEnc, code, user.totpLastStep);
+    let step: number | null;
+    try {
+      step = await verifyTotp(user.totpSecretEnc, code, user.totpLastStep);
+    } catch (error) {
+      if (!(error instanceof TotpSecretUnreadableError)) throw error;
+      console.error("[2fa]", error.message);
+      return fail(TOTP_UNREADABLE_HELP);
+    }
     if (step !== null) {
       await db.user.update({ where: { id: user.id }, data: { totpLastStep: step } });
       accepted = true;
@@ -114,8 +129,13 @@ export const changePasswordAction = authedAction(changePasswordInput, async (inp
 
 // ───────────── 2FA (TOTP) ─────────────
 
-export const startTotpSetupAction = authedAction(z.object({}), async (_input, user) => {
+/** Activar el 2FA pide la contraseña: con solo una sesión robada no se puede amarrar la cuenta a otro celular. */
+export const startTotpSetupAction = authedAction(passwordInput, async ({ password }, user) => {
   if (user.totpEnabled) throw new UserError("La verificación en dos pasos ya está activa");
+  const record = await db.user.findUniqueOrThrow({ where: { id: user.id } });
+  if (!(await verifyPassword(password, record.passwordHash))) {
+    throw new UserError("Contraseña incorrecta", "password");
+  }
   const { secret, encrypted } = newTotpSecret();
   await db.user.update({ where: { id: user.id }, data: { totpSecretEnc: encrypted, totpLastStep: null } });
   return { secret, qr: await totpQrDataUrl(secret, user.username) };
@@ -139,8 +159,14 @@ export const confirmTotpSetupAction = authedAction(totpCodeInput, async ({ code 
 async function assertPasswordAndCode(userId: string, password: string, code: string) {
   const record = await db.user.findUniqueOrThrow({ where: { id: userId } });
   if (!(await verifyPassword(password, record.passwordHash))) throw new UserError("Contraseña incorrecta");
-  if (!record.totpSecretEnc || (await verifyTotp(record.totpSecretEnc, code, record.totpLastStep)) === null) {
-    throw new UserError("Código inválido");
+  if (!record.totpSecretEnc) throw new UserError("Código inválido");
+  try {
+    if ((await verifyTotp(record.totpSecretEnc, code, record.totpLastStep)) === null) {
+      throw new UserError("Código inválido");
+    }
+  } catch (error) {
+    if (error instanceof TotpSecretUnreadableError) throw new UserError(TOTP_UNREADABLE_HELP);
+    throw error;
   }
 }
 

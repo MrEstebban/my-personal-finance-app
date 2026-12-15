@@ -7,6 +7,23 @@ import { decrypt, encrypt, sha256 } from "@/lib/crypto";
 const ISSUER = "Mis Finanzas";
 const RECOVERY_CODE_COUNT = 10;
 
+/**
+ * El secreto guardado no se puede descifrar: casi siempre porque cambió
+ * ENCRYPTION_KEY después de activar el 2FA. Los códigos de recuperación siguen
+ * sirviendo (se guardan como hash, no cifrados).
+ */
+export class TotpSecretUnreadableError extends Error {
+  constructor() {
+    super("No se pudo descifrar el secreto de 2FA (¿cambió ENCRYPTION_KEY?)");
+    this.name = "TotpSecretUnreadableError";
+  }
+}
+
+/** Qué hacer si el secreto no se puede leer (mensaje para la persona). */
+export const TOTP_UNREADABLE_HELP =
+  "No se pudo verificar el código: la clave de cifrado del servidor cambió después de activar la verificación en dos pasos. " +
+  "Entra con un código de recuperación, o desactívala con npm run user:create -- --username <usuario> --disable-2fa y vuelve a activarla.";
+
 export function newTotpSecret(): { secret: string; encrypted: string } {
   const secret = generateSecret();
   return { secret, encrypted: encrypt(secret) };
@@ -29,8 +46,14 @@ export async function verifyTotp(
 ): Promise<number | null> {
   const token = code.replace(/\s/g, "");
   if (!/^\d{6}$/.test(token)) return null;
+  let secret: string;
+  try {
+    secret = decrypt(encryptedSecret);
+  } catch {
+    throw new TotpSecretUnreadableError();
+  }
   const result = await verify({
-    secret: decrypt(encryptedSecret),
+    secret,
     token,
     epochTolerance: 30,
     ...(lastStep !== null ? { afterTimeStep: lastStep } : {}),

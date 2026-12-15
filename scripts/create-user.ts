@@ -4,7 +4,10 @@
  *
  *   npm run user:create -- --username esteban --name "Esteban"
  *   npm run user:create -- --username esteban --reset-password
- *   npm run user:create -- --username esteban --disable-2fa   (si perdiste el celular)
+ *   npm run user:create -- --username esteban --disable-2fa   (si perdiste el celular; cierra las sesiones)
+ *
+ * Con --reset-password o --disable-2fa el usuario debe existir (nunca se crea
+ * uno nuevo por un nombre mal escrito). Se pueden usar juntas.
  *
  * La contraseña se pide por consola (no queda en el historial de la terminal).
  */
@@ -39,18 +42,39 @@ async function main() {
   if (!username) throw new Error("Falta --username");
 
   const existing = await db.user.findUnique({ where: { username } });
+  const recovering = values["disable-2fa"] || values["reset-password"];
 
-  if (existing && values["disable-2fa"]) {
-    await db.user.update({
-      where: { id: existing.id },
-      data: { totpEnabled: false, totpSecretEnc: null, totpLastStep: null },
-    });
-    await db.recoveryCode.deleteMany({ where: { userId: existing.id } });
-    console.log(`2FA desactivado para "${username}". Actívalo de nuevo desde Configuración.`);
+  // Recuperar el acceso nunca crea usuarios: un nombre mal escrito no debe terminar en una cuenta nueva.
+  if (recovering && !existing) {
+    throw new Error(
+      `El usuario "${username}" no existe. Revisa cómo lo escribiste (para crearlo, quita --reset-password/--disable-2fa).`,
+    );
+  }
+
+  if (existing && recovering) {
+    if (values["disable-2fa"]) {
+      await db.user.update({
+        where: { id: existing.id },
+        data: { totpEnabled: false, totpSecretEnc: null, totpLastStep: null },
+      });
+      await db.recoveryCode.deleteMany({ where: { userId: existing.id } });
+      await db.session.deleteMany({ where: { userId: existing.id } });
+      console.log(
+        `2FA desactivado para "${username}" y sesiones cerradas. Actívalo de nuevo desde Configuración → Seguridad.`,
+      );
+    }
+    if (values["reset-password"]) {
+      const password = await askPassword();
+      if (password.length < PASSWORD_MIN_LENGTH)
+        throw new Error(`La contraseña debe tener mínimo ${PASSWORD_MIN_LENGTH} caracteres`);
+      await db.user.update({ where: { id: existing.id }, data: { passwordHash: await hashPassword(password) } });
+      await db.session.deleteMany({ where: { userId: existing.id } });
+      console.log(`Contraseña actualizada para "${username}". Se cerraron todas sus sesiones.`);
+    }
     return;
   }
 
-  if (existing && !values["reset-password"]) {
+  if (existing) {
     throw new Error(`El usuario "${username}" ya existe. Usa --reset-password para cambiar su contraseña.`);
   }
 
@@ -58,13 +82,6 @@ async function main() {
   if (password.length < PASSWORD_MIN_LENGTH)
     throw new Error(`La contraseña debe tener mínimo ${PASSWORD_MIN_LENGTH} caracteres`);
   const passwordHash = await hashPassword(password);
-
-  if (existing) {
-    await db.user.update({ where: { id: existing.id }, data: { passwordHash } });
-    await db.session.deleteMany({ where: { userId: existing.id } });
-    console.log(`Contraseña actualizada para "${username}". Se cerraron todas sus sesiones.`);
-    return;
-  }
 
   await db.$transaction(async (tx) => {
     const user = await tx.user.create({

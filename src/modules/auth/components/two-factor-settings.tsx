@@ -23,7 +23,7 @@ import {
   regenerateRecoveryCodesAction,
   startTotpSetupAction,
 } from "../actions";
-import { passwordAndCodeInput } from "../schemas";
+import { passwordAndCodeInput, passwordInput } from "../schemas";
 
 /** Activa / desactiva la verificación en dos pasos (Google Authenticator, Authy, 1Password…). */
 export function TwoFactorSettings({ enabled, recoveryCodesLeft }: { enabled: boolean; recoveryCodesLeft: number }) {
@@ -74,6 +74,14 @@ function EnableTwoFactor({ onEnabled }: { onEnabled: (recoveryCodes: string[]) =
   const [setup, setSetup] = useState<{ qr: string; secret: string } | null>(null);
   const [code, setCode] = useState("");
   const [pending, startTransition] = useTransition();
+  // Paso 1: confirmar la contraseña antes de generar el QR.
+  const start = useFormAction(passwordInput, startTotpSetupAction, {
+    initial: { password: "" },
+    onSuccess: (data) => {
+      setSetup(data);
+      setStep("scan");
+    },
+  });
 
   if (step === "scan" && setup) {
     return (
@@ -135,21 +143,26 @@ function EnableTwoFactor({ onEnabled }: { onEnabled: (recoveryCodes: string[]) =
         Además de tu contraseña, te pediremos un código que cambia cada 30 segundos en tu celular. Si alguien descubre
         tu contraseña, igual no podrá entrar.
       </p>
-      <Button
-        className="w-fit"
-        disabled={pending}
-        onClick={() =>
-          startTransition(async () => {
-            const result = await startTotpSetupAction({});
-            if (!result.ok) return void toast.error(result.error);
-            setSetup(result.data);
-            setStep("scan");
-          })
-        }
-      >
-        {pending ? <Loader2 className="animate-spin" /> : <ShieldCheck />}
-        Activar verificación en dos pasos
-      </Button>
+      <form onSubmit={start.submit} className="grid max-w-sm gap-3">
+        <Field
+          label="Tu contraseña"
+          htmlFor="totp-password"
+          error={start.errors.password}
+          hint="La pedimos para confirmar que eres tú antes de mostrar el código QR."
+        >
+          <Input
+            id="totp-password"
+            type="password"
+            autoComplete="current-password"
+            value={start.values.password ?? ""}
+            onChange={(e) => start.set("password", e.target.value)}
+          />
+        </Field>
+        <Button type="submit" className="w-fit" disabled={start.pending}>
+          {start.pending ? <Loader2 className="animate-spin" /> : <ShieldCheck />}
+          Activar verificación en dos pasos
+        </Button>
+      </form>
     </div>
   );
 }
