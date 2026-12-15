@@ -420,7 +420,7 @@ Funciones que otros módulos (sobre todo Resumen/Tableros) deben consumir. **Man
 | investments | `listInstruments(userId)` → `[{id,ticker,name,kind,currency,exchange,lastQuote,tradeCount}]`; `getPositionsValueByAccount(userId, asOf?)` → `Map<accountId, valor>`; `getPositionsValueSeries(userId, monthEnds[])` → `Map<fecha, Map<accountId, valor>>`; `getPortfolio(userId)` → `{accounts[{id,name,currency,cash,open[],closed[],totals,totalValue,totalValueCop}], totalsCop, usdRate, missingRate, recentTrades[]}`. Valores en la moneda de la cuenta (sin efectivo en ByAccount/Series) | ✅ |
 | fx | `getRateAsOf(userId, currency, date?)`, `listRates`, `listRecentRates` | ✅ |
 | telegram | `listTelegramLinks`, `isTelegramBotConfigured`, `getTelegramBotUsername`, `sendCdtReminders`, `handleWebhookUpdate` | ✅ |
-| dashboard | `getMonthlyCashflow(userId, {end?, count?})` → `{months[{month,income,expense,net,savingsRate}], missingRate}`; `getMonthSummary(userId, month?)` → `{current, previous, missingRate}`; `getExpensesByCategory(userId, month?)` → `{items[{categoryId,name,color,icon,total,pct}], total, missingRate}`; `getNetWorth(userId)` → `{total, assets, byType[], byInstitution[], missingRate, usdRate, cdtAccruedInterest}` | ✅ |
+| dashboard | `getMonthlyCashflow(userId, {end?, count?})` → `{months[{month,income,expense,net,savingsRate}], missingRate}`; `getMonthSummary(userId, month?)` → `{current, previous, missingRate}`; `getExpensesByCategory(userId, month?)` → `{items[{categoryId,name,color,icon,total,pct}], total, missingRate}`; `getNetWorth(userId)` → `{total, assets, byType[], byInstitution[], missingRate, usdRate, cdtAccruedInterest}`; `getNetWorthHistory(userId, {end?, count?})` → `{points[{month,date,total,byType,missingRate}], missingRate}` | ✅ |
 | recurring | `nextOccurrence`, `dueOccurrences`, `upcomingDates` (dominio); `listRecurringRules`, `runDueRecurring` | ✅ dominio / ⬜ resto |
 
 ---
@@ -762,12 +762,24 @@ desde él.
 |---|---|---|
 | 9.1 | Módulo `modules/dashboard/queries.ts`: resumen del mes (ingresos, gastos, neto, tasa de ahorro), gastos por categoría, ingresos vs gastos últimos 12 meses | ✅ (ver detalle abajo) |
 | 9.2 | Patrimonio: total actual en COP (saldos de todas las cuentas + valor de posiciones × TRM + estimado de cajitas), distribución por tipo y por entidad | ✅ (ver detalle abajo) |
-| 9.3 | Patrimonio histórico mensual (con `monthlyLedgerDeltas` + `getPositionsValueSeries`) (7.5 ya está) | ⬜ |
+| 9.3 | Patrimonio histórico mensual (con `monthlyLedgerDeltas` + `getPositionsValueSeries`) | ✅ (ver detalle abajo) |
 | 9.4 | Página `/resumen`: selector de mes, KPIs, dona por categoría, barras ingresos vs gastos, área de patrimonio, distribución, próximos vencimientos de CDT, metas de cajitas, últimos movimientos | ⬜ |
 
 **Dependencias de la Fase 9 (revisado 2026-12-14).** 9.1 y la parte de flujo de caja de 9.4 no dependen de las
 Fases 7 ni 8. 9.2 y 9.3 necesitan el valor de las inversiones (`getPositionsValueByAccount` /
 `getPositionsValueSeries`, paso **7.5**); la Fase 8 no bloquea nada de la Fase 9.
+
+**Resultado de 9.3 (2026-12-14).**
+- Dominio puro `dashboard/domain/net-worth-history.ts` (4 pruebas): `buildNetWorthHistory` → por mes `{ month, date,
+  total, byType, missingRate }`. Saldo al corte = saldo inicial (si `openingDate ≤ corte`) + movimientos acumulados
+  (`monthlyLedgerDeltas`, lo anterior al rango entra como base); inversiones + posiciones al corte
+  (`getPositionsValueSeries`); USD con la TRM vigente en cada corte.
+- `getNetWorthHistory(userId, { end?, count = 12 })` → `{ points, missingRate }`. Corte = último día del mes u hoy;
+  un `end` futuro se acota al mes actual. **El punto del mes en curso es `getNetWorth`** (incluye el estimado de las
+  cajitas), para que la gráfica termine exactamente en la tarjeta de patrimonio; los meses anteriores usan el saldo
+  registrado de las cajitas (decisión: reconstruir el estimado diario hacia atrás no compensa).
+- Prueba de humo contra la BD local (datos temporales borrados): cada cierre coincide con la suma independiente de
+  `listAccounts(asOf)` + posiciones × TRM de ese día; el mes en curso = `getNetWorth`.
 
 **Resultado de 9.2 (2026-12-14).**
 - Dominio puro `dashboard/domain/net-worth.ts` (4 pruebas): `buildNetWorth(items, usdRate, labels)` → `{ total, assets,

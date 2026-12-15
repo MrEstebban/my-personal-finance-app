@@ -8,13 +8,20 @@ import {
   toDbDate,
   type MonthKey,
 } from "@/lib/dates";
-import { listAccounts } from "@/modules/accounts/queries";
+import { listAccounts, monthlyLedgerDeltas } from "@/modules/accounts/queries";
 import { getCdtsOverview } from "@/modules/cdts/queries";
 import { listRates } from "@/modules/fx/queries";
-import { getPositionsValueByAccount } from "@/modules/investments/queries";
+import {
+  getPositionsValueByAccount,
+  getPositionsValueSeries,
+} from "@/modules/investments/queries";
 import { listPockets } from "@/modules/pockets/queries";
 import { ACCOUNT_TYPE_LABELS } from "@/modules/transactions/domain/ledger";
 import { conversionDate, rateAsOf } from "@/modules/fx/domain/convert";
+import {
+  buildNetWorthHistory,
+  type NetWorthPoint,
+} from "./domain/net-worth-history";
 import {
   buildCashflow,
   rankCategoryExpenses,
@@ -155,4 +162,54 @@ export async function getNetWorth(userId: string): Promise<
     usdRate: usdPoint,
     cdtAccruedInterest: cdts.accruedInterest,
   };
+}
+
+/**
+ * Patrimonio al cierre de cada uno de los `count` meses que terminan en `end`
+ * (del más antiguo al más reciente). El punto del mes en curso es exactamente
+ * `getNetWorth` (con el estimado de las cajitas), para que cuadre con la tarjeta.
+ */
+export async function getNetWorthHistory(
+  userId: string,
+  {
+    end = monthKey(todayIso()),
+    count = 12,
+  }: { end?: MonthKey; count?: number } = {},
+): Promise<{ points: NetWorthPoint[]; missingRate: boolean }> {
+  const today = todayIso();
+  const current = monthKey(today);
+  // Meses futuros no tienen cierre todavía.
+  const months = lastMonths(end < current ? end : current, count);
+  const dates = months.map((m) => conversionDate(m, today));
+  const [accounts, deltas, positions, rates, now] = await Promise.all([
+    listAccounts(userId, { includeArchived: true }),
+    monthlyLedgerDeltas(userId),
+    getPositionsValueSeries(userId, dates),
+    listRates(userId, "USD"),
+    months.at(-1) === current ? getNetWorth(userId) : Promise.resolve(null),
+  ]);
+  const points = buildNetWorthHistory({
+    accounts: accounts.map((a) => ({
+      id: a.id,
+      type: a.type,
+      currency: a.currency,
+      openingBalance: a.openingBalance,
+      openingDate: a.openingDate,
+    })),
+    monthlyDeltas: deltas,
+    positions,
+    rates,
+    months,
+    today,
+  });
+  if (now) {
+    points[points.length - 1] = {
+      month: current,
+      date: today,
+      total: now.total,
+      byType: Object.fromEntries(now.byType.map((t) => [t.type, t.value])),
+      missingRate: now.missingRate,
+    };
+  }
+  return { points, missingRate: points.some((p) => p.missingRate) };
 }
