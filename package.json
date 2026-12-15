@@ -12,6 +12,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:integration": "vitest run --config vitest.integration.config.mts",
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
     "format": "prettier --write .",
     "db:dev": "prisma dev -n finance",

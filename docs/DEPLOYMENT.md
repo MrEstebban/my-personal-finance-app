@@ -224,6 +224,7 @@ JSON con lo que hizo en cada tarea. Sin el encabezado correcto responde 401; sin
 | `npm run db:studio` | Prisma Studio: ver y editar la BD en el navegador |
 | `npm run user:create -- …` | Crear usuario / `--reset-password` / `--disable-2fa` |
 | `npm run typecheck` · `npm run lint` · `npm test` | Calidad (tipos, lint sin advertencias, pruebas unitarias) |
+| `npm run test:integration` | Pruebas de integración contra la base local (necesita `npm run db:dev`): CDTs, fondos e inversiones. Crean un usuario temporal y lo borran; se niegan a correr contra una base que no sea local |
 | `npm run check` | Todo lo anterior + `npm run build`, en orden (lo mismo que revisará la CI). Antes de hacer push |
 | `npm run build` | Build de producción (lo mismo que hará Vercel) |
 | `npm run bot:dev` | Bot de Telegram en local por long polling (sección 4.3) |

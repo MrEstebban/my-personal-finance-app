@@ -124,7 +124,7 @@ Decisiones tomadas con el usuario al planear:
 | Auth | Propia: `bcryptjs`, `otplib` 13 (TOTP), `qrcode` | sin NextAuth |
 | Bot | **grammY 1.48** | webhook en producción, long-polling en local |
 | IA opcional | `@anthropic-ai/sdk`, modelo por defecto `claude-haiku-5-5` (`ANTHROPIC_MODEL`) | |
-| Tests | **Vitest 5** | Playwright previsto (no instalado) |
+| Tests | **Vitest 5** | Unitarias (`npm test`, sin BD) e integración contra Postgres local (`npm run test:integration`, paso 15.2). Playwright previsto (no instalado) |
 | Calidad | ESLint 10 (`eslint-config-next`), Prettier 3 + plugin Tailwind, TypeScript 5 estricto | |
 | Utilidades | `date-fns` (instalado, casi no se usa), `next-themes` (modo oscuro), `tsx` (scripts), `dotenv` | |
 
@@ -1098,10 +1098,37 @@ glifo del logo de la barra lateral):
 | Paso | Descripción | Estado |
 |---|---|---|
 | 15.1 | `npm run build` limpio | ✅ (ver detalle abajo) |
-| 15.2 | Pruebas de integración de servicios contra BD local (liquidación de CDT, snapshots de fondo, trades) | ⬜ |
+| 15.2 | Pruebas de integración de servicios contra BD local (liquidación de CDT, snapshots de fondo, trades) | ✅ (ver detalle abajo) |
 | 15.3 | Playwright: humo (login → registrar gasto → aparece en Movimientos y Resumen) | ⬜ |
 | 15.4 | GitHub Actions: typecheck, lint, test, build | ⬜ |
 | 15.5 | Configuración de Prettier y formateo inicial | ⬜ |
+
+**Resultado de 15.2 (2026-12-15).** Pruebas de integración de los servicios contra la BD local
+(`npm run test:integration`, 3 archivos, **22 pruebas**, ~2 s cada archivo):
+- Infraestructura: `vitest.integration.config.mts` (solo `*.int.test.ts`, archivos en serie, una sola BD);
+  `vitest.config.mts` las excluye, así `npm test` y la CI siguen sin necesitar BD. `src/test/integration/setup.ts` usa
+  `TEST_DATABASE_URL` o `DATABASE_URL` y **se niega a correr si el host no es local** (evita tocar Neon; se puede forzar
+  con `INTEGRATION_ALLOW_REMOTE=1`, p. ej. en una CI con su propia base). `fixtures.ts`: `setupTestUser()` crea un
+  usuario `itest-…` con su entidad en `beforeAll` y lo borra en `afterAll` (todo cuelga del usuario con
+  `onDelete: Cascade`; verificado: 0 usuarios de prueba quedan en la BD), `createBankAccount` y `balanceOf` (la misma
+  consulta de saldos que la app). Las entradas pasan por los esquemas Zod, como en las acciones.
+- **CDTs** (`cdts/cdt-liquidation.int.test.ts`, 6): apertura fondeada (banco −10 M, CDT 10 M, vencimiento calculado);
+  liquidación (YIELD 450.000, TAX 18.000, TRANSFER del neto 10.432.000, CDT en 0, archivado y LIQUIDATED); no se liquida
+  dos veces ni se elimina liquidado; revertir devuelve todo; renovar crea el nuevo fondeado, enlaza `renewedToId` y
+  bloquea revertir el anterior hasta eliminar el renovado; fechas anteriores/futuras y destino en USD rechazados sin dejar
+  movimientos a medias.
+- **Fondos** (`funds/fund-snapshots.int.test.ts`, 8): rendimiento por extracto (incluido uno negativo), sin duplicar
+  al guardar dos veces, editar un extracto intermedio reajusta el siguiente, cambiar la fecha mueve el rendimiento,
+  borrar recalcula, un retiro con fecha anterior descuadra (`outOfSyncDates`) y `resyncFund` lo corrige; validaciones y
+  apertura por transferencia.
+- **Inversiones** (`investments/trades.int.test.ts`, 8): compras/ventas/dividendos mueven el efectivo exacto (con
+  comisiones y retención), costo promedio y ganancia realizada (496.000), valoración con el último precio; no se vende
+  de más ni al editar o borrar una compra (y nada cambia: atómico); editar un dividendo ajusta su movimiento; borrar una
+  venta devuelve unidades; moneda distinta, fecha futura y ticker duplicado rechazados.
+- Prueba de que detectan errores: con la línea que archiva el CDT al liquidar comentada, falla justo la prueba de
+  liquidación (se restauró). La guardia se probó con una URL de Neon de ejemplo.
+- Verificación: tipos, lint (el ayudante se llamaba `useTestUser` y la regla de hooks de React lo marcaba: ahora
+  `setupTestUser`), 253 unitarias, 22 de integración.
 
 **Resultado de 15.1 (2026-12-15).** Build limpio, sin cambios de código necesarios:
 - `npm run build` en el repo: termina bien y sin advertencias (ni avisos de actualización de Next). `npm run check` desde
