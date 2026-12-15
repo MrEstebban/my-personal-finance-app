@@ -175,37 +175,37 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 |---|---|---|---|
 | REG-01 | [ ] | Sin ninguna cuenta creada, abrir "Registrar". | Mensaje "Primero crea una cuenta en la sección **Cuentas**." |
 | REG-02 | [ ] | Abrir "Registrar". | Tipo "Gasto" seleccionado, cuenta = la predeterminada, fecha = hoy, foco en Monto. "Fecha" va debajo de "Cuenta" (en transferencias, "Monto recibido" debajo de "Hacia"); con nombres de cuenta largos nada se encima. |
-| REG-03 | [ ] | Guardar sin monto. | Error bajo Monto ("Monto inválido" o "El monto debe ser mayor a 0"); no se guarda. |
+| REG-03 | [x] | Guardar sin monto. | Error bajo Monto ("Monto inválido" o "El monto debe ser mayor a 0"); no se guarda. |
 | REG-04 | [x] | Registrar el Gasto de la sección 2 ("Guardar movimiento"). | Aviso "Movimiento registrado"; el formulario se limpia para registrar otro; el saldo de la cuenta baja $ 45.000. |
 | REG-05 | [x] | Pestaña "Ingreso": la lista de categorías cambia a categorías de ingreso. Registrar el Ingreso. | Aviso "Movimiento registrado"; el saldo sube. |
-| REG-06 | [ ] | "Transferencia" de $ 100.000 de Ahorros Bancolombia ("Desde") a Nequi ("Hacia"). | En "Hacia" no aparece la cuenta de origen. Baja Ahorros, sube Nequi; los ingresos/gastos del mes no cambian. |
-| REG-07 | [ ] | Transferencia multimoneda: de Ahorros Bancolombia (COP) a Cuenta USD. | Aparece "Monto recibido (USD)" con la pista "La cuenta destino tiene otra moneda". Con 400.000 COP y 100 USD: Ahorros baja $ 400.000 y Cuenta USD sube US$ 100. |
-| REG-09 | [ ] | Transferencia de Ahorros Bancolombia (COP) a Cuenta USD dejando vacío "Monto recibido (USD)". | Error "Escribe cuánto llega a la cuenta destino en USD" bajo ese campo; no se guarda nada. (Antes acreditaba US$ 400.000 por 400.000 COP: bug D-2, corregido.) |
-| REG-08 | [ ] | Registrar un gasto con fecha de otro mes (H−40). | Se guarda; aparece en Movimientos con esa fecha y no cuenta en "Gastos del mes" de `/resumen` (salvo que H−40 sea del mes actual). |
+| REG-06 | [x] | "Transferencia" de $ 100.000 de Ahorros Bancolombia ("Desde") a Nequi ("Hacia"). | En "Hacia" no aparece la cuenta de origen. Baja Ahorros, sube Nequi; los ingresos/gastos del mes no cambian. |
+| REG-07 | [x] | Transferencia multimoneda: de Ahorros Bancolombia (COP) a Cuenta USD. | Aparece "Monto recibido (USD)" con la pista "La cuenta destino tiene otra moneda". Con 400.000 COP y 100 USD: Ahorros baja $ 400.000 y Cuenta USD sube US$ 100. |
+| REG-09 | [x] | Transferencia de Ahorros Bancolombia (COP) a Cuenta USD dejando vacío "Monto recibido (USD)". | Error "Escribe cuánto llega a la cuenta destino en USD" bajo ese campo; no se guarda nada. (Antes acreditaba US$ 400.000 por 400.000 COP: bug D-2, corregido.) |
+| REG-08 | [x] | Registrar un gasto con fecha de otro mes (H−40). | Se guarda; aparece en Movimientos con esa fecha y no cuenta en "Gastos del mes" de `/resumen` (salvo que H−40 sea del mes actual). |
 
 ### 7.3 Movimientos (`/movimientos`)
 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
-| MOV-01 | [ ] | Abrir `/movimientos` sin parámetros. | Preset "Todo" resaltado; tarjetas: Movimientos (conteo), Ingresos, Gastos, Neto (ingresos − gastos). Tabla en escritorio con Fecha, Tipo, Categoría, Cuenta, Nota, Monto; el más reciente arriba. |
+| MOV-01 | [x] | Abrir `/movimientos` sin parámetros. | Preset "Todo" resaltado; tarjetas: Movimientos (conteo), Ingresos, Gastos, Neto (ingresos − gastos). Tabla en escritorio con Fecha, Tipo, Categoría, Cuenta, Nota, Monto; el más reciente arriba. |
 | MOV-02 | [x] | Pulsar cada preset: Este mes, Mes anterior, Últimos 30 días, Últimos 90 días, Este año, Todo. | La URL cambia (`?from=…&to=…`), el preset queda resaltado y la lista/totales se ajustan. |
 | MOV-03 | [x] | Escribir fechas en "Desde" y "Hasta". | Filtra por ese rango; ningún preset queda resaltado (salvo que coincida). |
 | MOV-04 | [x] | Filtro "Tipo": elegir Gasto; luego también Ingreso. | Solo muestra esos tipos (selección múltiple). Rendimientos, ajustes, impuestos y traslados también se pueden filtrar. |
-| MOV-05 | [ ] | Filtro "Cuenta": elegir Nequi. | Muestra los movimientos de Nequi, incluidas las transferencias donde Nequi es destino. |
-| MOV-06 | [ ] | Filtro "Categoría" (agrupado en Gastos/Ingresos): elegir Restaurantes. | Solo movimientos de esa categoría. |
-| MOV-07 | [ ] | Filtro de entidad ("Todas las entidades" → Bancolombia). | Movimientos de cuentas de esa entidad (como origen o destino). |
-| MOV-08 | [ ] | Filtro de origen ("Todo origen" → Web / Telegram / Automático). | "Automático" muestra lo creado por la app (traslados de apertura, liquidaciones de CDT, rendimientos de fondos). |
-| MOV-09 | [ ] | "Monto mín." 40000 y "Monto máx." 50000 (se aplican al salir del campo). | Solo movimientos entre esos montos. |
+| MOV-05 | [x] | Filtro "Cuenta": elegir Nequi. | Muestra los movimientos de Nequi, incluidas las transferencias donde Nequi es destino. |
+| MOV-06 | [x] | Filtro "Categoría" (agrupado en Gastos/Ingresos): elegir Restaurantes. | Solo movimientos de esa categoría. |
+| MOV-07 | [x] | Filtro de entidad ("Todas las entidades" → Bancolombia). | Movimientos de cuentas de esa entidad (como origen o destino). |
+| MOV-08 | [x] | Filtro de origen ("Todo origen" → Web / Telegram / Automático). | "Automático" muestra lo creado por la app (traslados de apertura, liquidaciones de CDT, rendimientos de fondos). |
+| MOV-09 | [x] | "Monto mín." 40000 y "Monto máx." 50000 (se aplican al salir del campo). | Solo movimientos entre esos montos. |
 | MOV-10 | [x] | Buscar "almu" en "Buscar en notas, categoría…". | Tras una pausa breve filtra por nota, categoría o nombre de cuenta (sin distinguir mayúsculas). |
 | MOV-11 | [x] | Con varios filtros activos, pulsar "Limpiar". | Se quitan todos los filtros y la búsqueda, **excepto el rango de fechas**; el botón "Limpiar" desaparece. |
-| MOV-12 | [ ] | Escribir una búsqueda e inmediatamente pulsar "Limpiar". | La búsqueda no "revive" los filtros borrados. |
-| MOV-13 | [ ] | Copiar la URL con filtros, abrirla en otra pestaña. | Se ven exactamente los mismos filtros y resultados. |
-| MOV-14 | [ ] | Abrir una URL con basura: `/movimientos?types=FOO&min=abc&page=-3`. | La página carga sin error 500; los valores inválidos se ignoran. |
-| MOV-15 | [ ] | Filtro sin resultados (p. ej. búsqueda "zzzz"). | "No hay movimientos con estos filtros" con la sugerencia de cambiar el rango o limpiar. |
+| MOV-12 | [x] | Escribir una búsqueda e inmediatamente pulsar "Limpiar". | La búsqueda no "revive" los filtros borrados. |
+| MOV-13 | [x] | Copiar la URL con filtros, abrirla en otra pestaña. | Se ven exactamente los mismos filtros y resultados. |
+| MOV-14 | [x] | Abrir una URL con basura: `/movimientos?types=FOO&min=abc&page=-3`. | La página carga sin error 500; los valores inválidos se ignoran. |
+| MOV-15 | [x] | Filtro sin resultados (p. ej. búsqueda "zzzz"). | "No hay movimientos con estos filtros" con la sugerencia de cambiar el rango o limpiar. |
 | MOV-16 | [ ] | Paginación: con más de 50 movimientos (créalos o usa un rango amplio). | Abajo: "Anterior", "Página X de Y", "Siguiente". En la primera página "Anterior" está deshabilitado; en la última, "Siguiente". Cambiar un filtro vuelve a la página 1. |
 | MOV-17 | [x] | Editar (lápiz) el gasto de $ 45.000 → $ 48.500. | Diálogo "Editar movimiento", botón "Guardar cambios"; aviso "Movimiento actualizado"; el saldo de la cuenta se ajusta. Al editar no se puede cambiar entre transferencia e ingreso/gasto. |
-| MOV-18 | [ ] | Movimientos que no son ingreso/gasto/transferencia (Ajuste, Rendimiento, Impuesto). | No tienen botón de editar (sí de eliminar). |
-| MOV-19 | [ ] | Eliminar (papelera) un movimiento → confirmar. | "¿Eliminar este movimiento?" → aviso "Movimiento eliminado"; los saldos se recalculan. |
+| MOV-18 | [x] | Movimientos que no son ingreso/gasto/transferencia (Ajuste, Rendimiento, Impuesto). | No tienen botón de editar (sí de eliminar). |
+| MOV-19 | [x] | Eliminar (papelera) un movimiento → confirmar. | "¿Eliminar este movimiento?" → aviso "Movimiento eliminado"; los saldos se recalculan. |
 | MOV-20 | [ ] | Celular (~390 px). | La tabla se convierte en lista compacta; los filtros caben sin scroll horizontal. |
 | MOV-21 | [x] | Pulsar "CSV" con filtros activos. | Descarga `movimientos-AAAA-MM-DD.csv` solo con lo filtrado. |
 | MOV-22 | [x] | Abrir el CSV en Excel o Numbers. | Columnas Fecha;Tipo;Categoría;Cuenta;Entidad;Cuenta destino;Monto;Moneda;Nota;Origen. Tildes correctas (archivo con BOM UTF-8), separador `;`, decimales con coma; gastos con signo negativo. La columna Origen dice Web, Telegram o Automático (D-4, corregido: antes salía WEB/SYSTEM). |
@@ -405,6 +405,8 @@ Hecha con la lista de pruebas anterior de `DEPLOYMENT.md`; aquí cada punto se a
 | MOV-04, MOV-10, MOV-11 | ✅ Pasa | Filtro por tipo, búsqueda "almuerzo" y "Limpiar". |
 | MOV-17 | ✅ Pasa | Editar el gasto a $ 48.500; el saldo se ajusta. |
 | MOV-21, MOV-22 | ✅ Pasa | El botón **CSV** descarga el archivo; abre bien en Excel con `;` y tildes. Después se corrigió la columna Origen (D-4): repetir MOV-22 para verlo. |
+| AUTH-01               | ❌ Falló       | Al intentar ingresar con los campos vacio, solo parece un mensaje que indica que el campo usuario o el campo contrasena sta vacio y dice "Completa este campo". Pero no especifica algo como "Ingresa usuario" o "Ingresa contrasena"                                                                                                                                                    |
+| MOV-20                      | ❌ Falló              | La opcion de Limpiar los filtros no aprece en la vista de Celular                                                                                                                                                                                                                                                                                                                                                                                          |
 
 ### Ronda 2 — 2026-12-14 (Mac)
 
