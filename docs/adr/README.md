@@ -22,6 +22,7 @@ el contexto cambia. El resumen de todas las decisiones (D-1 a D-26) está en la 
 | [0013](0013-sistema-visual-graficas-accesibles.md) | Sistema visual con tokens y gráficas aptas para daltonismo | Aceptada | D-17, D-18 |
 | [0014](0014-pruebas-en-tres-niveles.md) | Pruebas en tres niveles: unitarias, integración con Postgres y humo E2E | Aceptada | — (Fase 15) |
 | [0015](0015-pwa-sin-service-worker.md) | PWA instalable sin service worker | Aceptada | — (paso 14.2) |
+| [0016](0016-tarjetas-en-el-libro-contable.md) | Tarjetas de crédito y débito dentro del libro contable | Aceptada | D-27 a D-30 (Fase 18) |
 
 Las decisiones menores que no tienen ADR propia (filtros en la URL D-19, cajitas D-21, encabezados HTTP D-26,
 scripts con `--conditions=react-server` D-16) siguen documentadas en el plan.
