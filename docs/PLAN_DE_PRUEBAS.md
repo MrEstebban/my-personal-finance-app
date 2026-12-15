@@ -1,6 +1,6 @@
 # Plan de pruebas en el navegador — Mis Finanzas
 
-> Pruebas manuales de todo lo construido en las **Fases 0 a 8** del [plan de desarrollo](DEVELOPMENT_PLAN.md)
+> Pruebas manuales de todo lo construido en las **Fases 0 a 9** del [plan de desarrollo](DEVELOPMENT_PLAN.md)
 > (sección 11). Las etiquetas, mensajes y reglas de este documento se verificaron contra el código el 2026-12-14.
 > Para instalar y arrancar la app, sigue [DEPLOYMENT.md](DEPLOYMENT.md).
 
@@ -18,9 +18,10 @@
 10. [Fase 6 — Fondos (FIC)](#10-fase-6--fondos-fic)
 11. [Fase 7 — Inversiones](#11-fase-7--inversiones)
 12. [Fase 8 — Configuración](#12-fase-8--configuración)
-13. [Pruebas transversales](#13-pruebas-transversales)
-14. [Resumen por fase](#14-resumen-por-fase)
-15. [Registro de resultados](#15-registro-de-resultados)
+13. [Fase 9 — Resumen](#13-fase-9--resumen)
+14. [Pruebas transversales](#14-pruebas-transversales)
+15. [Resumen por fase](#15-resumen-por-fase)
+16. [Registro de resultados](#16-registro-de-resultados)
 
 ---
 
@@ -40,7 +41,7 @@
 - **H** = la fecha de hoy. **H−60** = hace 60 días, etc.
 - Los montos en pesos se muestran sin decimales y con punto de miles (`$ 2.500.000`).
 - Los mensajes de confirmación aparecen como avisos (toasts) arriba en el centro.
-- Marca `[x]` cuando el caso pase. Si falla, anota el ID y repórtalo (sección 3) y regístralo en la sección 15.
+- Marca `[x]` cuando el caso pase. Si falla, anota el ID y repórtalo (sección 3) y regístralo en la sección 16.
 
 ---
 
@@ -90,9 +91,9 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 |---|---|---|---|
 | ENT-01 | [x] | Abrir <http://localhost:3000> sin sesión. | Redirige a `/login` ("Iniciar sesión"). |
 | ENT-02 | [x] | Iniciar sesión y abrir `/`. | Redirige a `/resumen`. |
-| ENT-03 | [x] | Ver `/resumen` sin datos. | Título "Hola, \<tu nombre\>", texto "Resumen de \<mes año\>… llega en la Fase 9". Tarjetas: Ingresos del mes, Gastos del mes, Cuentas y efectivo (pista "Solo COP"), Cajitas (con "≈ … estimado hoy"), Fondos; todas en $ 0. |
-| ENT-04 | [x] | En `/resumen`, revisar "Accesos rápidos" y pulsar cada uno. | Cinco accesos: Movimientos, Cuentas, Cajitas, Fondos, Configuración; cada uno abre su sección. |
-| ENT-05 | [x] | Después de crear los datos de la sección 2, volver a `/resumen`. | Ingresos y gastos del mes coinciden con lo registrado este mes; "Cuentas y efectivo" suma solo cuentas COP de banco, billetera y efectivo; Cajitas y Fondos muestran sus totales. |
+| ENT-03 | — | Ver `/resumen` sin datos. | Retirado: probaba el `/resumen` temporal (pasó en la ronda 1), reemplazado en la Fase 9 → ver RES-01 a RES-14. |
+| ENT-04 | — | En `/resumen`, revisar "Accesos rápidos" y pulsar cada uno. | Retirado: probaba el `/resumen` temporal (pasó en la ronda 1), reemplazado en la Fase 9 → ver RES-01 a RES-14. |
+| ENT-05 | — | Después de crear los datos de la sección 2, volver a `/resumen`. | Retirado: probaba el `/resumen` temporal (pasó en la ronda 1), reemplazado en la Fase 9 → ver RES-01 a RES-14. |
 | ENT-06 | [x] | Abrir `/tableros`. | Muestra "Sección en construcción", la fase donde se construye (10), la lista de lo que incluirá y el botón "Ir a Movimientos" (funciona). Ninguna da 404. |
 | ENT-07 | [x] | Abrir una ruta inexistente (`/no-existe`). | Página 404 de Next.js (la personalizada llega en la Fase 14). |
 
@@ -338,7 +339,30 @@ Seguridad (contraseña, 2FA, sesiones) está en la Fase 2 (AUTH-15 a 21). Aquí:
 
 ---
 
-## 13. Pruebas transversales
+## 13. Fase 9 — Resumen
+
+Página principal (`/resumen`). Con los datos de la sección 2 registrados este mes: ingreso 6.667.000 y gasto 45.000.
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| RES-01 | [ ] | Con una base vacía (solo el usuario), abrir `/resumen`. | "Hola, \<tu nombre\>" y "Así van tus finanzas en \<mes\>". Tarjetas en $ 0 y cada bloque con su mensaje vacío ("Registra ingresos y gastos…", "No hay gastos registrados este mes.", "Crea tus cuentas…", "Aún no hay saldos para repartir.", "Ningún CDT vence…", "Ninguna cajita tiene meta…", "Aún no hay movimientos."). |
+| RES-02 | [ ] | Selector de mes: flecha izquierda, luego derecha. Abrir `/resumen?mes=2099-01` y `/resumen?mes=abc`. | La URL pasa a `?mes=AAAA-MM` y todo cambia a ese mes; en el mes actual la flecha derecha está deshabilitada. Los valores inválidos o futuros muestran el mes actual. |
+| RES-03 | [ ] | Tarjetas del mes con los datos de la sección 2. | Ingresos $ 6.667.000, Gastos $ 45.000, Ahorro neto +$ 6.622.000, Tasa de ahorro 99,3 %. Cada tarjeta compara con el mes anterior con signo y texto ("+12 % vs nov 26", "Igual que…", "+5 pts vs…"). |
+| RES-04 | [ ] | Comparar con Movimientos → "Este mes". | Ingresos y gastos coinciden con las tarjetas del Resumen (rendimientos, impuestos y traslados no cuentan). |
+| RES-05 | [ ] | "Ingresos vs gastos". | Barras de 12 meses: ingresos en morado y gastos en naranja, con leyenda y tooltip al pasar el mouse. "Ver como tabla" muestra los mismos valores por mes. |
+| RES-06 | [ ] | "Gastos por categoría". | Dona con máximo 6 categorías + "Otros", lista con montos y porcentajes y el total en el centro (igual a "Gastos del mes"). |
+| RES-07 | [ ] | "Patrimonio hoy" y "Evolución del patrimonio". | Patrimonio = cuentas + cajitas (estimado de hoy) + CDTs + fondos + inversiones (efectivo + posiciones × TRM). El último punto de la gráfica es ese mismo valor. Con un CDT activo, la tarjeta dice "Sin contar $ … causados en CDTs". |
+| RES-08 | [ ] | "Distribución del patrimonio": pestañas "Por tipo" y "Por entidad". | Las dos donas suman el mismo total; "Sin entidad" agrupa, por ejemplo, Efectivo. |
+| RES-09 | [ ] | "Próximos vencimientos" con el CDT 1 (vence hoy) y el CDT de 30 días (CDT-11). | El CDT 1 dice "Vencido — pendiente por liquidar" (con ícono); el otro "Vence el … · faltan N días", con el total y los intereses netos. "Ver CDTs" lleva a `/cdts`. |
+| RES-10 | [ ] | "Metas de ahorro" con la Cajita B (meta $ 2.000.000). | Barra con porcentaje y "Faltan $ …"; ordenadas de menor a mayor avance; el nombre enlaza a la cajita. |
+| RES-11 | [ ] | "Últimos movimientos". | Los 8 más recientes; los gastos con "−" y los ingresos con "+"; las transferencias como "Cuenta A → Cuenta B". "Ver todos" lleva a Movimientos. |
+| RES-12 | [ ] | Con una cuenta en USD y sin TRM (MOV-25 o INV-03). | Aviso "Hay montos en dólares sin TRM registrada…" con enlace a Inversiones; al registrar la TRM desaparece. |
+| RES-13 | [ ] | Ir a un mes anterior con datos. | Tarjetas y dona de ese mes; la evolución dice "hasta \<mes\>" y termina en ese mes; "Patrimonio hoy" sigue siendo el de hoy. |
+| RES-14 | [ ] | Celular (~390 px) y modo oscuro. | Tarjetas apiladas, gráficas legibles (sin texto encimado), selector de mes usable; colores de las gráficas visibles en modo oscuro. |
+
+---
+
+## 14. Pruebas transversales
 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
@@ -355,21 +379,22 @@ Seguridad (contraseña, 2FA, sesiones) está en la Fase 2 (AUTH-15 a 21). Aquí:
 
 ---
 
-## 14. Resumen por fase
+## 15. Resumen por fase
 
 | Fase | Sección | Casos | Bloqueados | Estado |
 |---|---|---|---|---|
-| 0 — Entorno y páginas temporales | 4 | 7 | 0 | ✅ Completa |
+| 0 — Entorno y páginas temporales | 4 | 4 | 0 | ✅ Completa |
 | 1 — Base técnica | 5 | 10 | 0 | ✅ Completa |
 | 2 — Autenticación y seguridad | 6 | 21 | 0 | 🟡 11 de 21 pasan · AUTH-01 por volver a probar |
-| 3 — Núcleo contable | 7 | 48 | 0 | 🟡 24 de 48 pasan · repetir MOV-22 (columna Origen) |
+| 3 — Núcleo contable | 7 | 48 | 0 | 🟡 41 de 48 pasan · repetir MOV-22 (columna Origen) |
 | 4 — Cajitas | 8 | 17 | 0 | ⬜ Pendiente |
 | 5 — CDTs | 9 | 26 | 0 | ⬜ Pendiente |
 | 6 — Fondos | 10 | 16 | 0 | ⬜ Pendiente |
 | 7 — Inversiones | 11 | 18 | 0 | ⬜ Pendiente |
 | 8 — Configuración | 12 | 7 | 0 | ⬜ Pendiente |
-| Transversales | 13 | 10 | 0 | ⬜ Pendiente |
-| **Total** | | **180** | **0** | **52 pasan** |
+| 9 — Resumen | 13 | 14 | 0 | ⬜ Pendiente |
+| Transversales | 14 | 10 | 0 | ⬜ Pendiente |
+| **Total** | | **191** | **0** | **66 pasan** |
 
 
 ### Discrepancias detectadas al escribir este plan (posibles bugs, sin corregir)
@@ -383,7 +408,7 @@ Seguridad (contraseña, 2FA, sesiones) está en la Fase 2 (AUTH-15 a 21). Aquí:
 
 ---
 
-## 15. Registro de resultados
+## 16. Registro de resultados
 
 ### Ronda 1 — 2026-12-14 (Mac, escritorio y celular)
 
@@ -394,7 +419,7 @@ Hecha con la lista de pruebas anterior de `DEPLOYMENT.md`; aquí cada punto se a
 | ENT-01, AUTH-02, AUTH-05 | ✅ Pasa | Login limpio; contraseña incorrecta muestra el error; la correcta lleva a `/resumen`. |
 | BASE-01, BASE-03, BASE-05 | ✅ Pasa | Barra lateral en escritorio; barra inferior y botón **+** en celular. |
 | BASE-02 | ✅ Pasa | Botón "Registrar" del encabezado. |
-| ENT-03, ENT-04 | ✅ Pasa | `/resumen` temporal con sus tarjetas y accesos rápidos. |
+| ENT-03, ENT-04 | ✅ Pasa | `/resumen` temporal con sus tarjetas y accesos rápidos (casos retirados en la Fase 9). |
 | CTA-03 | ❌ Falló → 🔧 corregido → ✅ Pasa (ronda 2) | La insignia "Predeterminada" se cortaba detrás del saldo con nombres largos; ahora va debajo del nombre, junto al tipo de cuenta. |
 | CTA-04 | ✅ Pasa (confirmado en la ronda 2) | La insignia se queda en la primera cuenta al crear las demás. |
 | CTA-06 | ✅ Pasa | Editar el saldo inicial (2.500.000 → 2.600.000). |
@@ -405,8 +430,6 @@ Hecha con la lista de pruebas anterior de `DEPLOYMENT.md`; aquí cada punto se a
 | MOV-04, MOV-10, MOV-11 | ✅ Pasa | Filtro por tipo, búsqueda "almuerzo" y "Limpiar". |
 | MOV-17 | ✅ Pasa | Editar el gasto a $ 48.500; el saldo se ajusta. |
 | MOV-21, MOV-22 | ✅ Pasa | El botón **CSV** descarga el archivo; abre bien en Excel con `;` y tildes. Después se corrigió la columna Origen (D-4): repetir MOV-22 para verlo. |
-| AUTH-01               | ❌ Falló       | Al intentar ingresar con los campos vacio, solo parece un mensaje que indica que el campo usuario o el campo contrasena sta vacio y dice "Completa este campo". Pero no especifica algo como "Ingresa usuario" o "Ingresa contrasena"                                                                                                                                                    |
-| MOV-20                      | ❌ Falló              | La opcion de Limpiar los filtros no aprece en la vista de Celular                                                                                                                                                                                                                                                                                                                                                                                          |
 
 ### Ronda 2 — 2026-12-14 (Mac)
 
@@ -417,3 +440,11 @@ AUTH-01, AUTH-10 y AUTH-14, y Cuentas completo (CTA-01 a 14). Se confirmaron CTA
 |---|---|---|
 | AUTH-01 | ❌ Falló → 🔧 corregido, **volver a probar** | Con los campos vacíos salía el aviso del navegador "Completa este campo" en vez de los mensajes propios. Ahora el formulario valida antes de enviar y muestra "Ingresa tu usuario" / "Ingresa tu contraseña" bajo cada campo. |
 | AUTH-10, AUTH-14 | ⬜ Pendientes | Límite de intentos y cambio de contraseña por script. |
+
+### Ronda 3 — 2026-12-14 (Mac)
+
+La Fase 3 pasó de 24 a 41 casos aprobados (Registrar y Movimientos), según las marcas `[x]` del commit `0517223`.
+
+| Caso | Resultado | Nota |
+|---|---|---|
+| MOV-20 | ❌ Falló → ⚠️ **por aclarar** | "La opción de Limpiar los filtros no aparece en la vista de celular". En el código el botón no se oculta en celular: aparece (al final de la segunda fila de filtros, después de "Monto máx.") cuando hay algún filtro activo **distinto del rango de fechas**, porque "Limpiar" conserva las fechas (MOV-11). Falta saber qué filtros tenías activos cuando no apareció. |
