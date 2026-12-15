@@ -1,7 +1,7 @@
 # Guía de instalación y despliegue — Mis Finanzas
 
 > Cómo ejecutar la app en tu computador (escrita para **macOS**) y, más adelante, publicarla en Vercel + Neon.
-> Última revisión: 2026-12-14. Ver también el [plan de desarrollo](DEVELOPMENT_PLAN.md) y el [plan de pruebas](PLAN_DE_PRUEBAS.md).
+> Última revisión: 2026-12-15. Ver también la [arquitectura](ARCHITECTURE.md), el [plan de desarrollo](DEVELOPMENT_PLAN.md) y el [plan de pruebas](PLAN_DE_PRUEBAS.md).
 
 ## Índice
 

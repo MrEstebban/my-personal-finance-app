@@ -317,38 +317,8 @@ next-themes/Recharts; `'unsafe-eval'` solo en desarrollo), `X-Frame-Options: DEN
 
 ## 7. Estructura del código y convenciones
 
-```
-prisma/                 schema.prisma (comentado), migrations/
-prisma.config.ts        config de Prisma 7 (URL y shadow DB desde .env)
-scripts/                create-user.ts (+ scripts de Telegram pendientes)
-src/
-  proxy.ts              barrera de cookie (D-3)
-  app/
-    layout.tsx          raíz: fuentes, ThemeProvider, Toaster, TooltipProvider
-    page.tsx            redirige a /resumen
-    (auth)/             layout de login, /login, /login/2fa
-    (app)/              zona privada; layout.tsx valida sesión y monta navegación + QuickAdd
-      cuentas/ movimientos/ cajitas/ fondos/ (cdts/ inversiones/ resumen/ tableros/ configuracion/ pendientes)
-    api/telegram/webhook/route.ts · api/cron/daily/route.ts
-  components/
-    ui/                 shadcn (no editar a mano salvo necesidad)
-    layout/             sidebar, mobile-nav, nav-items (agregar secciones aquí), page-header
-    forms/              Field, MoneyInput, DecimalInput, AccountSelect, CategorySelect, InstitutionSelect
-    charts/             palette.ts, TimeSeriesChart, DonutChart, ChartTooltip/ChartLegend
-    amount.tsx stat-card.tsx empty-state.tsx confirm-action.tsx category-icon.tsx
-  hooks/use-form-action.ts
-  lib/                  env, db, dates, money, finance, crypto, validation, action, action-result, utils
-  modules/<dominio>/
-    domain/             lógica pura + *.test.ts
-    schemas.ts          Zod (cliente y servidor)
-    service.ts          casos de uso (server-only, por userId, transacciones de BD)
-    queries.ts          lecturas para Server Components (server-only)
-    actions.ts          "use server" + authedAction
-    components/         UI del módulo
-  generated/prisma/     cliente Prisma (generado, ignorado por git)
-  test/server-only-stub.ts
-docs/
-```
+La estructura de carpetas, las capas, los módulos y sus dependencias, el flujo de una request y el modelo de datos con
+diagramas están en **[ARCHITECTURE.md](ARCHITECTURE.md)** (se mantiene allí para no tener dos versiones).
 
 **Receta para agregar un módulo/sección nueva:**
 1. Si necesita datos nuevos: cambia `prisma/schema.prisma` → `npm run db:migrate -- --name <cambio>` → `npx prisma generate`.
@@ -1216,11 +1186,25 @@ caché de npm):
 | Paso | Descripción | Estado |
 |---|---|---|
 | 17.1 | `docs/DEVELOPMENT_PLAN.md` (este documento) | ✅ |
-| 17.2 | `docs/ARCHITECTURE.md` (capas, módulos, flujo de una request, diagramas Mermaid, ER) — puede partir de las secciones 6–10 | ⬜ |
+| 17.2 | `docs/ARCHITECTURE.md` (capas, módulos, flujo de una request, diagramas Mermaid, ER) — puede partir de las secciones 6–10 | ✅ (ver detalle abajo) |
 | 17.3 | `docs/DEPLOYMENT.md` (local paso a paso y Vercel + Neon) — puede partir de la sección 5 y la Fase 16 | 🟡 parte local ✅ (macOS); la parte de Vercel + Neon se valida en la Fase 16 |
 | 17.3b | `docs/PLAN_DE_PRUEBAS.md`: 146 casos manuales en navegador de las Fases 0–6 (bloqueados: 2FA/Configuración → Fase 8, operaciones de inversión → Fase 7) | ✅ |
 | 17.4 | `docs/DATA_MODEL.md`, `docs/FINANCIAL_CALCULATIONS.md` (con ejemplos numéricos), `docs/SECURITY.md` (amenazas, 2FA, recuperación si pierdes el celular), `docs/TELEGRAM_BOT.md`, `docs/USER_GUIDE.md`, `docs/DESIGN_SYSTEM.md` (paleta y reglas de gráficas) | ⬜ |
 | 17.5 | `docs/adr/` (una ADR por decisión clave de la sección 6) y `README.md` raíz (hoy es el de la plantilla de Next) | ⬜ |
+
+**Resultado de 17.2 (2026-12-15).** `docs/ARCHITECTURE.md`, escrito a partir del código actual (no solo del plan):
+visión general y principios; **diagrama de contexto** (navegador, Telegram, Vercel Cron, Neon, Claude); **capas** y la regla
+de qué va en `domain`/`schemas`/`queries`/`service`/`actions`; estructura de carpetas actualizada; tabla de módulos y
+**grafo de dependencias real** (sacado de los `import` entre módulos); **5 diagramas de secuencia** (ver una página,
+registrar un movimiento, login con 2FA, mensaje al bot, cron diario); **modelo de datos** en 3 diagramas ER (libro
+contable, productos, el resto) con la tabla de efectos por tipo de movimiento; dinero/fechas/monedas; seguridad;
+pirámide de pruebas y CI; receta para agregar una sección.
+- Los nombres usados (acciones, funciones, tablas, cookies, límites) se revisaron contra el código; una afirmación que no
+  era cierta ("valida que las cuentas estén activas" al crear un movimiento) se corrigió antes de guardar.
+- Los **12 diagramas Mermaid** se validaron con `mermaid` 11 en Chromium (*parse* + *render*): 2 fallaban por un `;` dentro
+  del texto de un mensaje de secuencia (Mermaid lo toma como fin de instrucción) y se corrigieron; se revisaron a ojo el
+  grafo de módulos y el ER del libro.
+- La sección 7 de este plan tenía un árbol de carpetas desactualizado: ahora remite a `ARCHITECTURE.md`.
 
 **Orden recomendado:** 0.5 → 8 → 9 → 5 → 7 → 11 → 12 → 13 → 10 → 14 → 15 → 16 → 17 (la documentación
 de despliegue puede adelantarse si quieres publicar antes).
