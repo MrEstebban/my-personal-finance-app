@@ -235,6 +235,13 @@ JSON con lo que hizo en cada tarea. Sin el encabezado correcto responde 401; sin
 
 Después de un `git pull`: `npm install` (si cambió `package.json`) → `npm run db:deploy` → `npm run dev`.
 
+**CI (GitHub Actions).** Cada `git push` a `main` (y cada pull request) corre `.github/workflows/ci.yml` en GitHub:
+un trabajo con tipos, lint, pruebas unitarias y build, y otro que levanta un Postgres vacío, aplica las migraciones y
+corre las pruebas de integración y la de humo E2E. Se ve en la pestaña **Actions** del repositorio (también se puede
+lanzar a mano con *Run workflow*); si la E2E falla, el reporte de Playwright queda como artefacto descargable por 7 días.
+No usa ningún secreto tuyo: genera unos de prueba en cada corrida. Antes de hacer push, `npm run check` revisa lo mismo
+que el primer trabajo.
+
 ---
 
 ## 6. Problemas frecuentes

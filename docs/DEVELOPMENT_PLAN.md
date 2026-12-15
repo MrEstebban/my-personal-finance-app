@@ -1093,15 +1093,29 @@ glifo del logo de la barra lateral):
   con `<caption>`, etiquetas presentes); en el navegador, el primer Tab muestra "Saltar al contenido" y tras él la
   gráfica recibe el foco con contorno visible y su tooltip.
 
-### Fase 15 — Calidad y CI ⬜
+### Fase 15 — Calidad y CI ✅
 
 | Paso | Descripción | Estado |
 |---|---|---|
 | 15.1 | `npm run build` limpio | ✅ (ver detalle abajo) |
 | 15.2 | Pruebas de integración de servicios contra BD local (liquidación de CDT, snapshots de fondo, trades) | ✅ (ver detalle abajo) |
 | 15.3 | Playwright: humo (login → registrar gasto → aparece en Movimientos y Resumen) | ✅ (ver detalle abajo) |
-| 15.4 | GitHub Actions: typecheck, lint, test, build | ⬜ |
+| 15.4 | GitHub Actions: typecheck, lint, test, build | ✅ (ver detalle abajo) |
 | 15.5 | Configuración de Prettier y formateo inicial | ⬜ |
+
+**Resultado de 15.4 (2026-12-15).** `.github/workflows/ci.yml` (push a `main`, pull requests y manual; cancela corridas
+viejas de la misma rama; permisos de solo lectura; acciones `checkout`/`setup-node`/`upload-artifact` @v7, Node 24 con
+caché de npm):
+- **calidad** (sin BD): `npm ci` → `typecheck` → `lint` → `npm test` → `build` (= `npm run check`).
+- **base-de-datos**: servicio `postgres:17` vacío, secretos de prueba generados con `openssl` en la corrida,
+  `db:deploy` (las 3 migraciones desde cero), `test:integration` (22) y `test:e2e` (instala Chromium con sus
+  dependencias; con `CI` Playwright compila y levanta la app y reintenta 1 vez); si falla, sube `playwright-report/` y
+  `test-results/` como artefacto (7 días). La guardia de "solo base local" deja pasar `localhost` del servicio.
+- Verificación (no se puede correr GitHub Actions desde aquí): `actionlint` 1.7.12 (binario oficial, SHA-256
+  verificado) sin hallazgos; y **simulación local de los dos trabajos** en un clon nuevo **sin `.env`** con `CI=true`:
+  calidad (tipos, lint, 253 pruebas, build) sin variables de BD; base-de-datos contra una instancia nueva y vacía de
+  `prisma dev` con las mismas variables del workflow: 3 migraciones aplicadas, 22 de integración y la E2E pasan. La
+  primera corrida real se verá al hacer push (pestaña *Actions*).
 
 **Resultado de 15.3 (2026-12-15).** Prueba de humo en el navegador con **Playwright 1.66** (`npm run test:e2e`):
 - `playwright.config.ts`: Chromium de escritorio, `es-CO` y hora de Bogotá; por defecto **compila y levanta la app con
