@@ -458,7 +458,7 @@ cuelgan de `User` con `onDelete: Cascade` (las pruebas de integración y E2E lo 
 Resumen (detalle en D-12 y D-26 del plan; en la Fase 17 tendrá su propio documento):
 
 - **Sin registro público**: los usuarios se crean con `npm run user:create`.
-- **Sesión**: token aleatorio en cookie `httpOnly`; en la BD solo su SHA-256; 14 días desde el inicio de sesión (con el uso se extiende la vigencia en la BD, pero la cookie conserva el vencimiento del login, así que en la práctica hay que volver a entrar a los 14 días; ver [SECURITY.md](SECURITY.md)); se puede
+- **Sesión**: token aleatorio en cookie `httpOnly`; en la BD solo su SHA-256; vence a los 14 días **sin usarla** (la BD extiende la vigencia con el uso y `proxy.ts` renueva el vencimiento de la cookie en cada navegación; ver [SECURITY.md](SECURITY.md)); se puede
   cerrar cada sesión desde Configuración.
 - **2FA TOTP** con secreto cifrado (AES-256-GCM, `ENCRYPTION_KEY`), anti-replay y códigos de recuperación hasheados.
 - **Tres barreras**: `proxy.ts` (¿hay cookie?) → `requireUser()` en el layout, en **cada** Server Action autenticada

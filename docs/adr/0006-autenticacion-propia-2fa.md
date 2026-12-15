@@ -14,8 +14,8 @@ el celular. En Vercel cada request puede caer en una instancia distinta (nada en
 
 - **Autenticación propia** (sin NextAuth ni proveedores externos): contraseña con bcrypt (costo 12, comparación contra un
   hash de relleno si el usuario no existe), sesiones en la tabla `Session` con el token **hasheado** (SHA-256) y cookie
-  `fin_session` `httpOnly`/`Secure`/`SameSite=Lax`, de 14 días y revocables (la BD extiende la vigencia con el uso,
-  pero la cookie vence a los 14 días del login: ver [SECURITY.md](../SECURITY.md)).
+  `fin_session` `httpOnly`/`Secure`/`SameSite=Lax`, que vencen a los 14 días sin uso (la BD extiende la vigencia y
+  `proxy.ts` renueva la cookie en cada navegación) y son revocables.
 - **2FA TOTP** con el secreto cifrado (AES-256-GCM, `ENCRYPTION_KEY`), anti-replay con `totpLastStep` y 10 códigos de
   recuperación hasheados. El paso intermedio del login usa una cookie `fin_preauth` firmada (HMAC, 5 minutos).
 - **Límite de intentos en la BD** (`LoginAttempt`): 5 fallos por usuario o 20 por IP en 15 minutos; los intentos quedan

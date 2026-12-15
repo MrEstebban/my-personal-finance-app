@@ -4,10 +4,10 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { randomToken, sha256, sign, unsign } from "@/lib/crypto";
+import { SESSION_COOKIE, SESSION_TTL_MS, sessionCookieOptions } from "./session-cookie";
 
-export const SESSION_COOKIE = "fin_session";
+export { SESSION_COOKIE, SESSION_TTL_DAYS } from "./session-cookie";
 const PREAUTH_COOKIE = "fin_preauth";
-export const SESSION_TTL_DAYS = 14;
 const PREAUTH_TTL_SECONDS = 5 * 60;
 /** Cada cuánto se extiende la expiración de una sesión activa. */
 const TOUCH_INTERVAL_MS = 60 * 60 * 1000;
@@ -44,10 +44,10 @@ export async function clientIp(): Promise<string | null> {
 export async function createSession(userId: string): Promise<void> {
   const token = randomToken();
   const { ip, userAgent } = await requestMeta();
-  const expiresAt = new Date(Date.now() + SESSION_TTL_DAYS * 86_400_000);
+  const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
   await db.session.create({ data: { userId, tokenHash: sha256(token), ip, userAgent, expiresAt } });
   const jar = await cookies();
-  jar.set(SESSION_COOKIE, token, { ...cookieBase, expires: expiresAt });
+  jar.set(SESSION_COOKIE, token, sessionCookieOptions(expiresAt));
   jar.delete(PREAUTH_COOKIE);
 }
 
@@ -72,11 +72,12 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   });
   if (!session || session.expiresAt < new Date()) return null;
 
-  // Expiración deslizante: una sesión usada se mantiene viva.
+  // Expiración deslizante: una sesión usada se mantiene viva. Aquí se extiende en la BD (la fuente de
+  // verdad); la cookie la renueva proxy.ts en cada navegación, porque al renderizar no se pueden escribir cookies.
   if (Date.now() - session.lastSeenAt.getTime() > TOUCH_INTERVAL_MS) {
     await db.session.update({
       where: { id: session.id },
-      data: { lastSeenAt: new Date(), expiresAt: new Date(Date.now() + SESSION_TTL_DAYS * 86_400_000) },
+      data: { lastSeenAt: new Date(), expiresAt: new Date(Date.now() + SESSION_TTL_MS) },
     });
   }
 

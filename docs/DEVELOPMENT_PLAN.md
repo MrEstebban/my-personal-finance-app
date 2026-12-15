@@ -240,8 +240,8 @@ quedar el día 1. Conversión en el borde: `toDbDate` / `fromDbDate` (medianoche
 **D-12. Autenticación propia (sin NextAuth).**
 - Contraseña con bcrypt (costo 12); comparación con hash de relleno si el usuario no existe (no revela usuarios por tiempo).
 - Sesión: token aleatorio en cookie `fin_session` (`httpOnly`, `Secure` en prod, `SameSite=Lax`), guardado
-  **hasheado (SHA-256)** en la tabla `Session`; expira a los 14 días; revocable. *(Nota de 17.4: la BD extiende `expiresAt` con el uso, pero la cookie no se
-  re-emite, así que la sesión dura 14 días desde el login; ver SECURITY.md.)*
+  **hasheado (SHA-256)** en la tabla `Session`; expira a los 14 días **sin uso** (la BD extiende `expiresAt` y `proxy.ts` renueva la cookie en cada navegación `GET`;
+  corregido el 2026-12-15: antes la cookie no se renovaba); revocable.
 - 2FA TOTP: secreto cifrado con **AES-256-GCM** (`ENCRYPTION_KEY`), tolerancia ±30 s, **anti-replay** con
   `totpLastStep`; 10 códigos de recuperación `XXXX-XXXX` guardados como hash.
 - Paso intermedio del login: cookie `fin_preauth` firmada con HMAC (`SESSION_SECRET`), 5 minutos.
@@ -1382,7 +1382,8 @@ de despliegue puede adelantarse si quieres publicar antes).
     (D-4) "Origen" del CSV → `TRANSACTION_SOURCE_LABELS` en `ledger.ts`.
 
 **Encontrados al escribir la documentación (17.4, 2026-12-15) — pendientes de decidir:**
-- *Sesión*: la cookie no se re-emite al extender la sesión; dura 14 días desde el login aunque se use a diario.
+- ~~*Sesión*: la cookie no se re-emite al extender la sesión; dura 14 días desde el login aunque se use a diario.~~
+  **Corregido el 2026-12-15** (`proxy.ts` renueva la cookie en cada navegación `GET`; `session-cookie.ts`).
 - *Seguridad*: ~~`user:create --disable-2fa`/`--reset-password` con un usuario inexistente sigue al flujo de creación;
   activar 2FA no pide la contraseña; cambiar `ENCRYPTION_KEY` con 2FA activo da una pantalla de error al iniciar sesión
   (no un mensaje)~~ **corregidos el 2026-12-15** (el script exige que el usuario exista y `--disable-2fa` cierra

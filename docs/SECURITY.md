@@ -74,7 +74,6 @@ Son decisiones o huecos conocidos, aceptados para una app personal:
 - **La CSP permite scripts en línea** (`'unsafe-inline'`), así que es una segunda línea de defensa débil contra XSS;
   la primera es que React escapa todo lo que se muestra (sección 8).
 - **Bloqueo por usuario**: quien conozca tu usuario puede fallar 5 veces y dejarte sin entrar durante 15 minutos.
-- **La sesión dura 14 días desde el login**, aunque se use a diario (sección 2.3).
 - **Telegram no cifra de extremo a extremo los chats con bots**: lo que el bot responde (saldos, resúmenes) pasa por
   los servidores de Telegram (sección 7.2).
 
@@ -111,12 +110,13 @@ actual no es correcta"; si sale bien: "Contraseña actualizada. Se cerraron tus 
 | Contenido | Token aleatorio de 32 bytes (`randomBytes`, base64url) |
 | En la base | Solo el **SHA-256** del token (`Session.tokenHash`), más IP, navegador (300 caracteres máx.) y fechas |
 | Duración | 14 días (`SESSION_TTL_DAYS`) |
-| Extensión | Si pasó más de 1 hora desde `lastSeenAt`, la base mueve `expiresAt` a "ahora + 14 días" |
+| Extensión | En la base: si pasó más de 1 hora desde `lastSeenAt`, `expiresAt` pasa a "ahora + 14 días". En el navegador: `proxy.ts` vuelve a escribir la cookie con vencimiento "ahora + 14 días" en cada navegación `GET` (`session-cookie.ts`) |
 | Validación | En cada request `requireUser()` busca el hash en la base y revisa que no esté vencida |
 
-**Ojo con la extensión deslizante**: solo se extiende el vencimiento **en la base**. La cookie se escribe una sola vez
-al iniciar sesión con `expires` = 14 días, así que el navegador la borra a los 14 días del login aunque la uses todos
-los días, y toca volver a entrar. (ARCHITECTURE.md y D-12 hablan de extensión deslizante; el efecto real es este.)
+**Expiración deslizante**: la sesión vence a los **14 días sin usarla**, no a los 14 días del login. Las Server Actions
+(`POST`) no renuevan la cookie, para que "Cerrar sesión" (que la borra en un `POST`) no la reviva; y aunque una cookie
+siga en el navegador, la que manda es la base: una sesión cerrada o vencida allí no entra. *(Hasta el 2026-12-15 la
+cookie no se renovaba y la sesión duraba 14 días desde el login.)*
 
 Formas de cerrar sesiones:
 
