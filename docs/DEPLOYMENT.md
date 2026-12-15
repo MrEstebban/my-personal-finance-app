@@ -98,7 +98,7 @@ Abre `.env` y pega los valores:
 | `SESSION_SECRET` | Secreto generado (mínimo 32 caracteres) | Sí |
 | `ENCRYPTION_KEY` | Secreto generado (32 bytes en base64). **No lo cambies** después de activar 2FA | Sí |
 | `APP_URL` | `http://localhost:3000` | Sí |
-| `CRON_SECRET` | Secreto generado | Sí (se usará en la Fase 13) |
+| `CRON_SECRET` | Secreto generado | Sí (protege el cron diario, sección 4.4) |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` | Vacíos por ahora | No |
 | `ANTHROPIC_API_KEY` | Vacío por ahora | No |
 
@@ -197,6 +197,21 @@ Para probar la app paso a paso, sigue el [plan de pruebas](PLAN_DE_PRUEBAS.md).
 Si dice que el bot tiene un webhook registrado, es que ese bot está conectado a una app publicada: usa otro bot de
 pruebas (o `npm run bot:dev -- --force`, que quita el webhook y deja sin bot a esa app hasta volver a registrarlo).
 
+### 4.4 Cron diario en local (opcional)
+
+En Vercel corre solo todos los días a las 6:00 a. m. (hora de Colombia). En local no hay programador: se llama a mano
+con la app corriendo (`npm run dev`) y el `CRON_SECRET` de tu `.env`:
+
+```bash
+source .env   # carga CRON_SECRET en la terminal
+curl -s -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/daily
+```
+
+Hace, en orden: genera los movimientos **recurrentes** vencidos (repetirlo no duplica), envía por Telegram los
+**recordatorios de CDTs** que vencen hoy, en 3 días o ya vencieron (si hay bot y chat vinculado) y **limpia** códigos de
+vinculación, borradores del bot y sesiones vencidas, y los intentos de inicio de sesión de más de 90 días. Responde un
+JSON con lo que hizo en cada tarea. Sin el encabezado correcto responde 401; sin `CRON_SECRET` configurado, 503.
+
 ---
 
 ## 5. Uso diario (resumen de comandos)
@@ -212,6 +227,7 @@ pruebas (o `npm run bot:dev -- --force`, que quita el webhook y deja sin bot a e
 | `npm run build` | Build de producción (lo mismo que hará Vercel) |
 | `npm run bot:dev` | Bot de Telegram en local por long polling (sección 4.3) |
 | `npm run telegram:set-webhook -- [--info | --delete | --url … | --drop-pending]` | Registra, consulta o quita el webhook del bot (producción) |
+| `curl -H "Authorization: Bearer $CRON_SECRET" localhost:3000/api/cron/daily` | Corre el cron diario a mano (sección 4.4) |
 
 Después de un `git pull`: `npm install` (si cambió `package.json`) → `npm run db:deploy` → `npm run dev`.
 
@@ -258,6 +274,7 @@ Después de un `git pull`: `npm install` (si cambió `package.json`) → `npm ru
    ```
    Debe decir `✓ Webhook registrado` y publicar los comandos. `-- --info` muestra el estado (y el último error si
    Telegram no pudo entregar un mensaje); `-- --delete` lo quita.
-9. **Cron** (Fase 13): el cron diario de `vercel.json`.
+9. **Cron** (Fase 13): el cron diario de `vercel.json` (paso 13.2) llama a `/api/cron/daily` con el `CRON_SECRET` de
+   Vercel. Para probarlo: `curl -H "Authorization: Bearer <CRON_SECRET de Vercel>" https://<tu-proyecto>.vercel.app/api/cron/daily`.
 
 Neon guarda historial para restaurar la base (*point-in-time restore*) según tu plan.

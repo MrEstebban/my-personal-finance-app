@@ -329,7 +329,7 @@ src/
     (auth)/             layout de login, /login, /login/2fa
     (app)/              zona privada; layout.tsx valida sesión y monta navegación + QuickAdd
       cuentas/ movimientos/ cajitas/ fondos/ (cdts/ inversiones/ resumen/ tableros/ configuracion/ pendientes)
-    api/telegram/webhook/route.ts   (api/cron/daily pendiente)
+    api/telegram/webhook/route.ts · api/cron/daily/route.ts
   components/
     ui/                 shadcn (no editar a mano salvo necesidad)
     layout/             sidebar, mobile-nav, nav-items (agregar secciones aquí), page-header
@@ -990,8 +990,22 @@ pueda ver; 10.2 y 10.3 agregan secciones y 10.4 deja la página final.
 
 | Paso | Descripción | Estado |
 |---|---|---|
-| 13.1 | `src/app/api/cron/daily/route.ts` (Bearer `CRON_SECRET`): `runDueRecurring` + `sendCdtReminders` + limpieza de borradores/códigos vencidos | ⬜ |
+| 13.1 | `src/app/api/cron/daily/route.ts` (Bearer `CRON_SECRET`): `runDueRecurring` + `sendCdtReminders` + limpieza de borradores/códigos vencidos | ✅ (ver detalle abajo) |
 | 13.2 | `vercel.json` con el cron `0 11 * * *` | ⬜ |
+
+**Resultado de 13.1 (2026-12-15).** `GET /api/cron/daily` (`src/app/api/cron/daily/route.ts`):
+- Autorización `Authorization: Bearer CRON_SECRET` comparada en tiempo constante (`modules/cron/auth.ts`, 3 pruebas);
+  sin `CRON_SECRET` responde 503 y nunca corre. Ruta ya pública en el proxy; `maxDuration` 60 s.
+- `modules/cron/daily.ts` → `runDailyJobs(today)`: (1) `runDueRecurring` para todos los usuarios, (2) `sendCdtReminders`
+  (no hace nada sin bot), (3) limpieza: `cleanupTelegramData` (códigos y borradores vencidos) y el nuevo
+  `auth/cleanup.ts` (sesiones vencidas e intentos de inicio de sesión de más de 90 días; los recientes siguen como
+  auditoría en Seguridad). Cada tarea aislada: si una falla se registra en el log y las demás corren; la respuesta es
+  un JSON por tarea y 500 si alguna falló (visible en los logs de Vercel).
+- Los recordatorios de CDT no guardan estado: si Vercel llamara dos veces el mismo día, llegarían dos veces (aceptado).
+- Verificación: tipos, lint, 250 pruebas, build; con `next start`: sin encabezado / secreto malo → 401, POST → 405,
+  correcto → 200; con datos vencidos sembrados la limpieza borró exactamente 1 código, 1 borrador, 1 sesión y 1 intento
+  de hace 100 días (el de hace 10 días se conservó); segunda corrida → todo en 0. `DEPLOYMENT.md` sección 4.4 (cómo
+  llamarlo en local) y paso 9 de Vercel.
 
 ### Fase 14 — Pulido UX y PWA ⬜
 

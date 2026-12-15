@@ -1,6 +1,6 @@
 # Plan de pruebas en el navegador — Mis Finanzas
 
-> Pruebas manuales de todo lo construido en las **Fases 0 a 12** del [plan de desarrollo](DEVELOPMENT_PLAN.md)
+> Pruebas manuales de todo lo construido en las **Fases 0 a 13** del [plan de desarrollo](DEVELOPMENT_PLAN.md)
 > (sección 11). Las etiquetas, mensajes y reglas de este documento se verificaron contra el código el 2026-12-14.
 > Para instalar y arrancar la app, sigue [DEPLOYMENT.md](DEPLOYMENT.md).
 
@@ -22,9 +22,10 @@
 14. [Fase 10 — Tableros](#14-fase-10--tableros)
 15. [Fase 11 — Recurrentes](#15-fase-11--recurrentes)
 16. [Fase 12 — Telegram](#16-fase-12--telegram)
-17. [Pruebas transversales](#17-pruebas-transversales)
-18. [Resumen por fase](#18-resumen-por-fase)
-19. [Registro de resultados](#19-registro-de-resultados)
+17. [Fase 13 — Cron diario](#17-fase-13--cron-diario)
+18. [Pruebas transversales](#18-pruebas-transversales)
+19. [Resumen por fase](#19-resumen-por-fase)
+20. [Registro de resultados](#20-registro-de-resultados)
 
 ---
 
@@ -44,7 +45,7 @@
 - **H** = la fecha de hoy. **H−60** = hace 60 días, etc.
 - Los montos en pesos se muestran sin decimales y con punto de miles (`$ 2.500.000`).
 - Los mensajes de confirmación aparecen como avisos (toasts) arriba en el centro.
-- Marca `[x]` cuando el caso pase. Si falla, anota el ID y repórtalo (sección 3) y regístralo en la sección 19.
+- Marca `[x]` cuando el caso pase. Si falla, anota el ID y repórtalo (sección 3) y regístralo en la sección 20.
 
 ---
 
@@ -438,7 +439,21 @@ Necesitas un bot de pruebas y `npm run bot:dev` corriendo (ver [DEPLOYMENT.md](D
 
 ---
 
-## 17. Pruebas transversales
+## 17. Fase 13 — Cron diario
+
+Con `npm run dev` corriendo. En otra terminal: `source .env` (carga `CRON_SECRET`). Ver
+[DEPLOYMENT.md](DEPLOYMENT.md), sección 4.4.
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| CRON-01 | [ ] | `curl -s -w " %{http_code}" localhost:3000/api/cron/daily` (sin encabezado) y con `-H "Authorization: Bearer otro"`. | `{"ok":false,"error":"No autorizado"} 401` en ambos. |
+| CRON-02 | [ ] | Crear o editar una regla la pone al día en el acto, así que hay que simular el paso del tiempo: `npm run db:studio` → tabla **RecurringRule** → en una regla activa cambiar `nextDate` a una fecha pasada sin movimiento de esa regla (p. ej. hace 3 días) → guardar. Correr `curl -s -H "Authorization: Bearer $CRON_SECRET" localhost:3000/api/cron/daily` dos veces. | 1.ª: `"ok":true` y `recurring.data.created` ≥ 1; el movimiento aparece en Movimientos con origen "Automático" y la próxima fecha de la regla avanzó. 2.ª: `created` 0 (no duplica). |
+| CRON-03 | [ ] | Con el bot vinculado (`npm run bot:dev` no es necesario) y un CDT activo que venza hoy, en 3 días o ya vencido: correr el cron. | Llega "🔔 Recordatorio de CDTs" con el CDT en el bloque que corresponde y el enlace a /cdts. `cdtReminders.data.messagesSent` 1. |
+| CRON-04 | [ ] | Generar un código de vinculación en Configuración → Telegram, esperar a que venza (10 min) y correr el cron. | `cleanup.data.expiredCodes` ≥ 1. |
+
+---
+
+## 18. Pruebas transversales
 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
@@ -458,7 +473,7 @@ Necesitas un bot de pruebas y `npm run bot:dev` corriendo (ver [DEPLOYMENT.md](D
 
 ---
 
-## 18. Resumen por fase
+## 19. Resumen por fase
 
 | Fase | Sección | Casos | Bloqueados | Estado |
 |---|---|---|---|---|
@@ -475,8 +490,9 @@ Necesitas un bot de pruebas y `npm run bot:dev` corriendo (ver [DEPLOYMENT.md](D
 | 10 — Tableros | 14 | 20 | 0 | ⬜ Pendiente |
 | 11 — Recurrentes | 15 | 11 | 0 | ⬜ Pendiente |
 | 12 — Telegram | 16 | 12 | 0 | ⬜ Pendiente |
-| Transversales | 17 | 13 | 0 | ⬜ Pendiente |
-| **Total** | | **236** | **0** | **65 pasan** |
+| 13 — Cron diario | 17 | 4 | 0 | ⬜ Pendiente |
+| Transversales | 18 | 13 | 0 | ⬜ Pendiente |
+| **Total** | | **240** | **0** | **65 pasan** |
 
 
 ### Discrepancias detectadas al escribir este plan (posibles bugs, sin corregir)
@@ -490,7 +506,7 @@ Necesitas un bot de pruebas y `npm run bot:dev` corriendo (ver [DEPLOYMENT.md](D
 
 ---
 
-## 19. Registro de resultados
+## 20. Registro de resultados
 
 ### Ronda 1 — 2026-12-14 (Mac, escritorio y celular)
 
