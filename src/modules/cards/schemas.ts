@@ -1,0 +1,116 @@
+import { z } from "zod";
+import { isoDate, optionalId, optionalText, positiveMoney, money, requiredId } from "@/lib/validation";
+import { MAX_DUE_DAYS_AFTER_CLOSING, validateCycleRule } from "./domain/cycle";
+
+/**
+ * Fecha límite: `DAY` = día fijo del mes (1–31); `DAYS_AFTER` = N días después del corte (1–60).
+ * En la BD se guarda como `dueDay` o `dueDaysAfterClosing` (exactamente uno).
+ */
+export const DUE_MODES = ["DAY", "DAYS_AFTER"] as const;
+
+const day = (message: string) => z.coerce.number({ error: message }).int(message).min(1, message).max(31, message);
+
+const cycleFields = {
+  closingDay: day("El día de corte debe estar entre 1 y 31"),
+  dueMode: z.enum(DUE_MODES).default("DAYS_AFTER"),
+  dueValue: z.coerce
+    .number({ error: "Escribe la fecha límite de pago" })
+    .int("Usa un número entero")
+    .min(1, "Mínimo 1")
+    .max(MAX_DUE_DAYS_AFTER_CLOSING, `Máximo ${MAX_DUE_DAYS_AFTER_CLOSING}`),
+};
+
+type CycleFields = { closingDay: number; dueMode: (typeof DUE_MODES)[number]; dueValue: number };
+
+/** Convierte los campos del formulario en columnas de `CardCycle`. */
+export function cycleColumns(v: CycleFields) {
+  return {
+    closingDay: v.closingDay,
+    dueDay: v.dueMode === "DAY" ? v.dueValue : null,
+    dueDaysAfterClosing: v.dueMode === "DAYS_AFTER" ? v.dueValue : null,
+  };
+}
+
+function refineCycle(v: CycleFields, ctx: z.RefinementCtx) {
+  // El día de corte ya lo valida zod; aquí queda la fecha límite (p. ej. día fijo 32).
+  const message = validateCycleRule(cycleColumns(v));
+  if (message) ctx.addIssue({ code: "custom", path: ["dueValue"], message });
+}
+
+const last4 = z
+  .string()
+  .trim()
+  .nullish()
+  .transform((v) => (v ? v : null))
+  .refine((v) => v === null || /^\d{4}$/.test(v), "Escribe solo los últimos 4 dígitos (4 números)");
+
+const commonFields = {
+  name: z.string().trim().min(1, "Ponle un nombre").max(60),
+  network: z.enum(["VISA", "MASTERCARD", "AMEX", "OTHER"]).default("OTHER"),
+  last4,
+  institutionId: optionalId,
+};
+
+const optionalLimit = positiveMoney.nullish().transform((v) => v ?? null);
+
+/** Nueva tarjeta: de crédito (con su cuenta de deuda y su ciclo) o de débito (ligada a una cuenta). */
+export const createCardInput = z.discriminatedUnion("kind", [
+  z
+    .object({
+      kind: z.literal("CREDIT"),
+      ...commonFields,
+      creditLimit: optionalLimit,
+      /** Deuda que ya tiene la tarjeta al empezar a registrarla (0 si está en cero). */
+      currentDebt: money.min(0, "La deuda no puede ser negativa").default(0),
+      /** Desde cuándo se registra (saldo inicial y primera regla del ciclo). */
+      startDate: isoDate,
+      ...cycleFields,
+    })
+    .superRefine(refineCycle),
+  z.object({
+    kind: z.literal("DEBIT"),
+    ...commonFields,
+    accountId: requiredId("Elige la cuenta que debita"),
+  }),
+]);
+export type CreateCardInput = z.input<typeof createCardInput>;
+
+export const updateCardInput = z.object({
+  id: z.string(),
+  ...commonFields,
+  /** Solo crédito (se ignora en débito). */
+  creditLimit: optionalLimit,
+  /** Solo débito (se ignora en crédito). */
+  accountId: optionalId,
+});
+export type UpdateCardInput = z.input<typeof updateCardInput>;
+
+/** Nueva regla del ciclo de facturación ("aplica desde"); con la misma fecha, reemplaza la existente. */
+export const cardCycleInput = z
+  .object({
+    cardId: z.string(),
+    effectiveFrom: isoDate,
+    ...cycleFields,
+  })
+  .superRefine(refineCycle);
+export type CardCycleInput = z.input<typeof cardCycleInput>;
+
+export const CARD_CHARGE_KINDS = ["INTEREST", "HANDLING_FEE", "OTHER_FEE", "REFUND"] as const;
+export type CardChargeKind = (typeof CARD_CHARGE_KINDS)[number];
+
+export const CARD_CHARGE_LABELS: Record<CardChargeKind, string> = {
+  INTEREST: "Intereses",
+  HANDLING_FEE: "Cuota de manejo",
+  OTHER_FEE: "Otro cargo del banco",
+  REFUND: "Devolución o reverso",
+};
+
+/** Cargo del banco (intereses, cuota de manejo: `FEE`) o devolución (`INCOME`) en una tarjeta de crédito. */
+export const cardChargeInput = z.object({
+  cardId: z.string(),
+  kind: z.enum(CARD_CHARGE_KINDS),
+  amount: positiveMoney,
+  date: isoDate,
+  note: optionalText(300),
+});
+export type CardChargeInput = z.input<typeof cardChargeInput>;

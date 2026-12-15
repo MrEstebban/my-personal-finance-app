@@ -1320,7 +1320,7 @@ el cron y el bot de Telegram.
 | 18.0 | **Decisiones y ADR**: confirmar con el usuario la tabla de arriba; `docs/adr/0016-tarjetas-en-el-libro-contable.md` (contexto, decisión, alternativas: cuenta aparte vs. "medio de pago" puro, gasto al comprar vs. al pagar); D-27 a D-30 en la sección 6; requisito 13 cerrado en la sección 3; índice de `docs/adr/README.md` | ✅ (ver detalle abajo) |
 | 18.1 | **Modelo de datos y migración**: `AccountType.CREDIT_CARD`; enums `CardKind` (`CREDIT`, `DEBIT`), `CardNetwork` (`VISA`, `MASTERCARD`, `AMEX`, `OTHER`), `CardPaymentKind` (`MINIMUM`, `STATEMENT_TOTAL`, `FULL_BALANCE`, `PARTIAL`); tablas `Card` (userId, kind, name, network, last4?, institutionId?, accountId: la cuenta `CREDIT_CARD` propia o la cuenta de banco/billetera que debita, creditLimit?, archived), `CardCycle` (cardId, effectiveFrom, closingDay 1–31, dueDay? o dueDaysAfterClosing?), `CardStatement` (cardId, periodStart, closingDate, dueDate, statementBalance, minimumPayment?, source `SYSTEM`/`WEB`), `CardPayment` (transactionId único, statementId?, kind); `Transaction.cardId` (`SetNull`); índices y `onDelete: Cascade` desde `User`. `ledger.ts`: etiqueta y ruta del tipo nuevo (no entra en `BASIC_ACCOUNT_TYPES`). Verificación: `npm run db:migrate`, `prisma validate`, tipos y pruebas existentes | ✅ (ver detalle abajo) |
 | 18.2 | **Dominio puro con pruebas** (`modules/cards/domain/`): fecha de corte de un mes (días 29–31 en meses cortos → último día), ciclo vigente según historial, a qué periodo pertenece una compra, fecha límite (día fijo o N días después del corte, cruce de mes y año), saldo facturado y deuda del periodo en curso, cupo disponible, montos de cada tipo de pago, estado del extracto a partir de los pagos (incluido "vencido" y "mínimo no cubierto") y validaciones (abono > 0 y ≤ deuda; aviso si es menor al mínimo). Meta: ≥ 30 pruebas | ✅ (ver detalle abajo) |
-| 18.3 | **Servicio de tarjetas y ciclos**: crear tarjeta (crédito: crea su cuenta `CREDIT_CARD`, el ciclo inicial y la deuda inicial opcional como saldo de apertura; débito: valida que la cuenta sea banco o billetera), editar, archivar y borrar (solo sin movimientos); **cambiar fechas de corte** con "aplica desde" (recalcula solo el extracto abierto); cargos del banco (intereses y cuota de manejo como `FEE`) y devoluciones. Queries `listCards`, `getCardDetail`. `schemas.ts` + `actions.ts` con `authedAction`. Pruebas de integración (`cards/cards.int.test.ts`) | ⬜ |
+| 18.3 | **Servicio de tarjetas y ciclos**: crear tarjeta (crédito: crea su cuenta `CREDIT_CARD`, el ciclo inicial y la deuda inicial opcional como saldo de apertura; débito: valida que la cuenta sea banco o billetera), editar, archivar y borrar (solo sin movimientos); **cambiar fechas de corte** con "aplica desde" (recalcula solo el extracto abierto); cargos del banco (intereses y cuota de manejo como `FEE`) y devoluciones. Queries `listCards`, `getCardDetail`. `schemas.ts` + `actions.ts` con `authedAction`. Pruebas de integración (`cards/cards.int.test.ts`) | ✅ |
 | 18.4 | **Extractos y pagos**: `closeStatement` (crea o actualiza el extracto de un periodo con el saldo al corte; idempotente), registrar los datos del extracto del banco (saldo y pago mínimo), **`payCard`** (*Pago mínimo*, *Pago total* del extracto, *Pago total* de la deuda o *Abono*, desde una cuenta y en una fecha → `TRANSFER` + `CardPayment` en una sola transacción de BD), deshacer un pago; una transferencia normal hacia la tarjeta hecha desde Movimientos se toma como abono al extracto abierto. Contrato `getCardsOverview(userId)` para Resumen. Pruebas de integración: compra → corte → mínimo → abono → total; cambio de fecha de corte; tarjeta de débito sin pasivo; nada a medias si algo falla | ⬜ |
 | 18.5 | **Pantalla Tarjetas** (`/tarjetas`, en `NAV_ITEMS` después de Cuentas): tarjetas de crédito con deuda, cupo disponible (barra), próximo corte, fecha límite, pago mínimo y estado (texto + ícono, no solo color); tarjetas de débito con su cuenta y el gasto del mes. Diálogos: *Nueva tarjeta*, *Editar*, *Fechas de corte* (con "aplica desde" y el historial), *Registrar extracto*, **Pagar tarjeta** (opciones *Pago mínimo* / *Pago total* / *Abono* con montos prellenados, cuenta de origen y fecha), *Cargo del banco*. Detalle `/tarjetas/[id]`: extractos con su estado, movimientos del periodo y gráfica de la deuda por mes con "Ver como tabla" | ⬜ |
 | 18.6 | **Integración con lo existente**: formulario *Registrar* con "Pagar con" (cuenta o tarjeta: la de débito usa su cuenta y guarda `cardId`; la de crédito usa su cuenta `CREDIT_CARD`); Movimientos (filtro "Tarjeta", insignia en la fila, columna "Tarjeta" en el CSV); Cuentas (las tarjetas de crédito como deudas, enlazadas a su pantalla); Recurrentes (suscripciones cargadas a una tarjeta de crédito); validaciones del servicio de movimientos para el tipo nuevo; cuadrar saldo de una tarjeta | ⬜ |
@@ -1379,6 +1379,30 @@ una columna opcional; no toca datos existentes):
 - `labels.ts`: etiquetas en español de tipo de tarjeta, franquicia, tipo de pago y estado del extracto.
 - Las pruebas detectan errores: con "vencido el mismo día límite" o sin cortar por el historial fallan 4 (se restauró).
 - Verificación: tipos, lint, formato y 316 pruebas unitarias.
+
+**Resultado de 18.3 (2026-12-15).** Servicio de tarjetas en `src/modules/cards/` (`schemas.ts`, `service.ts`,
+`queries.ts`, `actions.ts`):
+- **Crear**: crédito → en una transacción crea la cuenta `CREDIT_CARD` (saldo de apertura = −deuda inicial, fecha de
+  apertura = "registrada desde", COP), la ficha y la primera regla del ciclo; débito → solo la ficha, ligada a una cuenta
+  de banco o billetera activa. El nombre no se repite entre tarjetas activas (sin mayúsculas ni tildes:
+  `normalizeText` pasó a `src/lib/text.ts` y `telegram/matching.ts` la re-exporta).
+- **Ciclo**: en el formulario, día de corte + "día fijo" o "N días después" (`dueMode`/`dueValue`, validado con
+  `validateCycleRule`). `setCardCycle` agrega o reemplaza la regla de una fecha "aplica desde"; no puede aplicar antes
+  del inicio de la tarjeta ni en o antes del último extracto cerrado (los extractos cerrados no se recalculan; el
+  periodo abierto se deriva del historial). `deleteCardCycle` no borra la única ni la primera regla, ni una que ya
+  cerró extractos.
+- **Cargos del banco** (`recordCardCharge`, solo crédito, no archivada, sin fecha futura): intereses, cuota de manejo y
+  otros cargos → `FEE` sin categoría; devolución o reverso → `INCOME` en "Reembolsos". Todos llevan `cardId` y una nota
+  por defecto ("Intereses · Visa Oro").
+- **Editar** (crédito: renombra su cuenta y cambia la entidad; débito: puede cambiar de cuenta), **archivar** (la de
+  crédito archiva su cuenta; reactivar revisa el nombre) y **borrar** solo sin movimientos (la de crédito con su cuenta;
+  la de débito deja la cuenta).
+- Queries: `listCards` (deuda, saldo a favor, cupo disponible y % usado, regla vigente, periodo abierto y último extracto
+  con su estado; débito: gasto del mes hecho con ella) y `getCardDetail` (más historial del ciclo, extractos y
+  movimientos: los de la cuenta para crédito, los de `cardId` para débito con `listCardTransactions`).
+- `cards/cards.int.test.ts`: **13 pruebas** contra la BD. Detectan errores: sin archivar la cuenta o permitiendo una
+  regla el mismo día de un corte cerrado fallan 3 (se restauró).
+- Verificación: `npm run check` (tipos, lint, formato, unitarias, build) y `npm run test:integration` (45 pruebas).
 
 *Aceptación de la fase:* se puede crear una tarjeta de crédito y una de débito, registrar compras con cada una (web y
 Telegram), cambiar las fechas de corte, ver el extracto del periodo y pagar con mínimo, total o abono; la deuda aparece

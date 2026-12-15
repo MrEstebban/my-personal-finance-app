@@ -3,6 +3,7 @@
  * usuario. Puro: recibe listas ya cargadas, no toca la BD.
  * Insensible a mayúsculas y tildes ("Educacion" = "Educación").
  */
+import { normalizeText } from "@/lib/text";
 
 export type CategoryKindValue = "INCOME" | "EXPENSE";
 
@@ -22,14 +23,8 @@ export type AccountMatch<A extends MatchableAccount> = {
   hintUnmatched: boolean;
 };
 
-export function normalizeText(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-}
+// Vive en lib/text.ts (también la usan las tarjetas); se re-exporta por compatibilidad.
+export { normalizeText };
 
 function words(value: string): string[] {
   return normalizeText(value).split(" ").filter(Boolean);

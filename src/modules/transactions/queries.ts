@@ -157,6 +157,17 @@ export async function listAccountTransactions(userId: string, accountId: string,
   return rows.map(toRow);
 }
 
+/** Movimientos hechos con una tarjeta (`Transaction.cardId`), del más reciente al más antiguo. */
+export async function listCardTransactions(userId: string, cardId: string, take = 100) {
+  const rows = await db.transaction.findMany({
+    where: { userId, cardId },
+    select: rowSelect,
+    orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+    take,
+  });
+  return rows.map(toRow);
+}
+
 export async function getTransaction(userId: string, id: string) {
   const t = await db.transaction.findFirst({ where: { id, userId } });
   if (!t) return null;
