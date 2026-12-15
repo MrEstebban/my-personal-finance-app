@@ -1030,10 +1030,29 @@ contra la documentación actual de Vercel:
 
 | Paso | Descripción | Estado |
 |---|---|---|
-| 14.1 | `loading.tsx`, `error.tsx` y `not-found.tsx` en la zona privada | ⬜ |
+| 14.1 | `loading.tsx`, `error.tsx` y `not-found.tsx` en la zona privada | ✅ (ver detalle abajo) |
 | 14.2 | Manifest PWA (`app/manifest.ts`), íconos con la marca, `apple-icon` | ⬜ |
 | 14.3 | Revisión responsive en celular de todas las pantallas y en modo oscuro | ⬜ |
 | 14.4 | Accesibilidad: foco, etiquetas, contraste; tabla alternativa en gráficas clave | ✅ (ver detalle abajo) |
+
+**Resultado de 14.1 (2026-12-15).** Estados de carga, error y 404 (según la guía de Next 16: `error.tsx` recibe
+`retry()` y `error: unknown`):
+- `(app)/loading.tsx`: esqueleto (título, 4 tarjetas, 2 paneles) con `role="status"` y "Cargando…" para lectores de
+  pantalla; la barra lateral y el encabezado siguen visibles mientras la página consulta la BD.
+- `(app)/error.tsx` → `components/error-fallback.tsx`: "Algo salió mal", **Reintentar** (`retry`), "Ir al resumen" y el
+  **código del error** (`digest`, para buscarlo en los logs de Vercel; en producción Next no envía el mensaje real).
+- `app/error.tsx`: `(app)/error.tsx` no atrapa errores de su propio layout (p. ej. la BD caída al validar la sesión);
+  este sí, con la misma pantalla. `app/global-error.tsx`: último recurso (errores del layout raíz), mínimo y en español.
+- `(app)/not-found.tsx` → `components/not-found-state.tsx`: "No encontramos esta página" (cajita o fondo inexistente).
+  **`(app)/[...ruta]/page.tsx`** llama `notFound()` para que una URL desconocida muestre el 404 dentro de la app, con la
+  navegación (sin ella caía en el 404 raíz, sin barra lateral); las rutas concretas tienen prioridad. `app/not-found.tsx`
+  queda como respaldo. Sin sesión, una URL desconocida redirige al login (proxy), como antes.
+- Nota: con `loading.tsx` la respuesta empieza a enviarse antes de saber si la página existe, así que un 404 responde con
+  estado HTTP 200 (Next lo documenta así); no importa aquí porque la app es privada y ya lleva `noindex`.
+- Verificación: tipos, lint, 253 pruebas, build; con `next start` y una página temporal que fallaba a propósito (ya
+  borrada): se ve "Cargando…", luego "Algo salió mal" con el código y **sin** el mensaje interno; `/cajitas/no-existe`,
+  `/esto-no-existe` y `/a/b/c` muestran el 404 con la barra lateral. Los avisos "Minified React error #441" de la consola
+  en ese caso son el error genérico que React crea en producción en lugar del mensaje del servidor (esperado).
 
 **Resultado de 14.4 (2026-12-15).** Revisión de accesibilidad:
 - **Contraste** (medido con la fórmula WCAG sobre los tokens de `globals.css`, claro y oscuro): todo el texto pasa 4,5:1

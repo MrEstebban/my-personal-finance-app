@@ -470,6 +470,9 @@ Con `npm run dev` corriendo. En otra terminal: `source .env` (carga `CRON_SECRET
 | TRV-11 | [ ] | En cualquier pantalla, recargar y presionar Tab una vez; luego Enter. Seguir con Tab. | Aparece "Saltar al contenido" arriba a la izquierda; con Enter el foco pasa al contenido (sin recorrer el menú). Cada elemento con foco tiene un contorno morado visible (en la barra lateral, azul claro) y no queda tapado por el header ni la barra inferior. |
 | TRV-12 | [ ] | En Resumen, una cajita y un fondo: "Ver como tabla" bajo cada gráfica. Con Tab sobre una gráfica, usar las flechas. | La tabla muestra mes a mes los mismos valores de la gráfica (en %, si es una tasa; en US$, si la cuenta es en dólares). Las flechas recorren los puntos y muestran el tooltip. |
 | TRV-13 | [ ] | Con lector de pantalla (VoiceOver: Cmd+F5): Movimientos (buscador, Entidad, Origen, atajos de fecha) y Configuración → Categorías → editar (íconos). | Cada control se anuncia con su nombre ("Buscar movimientos", "Entidad", "Origen"; el atajo activo como "seleccionado"); los íconos se anuncian en español ("Comida", "Mercado"…). El botón de cerrar los diálogos dice "Cerrar". |
+| TRV-14 | [ ] | Con sesión, abrir `/esto-no-existe`, `/cajitas/abc` y `/fondos/abc`. | "No encontramos esta página" con la barra lateral visible y el botón "Ir al resumen". |
+| TRV-15 | [ ] | Navegar entre secciones con la red lenta (DevTools → Network → "Slow 4G"). | Mientras carga se ve el esqueleto gris en el contenido (la barra lateral no desaparece). |
+| TRV-16 | [ ] | Con la app abierta, detener la base (Ctrl+C en la terminal de `npm run db:dev`) y entrar a otra sección. Volver a levantarla y tocar "Reintentar". | "Algo salió mal" en español con "Reintentar", "Ir al resumen" y un "Código del error"; no aparecen detalles técnicos. Con la base arriba, "Reintentar" carga la página. |
 
 ---
 
@@ -491,8 +494,8 @@ Con `npm run dev` corriendo. En otra terminal: `source .env` (carga `CRON_SECRET
 | 11 — Recurrentes | 15 | 11 | 0 | ⬜ Pendiente |
 | 12 — Telegram | 16 | 12 | 0 | ⬜ Pendiente |
 | 13 — Cron diario | 17 | 4 | 0 | ⬜ Pendiente |
-| Transversales | 18 | 13 | 0 | ⬜ Pendiente |
-| **Total** | | **240** | **0** | **65 pasan** |
+| Transversales | 18 | 16 | 0 | ⬜ Pendiente |
+| **Total** | | **243** | **0** | **65 pasan** |
 
 
 ### Discrepancias detectadas al escribir este plan (posibles bugs, sin corregir)
