@@ -1,36 +1,85 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Mis Finanzas
 
-## Getting Started
+[![CI](https://github.com/MrEstebban/my-personal-finance-app/actions/workflows/ci.yml/badge.svg)](https://github.com/MrEstebban/my-personal-finance-app/actions/workflows/ci.yml)
 
-First, run the development server:
+App web personal para llevar las finanzas en Colombia: ingresos y gastos, cuentas, cajitas, CDTs, fondos de inversión
+colectiva e inversiones en bolsa, con tableros, un bot de Telegram y acceso protegido con verificación en dos pasos.
+Pesos (COP) y dólares (USD), en español.
+
+## Qué hace
+
+- **Resumen del mes**: ingresos, gastos, ahorro, tasa de ahorro, patrimonio, gastos por categoría, evolución del
+  patrimonio, próximos vencimientos de CDT, metas de las cajitas y últimos movimientos.
+- **Movimientos**: registrar ingresos, gastos y transferencias (también entre monedas) desde cualquier pantalla; historial
+  con filtros (fechas, tipo, cuenta, entidad, categoría, origen, monto, texto) y exportación a CSV.
+- **Cuentas** de ahorros, billeteras y efectivo, con "cuadrar saldo" contra el banco.
+- **Cajitas** con historial de tasas, saldo estimado con el interés diario y metas de ahorro.
+- **CDTs** con proyección de intereses y retención, liquidación hacia la cuenta que elijas, reversión y renovación.
+- **Fondos (FIC)** cuadrados contra el extracto mensual, con rentabilidad por periodo.
+- **Inversiones** (ETFs, acciones…): compras, ventas, dividendos, costo promedio, ganancia realizada y no realizada,
+  precios y TRM manuales.
+- **Tableros**: comparativos por categoría, rentabilidad de cajitas, CDTs y fondos, y flujo de caja.
+- **Recurrentes** (salario, arriendo, suscripciones) que se generan solos cada día.
+- **Bot de Telegram**: `g 25k almuerzo @nequi` registra un gasto; consultas de saldo y del mes; recordatorios de CDT;
+  interpretación con IA (Claude) opcional, siempre con confirmación.
+- **Seguridad**: sin registro público, contraseña + 2FA (Google Authenticator) con códigos de recuperación, sesiones
+  revocables.
+- Modo oscuro, diseño para celular y escritorio, e instalable como app (PWA).
+
+## Tecnología
+
+Next.js 16 (App Router, React 19, TypeScript) · PostgreSQL con Prisma 7 (Neon en producción) · Tailwind CSS 4 y
+shadcn/ui · Recharts · Zod · grammY · Vitest y Playwright · Vercel. Detalle y razones en
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) y en las [decisiones de arquitectura](docs/adr/README.md).
+
+## Arranque rápido (local)
+
+Requisitos: Node.js 22 o superior (recomendado 24) y Git. La guía completa, paso a paso para macOS, está en
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone https://github.com/MrEstebban/my-personal-finance-app.git
+cd my-personal-finance-app
+npm install                     # también genera el cliente de Prisma
+cp .env.example .env            # completa los secretos (DEPLOYMENT.md § 2.3)
+npm run db:dev                  # Postgres local; déjalo abierto en otra terminal
+npm run db:deploy               # aplica las migraciones
+npm run user:create -- --username <usuario> --name "<Tu nombre>"
+npm run dev                     # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Comandos principales
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Comando                                                      | Qué hace                                                                                  |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `npm run dev`                                                | App en modo desarrollo                                                                    |
+| `npm run check`                                              | Tipos, lint, formato, pruebas unitarias y build (lo mismo que la CI)                      |
+| `npm test` · `npm run test:integration` · `npm run test:e2e` | Pruebas unitarias · de integración (BD local) · de humo en el navegador                   |
+| `npm run db:dev` · `npm run db:deploy` · `npm run db:studio` | Postgres local · aplicar migraciones · ver la BD                                          |
+| `npm run user:create`                                        | Crear usuario, cambiar contraseña (`--reset-password`) o desactivar 2FA (`--disable-2fa`) |
+| `npm run bot:dev` · `npm run telegram:set-webhook`           | Bot de Telegram en local · registrar el webhook en producción                             |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+La lista completa y los problemas frecuentes están en [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
-## Learn More
+## Documentación
 
-To learn more about Next.js, take a look at the following resources:
+| Documento                                              | Para qué                                                     |
+| ------------------------------------------------------ | ------------------------------------------------------------ |
+| [Guía de uso](docs/USER_GUIDE.md)                      | Cómo usar cada pantalla                                      |
+| [Bot de Telegram](docs/TELEGRAM_BOT.md)                | Crear y vincular el bot, sintaxis de mensajes y comandos     |
+| [Instalación y despliegue](docs/DEPLOYMENT.md)         | Entorno local, comandos, Vercel + Neon, problemas frecuentes |
+| [Seguridad](docs/SECURITY.md)                          | Amenazas, 2FA, qué hacer si pierdes el celular, secretos     |
+| [Arquitectura](docs/ARCHITECTURE.md)                   | Capas, módulos, flujos y modelo de datos con diagramas       |
+| [Modelo de datos](docs/DATA_MODEL.md)                  | Cada tabla, sus campos y reglas                              |
+| [Cálculos financieros](docs/FINANCIAL_CALCULATIONS.md) | Fórmulas con ejemplos numéricos                              |
+| [Sistema de diseño](docs/DESIGN_SYSTEM.md)             | Colores, componentes, gráficas y accesibilidad               |
+| [Decisiones de arquitectura](docs/adr/README.md)       | Por qué se eligió cada cosa (ADR)                            |
+| [Plan de desarrollo](docs/DEVELOPMENT_PLAN.md)         | Estado de cada paso y registro de lo hecho                   |
+| [Plan de pruebas](docs/PLAN_DE_PRUEBAS.md)             | Casos manuales en el navegador                               |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Estado
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Las funciones están construidas y probadas (unitarias, integración, humo E2E y CI). Falta publicar en Vercel + Neon
+(Fase 16) y algunos pasos de pulido; el detalle está en el [plan de desarrollo](docs/DEVELOPMENT_PLAN.md).
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Proyecto personal, de un solo usuario.

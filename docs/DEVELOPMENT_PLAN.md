@@ -1192,7 +1192,7 @@ caché de npm):
 | 17.3 | `docs/DEPLOYMENT.md` (local paso a paso y Vercel + Neon) — puede partir de la sección 5 y la Fase 16 | 🟡 parte local ✅ (macOS); la parte de Vercel + Neon se valida en la Fase 16 |
 | 17.3b | `docs/PLAN_DE_PRUEBAS.md`: 146 casos manuales en navegador de las Fases 0–6 (bloqueados: 2FA/Configuración → Fase 8, operaciones de inversión → Fase 7) | ✅ |
 | 17.4 | `docs/DATA_MODEL.md`, `docs/FINANCIAL_CALCULATIONS.md` (con ejemplos numéricos), `docs/SECURITY.md` (amenazas, 2FA, recuperación si pierdes el celular), `docs/TELEGRAM_BOT.md`, `docs/USER_GUIDE.md`, `docs/DESIGN_SYSTEM.md` (paleta y reglas de gráficas) | ✅ (ver detalle abajo) |
-| 17.5 | `docs/adr/` (una ADR por decisión clave de la sección 6) y `README.md` raíz (hoy es el de la plantilla de Next) | ⬜ |
+| 17.5 | `docs/adr/` (una ADR por decisión clave de la sección 6) y `README.md` raíz (hoy es el de la plantilla de Next) | ✅ (ver detalle abajo) |
 
 **Resultado de 17.4 (2026-12-15).** Seis documentos nuevos, escritos en paralelo (uno por agente) y revisados contra el
 código; los números de los ejemplos salen de ejecutar las funciones reales:
@@ -1234,6 +1234,18 @@ pirámide de pruebas y CI; receta para agregar una sección.
   grafo de módulos y el ER del libro.
 - La sección 7 de este plan tenía un árbol de carpetas desactualizado: ahora remite a `ARCHITECTURE.md`.
 
+**Resultado de 17.5 (2026-12-15).** `docs/adr/` con **15 ADR** (contexto, decisión, consecuencias, alternativas y
+referencias al código) para las decisiones clave de la sección 6 y las de las Fases 14–15: monolito Next.js, Postgres +
+Prisma + `adapter-pg`, libro contable unificado, saldos calculados en SQL, dinero/tasas/fechas, autenticación propia con
+2FA, Server Actions con `authedAction`, liquidación manual de CDT, cuadre de fondos por extracto, inversiones con precios
+manuales, bot con parser determinista + IA con confirmación, cron diario idempotente, sistema visual accesible, pruebas
+en tres niveles y PWA sin service worker. `docs/adr/README.md` (índice con el mapa a D-n, decisiones menores que siguen en
+el plan y cómo agregar una ADR) y `plantilla.md`. Fechas tomadas del historial de git.
+- `README.md` raíz reescrito (era el de la plantilla de Next): qué hace la app, tecnología, arranque rápido, comandos,
+  índice de toda la documentación, estado y la insignia de la CI.
+- Verificación: cada afirmación de las ADR revisada contra el código (índices, sesión, respaldo del precio de la última
+  operación, interés causado, etc.); enlaces y anclas comprobados (0 rotos); README formateado con Prettier.
+
 **Orden recomendado:** 0.5 → 8 → 9 → 5 → 7 → 11 → 12 → 13 → 10 → 14 → 15 → 16 → 17 (la documentación
 de despliegue puede adelantarse si quieres publicar antes).
 
@@ -1269,8 +1281,6 @@ de despliegue puede adelantarse si quieres publicar antes).
     (`conversionDate`, ahora en `fx/domain/convert.ts`, la misma regla del tablero), con aviso si falta TRM;
     (D-4) "Origen" del CSV → `TRANSACTION_SOURCE_LABELS` en `ledger.ts`.
 
----
-
 **Encontrados al escribir la documentación (17.4, 2026-12-15) — pendientes de decidir:**
 - *Sesión*: la cookie no se re-emite al extender la sesión; dura 14 días desde el login aunque se use a diario.
 - *Seguridad*: `user:create --disable-2fa`/`--reset-password` con un usuario inexistente sigue al flujo de creación;
@@ -1285,6 +1295,9 @@ de despliegue puede adelantarse si quieres publicar antes).
   lo automático; discutible porque las inicia el usuario).
 - *UI*: no hay botón para borrar precios registrados ni TRM antiguas (las acciones existen); los movimientos automáticos
   (apertura/liquidación de CDT, aperturas) se pueden editar desde Movimientos y descuadrar el producto.
+
+---
+
 
 ## 13. Backlog futuro (ideas)
 
