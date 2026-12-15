@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
+import { addDays, todayIso } from "@/lib/dates";
 import { balanceOf, createBankAccount, setupTestUser } from "@/test/integration/fixtures";
 import { createTransaction, deleteTransaction, updateTransaction } from "@/modules/transactions/service";
 import { transactionInput } from "@/modules/transactions/schemas";
 import { getCardDetail, getCardsOverview, listCards } from "./queries";
 import { cardCycleInput, createCardInput, payCardInput, recordStatementInput } from "./schemas";
-import { createCard, setCardCycle } from "./service";
+import { createCard, setCardArchived, setCardCycle } from "./service";
 import { closeStatement, payCard, recordStatement, undoCardPayment } from "./statements";
 
 /** Extractos y pagos (paso 18.4) contra la BD: compra → corte → mínimo → abono → total, enlaces y atomicidad. */
@@ -75,7 +76,15 @@ describe("Tarjetas: extractos y pagos", () => {
     expect((await statementOn(visaId, "2026-09-15"))?.statementBalance).toBe(550_000);
 
     await expect(closeStatement(ctx.userId, visaId, "2026-09-20")).rejects.toThrow("no es una fecha de corte");
-    await expect(closeStatement(ctx.userId, visaId, "2999-01-15")).rejects.toThrow("el día de corte o después");
+    await expect(closeStatement(ctx.userId, visaId, "2999-01-15")).rejects.toThrow("día siguiente al corte");
+    // El día de corte el periodo sigue abierto: ese extracto se cierra desde mañana.
+    const today = todayIso();
+    const { id: cutsToday } = await creditCard("Corta hoy", {
+      startDate: addDays(today, -40),
+      closingDay: Number(today.slice(8)),
+    });
+    await expect(closeStatement(ctx.userId, cutsToday, today)).rejects.toThrow("día siguiente al corte");
+    await setCardArchived(ctx.userId, cutsToday, true);
   });
 
   it("los datos del banco (saldo y mínimo) mandan sobre el cálculo; si el mínimo no cuadra no queda nada", async () => {

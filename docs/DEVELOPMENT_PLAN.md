@@ -1323,7 +1323,7 @@ el cron y el bot de Telegram.
 | 18.2 | **Dominio puro con pruebas** (`modules/cards/domain/`): fecha de corte de un mes (días 29–31 en meses cortos → último día), ciclo vigente según historial, a qué periodo pertenece una compra, fecha límite (día fijo o N días después del corte, cruce de mes y año), saldo facturado y deuda del periodo en curso, cupo disponible, montos de cada tipo de pago, estado del extracto a partir de los pagos (incluido "vencido" y "mínimo no cubierto") y validaciones (abono > 0 y ≤ deuda; aviso si es menor al mínimo). Meta: ≥ 30 pruebas | ✅ (ver detalle abajo) |
 | 18.3 | **Servicio de tarjetas y ciclos**: crear tarjeta (crédito: crea su cuenta `CREDIT_CARD`, el ciclo inicial y la deuda inicial opcional como saldo de apertura; débito: valida que la cuenta sea banco o billetera), editar, archivar y borrar (solo sin movimientos); **cambiar fechas de corte** con "aplica desde" (recalcula solo el extracto abierto); cargos del banco (intereses y cuota de manejo como `FEE`) y devoluciones. Queries `listCards`, `getCardDetail`. `schemas.ts` + `actions.ts` con `authedAction`. Pruebas de integración (`cards/cards.int.test.ts`) | ✅ |
 | 18.4 | **Extractos y pagos**: `closeStatement` (crea o actualiza el extracto de un periodo con el saldo al corte; idempotente), registrar los datos del extracto del banco (saldo y pago mínimo), **`payCard`** (*Pago mínimo*, *Pago total* del extracto, *Pago total* de la deuda o *Abono*, desde una cuenta y en una fecha → `TRANSFER` + `CardPayment` en una sola transacción de BD), deshacer un pago; una transferencia normal hacia la tarjeta hecha desde Movimientos se toma como abono al extracto abierto. Contrato `getCardsOverview(userId)` para Resumen. Pruebas de integración: compra → corte → mínimo → abono → total; cambio de fecha de corte; tarjeta de débito sin pasivo; nada a medias si algo falla | ✅ |
-| 18.5 | **Pantalla Tarjetas** (`/tarjetas`, en `NAV_ITEMS` después de Cuentas): tarjetas de crédito con deuda, cupo disponible (barra), próximo corte, fecha límite, pago mínimo y estado (texto + ícono, no solo color); tarjetas de débito con su cuenta y el gasto del mes. Diálogos: *Nueva tarjeta*, *Editar*, *Fechas de corte* (con "aplica desde" y el historial), *Registrar extracto*, **Pagar tarjeta** (opciones *Pago mínimo* / *Pago total* / *Abono* con montos prellenados, cuenta de origen y fecha), *Cargo del banco*. Detalle `/tarjetas/[id]`: extractos con su estado, movimientos del periodo y gráfica de la deuda por mes con "Ver como tabla" | ⬜ |
+| 18.5 | **Pantalla Tarjetas** (`/tarjetas`, en `NAV_ITEMS` después de Cuentas): tarjetas de crédito con deuda, cupo disponible (barra), próximo corte, fecha límite, pago mínimo y estado (texto + ícono, no solo color); tarjetas de débito con su cuenta y el gasto del mes. Diálogos: *Nueva tarjeta*, *Editar*, *Fechas de corte* (con "aplica desde" y el historial), *Registrar extracto*, **Pagar tarjeta** (opciones *Pago mínimo* / *Pago total* / *Abono* con montos prellenados, cuenta de origen y fecha), *Cargo del banco*. Detalle `/tarjetas/[id]`: extractos con su estado, movimientos del periodo y gráfica de la deuda por mes con "Ver como tabla" | ✅ |
 | 18.6 | **Integración con lo existente**: formulario *Registrar* con "Pagar con" (cuenta o tarjeta: la de débito usa su cuenta y guarda `cardId`; la de crédito usa su cuenta `CREDIT_CARD`); Movimientos (filtro "Tarjeta", insignia en la fila, columna "Tarjeta" en el CSV); Cuentas (las tarjetas de crédito como deudas, enlazadas a su pantalla); Recurrentes (suscripciones cargadas a una tarjeta de crédito); validaciones del servicio de movimientos para el tipo nuevo; cuadrar saldo de una tarjeta | ⬜ |
 | 18.7 | **Resumen y Tableros**: widget "Tarjetas" en Resumen (deuda total, próximo pago y mínimo, alertas de vencidas); patrimonio con la deuda de tarjetas como pasivo (comprobar total, distribución por tipo y por entidad, e historial); flujo de caja sin doble conteo (verificado con una prueba); Tableros: gasto por tarjeta y mes, intereses y cuotas de manejo pagados, evolución de la deuda; tablas alternativas en cada gráfica nueva | ⬜ |
 | 18.8 | **Telegram**: `@tarjeta` por nombre, últimos 4 dígitos (`@4321`) o franquicia (`@visa`) en la coincidencia difusa (la de débito registra en su cuenta con `cardId`; `CREDIT_CARD` entra en las cuentas del chat); comando `/tarjetas` (deuda, cupo, corte, fecha límite, mínimo y estado); **pagar desde el chat** (`pago tarjeta visa minimo` / `total` / `200k` + `@cuenta de origen`) siempre como borrador con botones de confirmación, y "↩️ Deshacer"; tarjetas en el contexto de la IA; `BOT_COMMANDS`, `HELP_TEXT` y pruebas del parser y los mensajes | ⬜ |
@@ -1431,6 +1431,30 @@ una columna opcional; no toca datos existentes):
   fecha de corte; débito sin pasivo; resumen). Detectan errores: enlazando pagos a extractos ya pagados o sin
   sincronizar al editar fallan 5 (se restauró).
 - Pendiente para 18.9: el cron cierra los cortes que falten; mientras, se cierran al pagar o al registrar el extracto.
+- Verificación: `npm run check` (316 unitarias, build), `npm run test:integration` (55) y `npm run test:e2e`.
+
+**Resultado de 18.5 (2026-12-15).** Pantalla `/tarjetas` (en el menú después de Cuentas) y detalle `/tarjetas/[id]`:
+- **Lista**: deuda total, cupo disponible y próximo pago (el mínimo pendiente, o el total si no hay mínimo, con la
+  fecha límite más cercana); una tarjeta por cada crédito con deuda (o saldo a favor), barra del cupo usado (con el %
+  en texto; en rojo y "sobre el cupo" si se pasa), próximo corte, fecha límite, saldo del extracto, pago mínimo y estado
+  con texto + ícono; tarjetas de débito con su cuenta y el gasto del mes; archivadas aparte.
+- **Diálogos** (`modules/cards/components/`): *Nueva tarjeta* (crédito o débito; solo últimos 4 dígitos, nunca el número
+  completo), *Editar*, *Fechas de corte* ("aplica desde"; el detalle muestra el historial con vigente/programada y
+  permite borrar reglas), *Registrar extracto* (cortes ya pasados con su saldo calculado o estimado), **Pagar tarjeta**
+  (*Pago mínimo* / *Pago total del extracto* / *Pago total de la deuda* / *Abono* con montos prellenados, los no
+  disponibles deshabilitados con el motivo; aviso en vivo si un abono queda bajo el mínimo; "Deshacer" en el aviso) y
+  *Cargo del banco*.
+- **Detalle**: deuda, cupo, próximo corte; gráfica de la deuda al cierre de cada mes con "Ver como tabla"; extractos con
+  su estado (cada corte enlaza a Movimientos filtrado por su periodo); historial de fechas de corte; movimientos del
+  periodo abierto. Débito: gasto del mes y movimientos hechos con la tarjeta.
+- Mientras no exista el cron (18.9), el último corte pasado sin extracto se muestra **estimado** (`unclosed` en
+  `listCards`, con la deuda a esa fecha) para prellenar el pago; se cierra al pagar o al registrar el extracto.
+- Corrección de 18.4 encontrada al probar: el día de corte el periodo sigue abierto, así que `closeStatement` ahora exige
+  que el corte ya haya pasado (antes aceptaba el mismo día y el diálogo lo ofrecía). Prueba nueva en
+  `statements.int.test.ts`.
+- Probado en el navegador con un usuario temporal (ya borrado): crear, registrar extracto, pagar total y abono bajo el
+  mínimo, cambiar fechas de corte, cargo del banco, editar, archivar/restaurar y el detalle de débito. No revisé con
+  capturas el celular ni el modo oscuro.
 - Verificación: `npm run check` (316 unitarias, build), `npm run test:integration` (55) y `npm run test:e2e`.
 
 *Aceptación de la fase:* se puede crear una tarjeta de crédito y una de débito, registrar compras con cada una (web y

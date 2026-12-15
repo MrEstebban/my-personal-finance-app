@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   BarChart3,
+  CreditCard,
   Landmark,
   LayoutDashboard,
   LineChart,
@@ -18,6 +19,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/resumen", label: "Resumen", icon: LayoutDashboard },
   { href: "/movimientos", label: "Movimientos", icon: ArrowLeftRight },
   { href: "/cuentas", label: "Cuentas", icon: Landmark },
+  { href: "/tarjetas", label: "Tarjetas", icon: CreditCard },
   { href: "/cajitas", label: "Cajitas", icon: PiggyBank },
   { href: "/cdts", label: "CDTs", icon: ScrollText },
   { href: "/fondos", label: "Fondos", icon: LineChart },

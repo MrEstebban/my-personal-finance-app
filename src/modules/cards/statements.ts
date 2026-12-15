@@ -56,7 +56,10 @@ function paymentAmount(t: { amount: { toString(): string }; counterpartAmount: {
  * banco (`WEB`), no lo toca.
  */
 async function closeStatementTx(tx: Tx, card: CardRef, closingDate: IsoDate) {
-  if (closingDate > todayIso()) throw new UserError("El extracto se cierra el día de corte o después", "closingDate");
+  // El día de corte el periodo sigue abierto (aún se registran compras de ese día): se cierra desde el día siguiente.
+  if (closingDate >= todayIso()) {
+    throw new UserError("El extracto se cierra a partir del día siguiente al corte", "closingDate");
+  }
   const cycles = await cyclesOf(tx, card.id);
   const period = closingDatesBetween(cycles, closingDate, closingDate).length
     ? periodEndingOn(cycles, closingDate)
@@ -125,7 +128,7 @@ async function statementToPay(
   exceptTransactionId?: string,
 ): Promise<StatementToPay | null> {
   const closing = previousClosingBefore(await cyclesOf(tx, card.id), date);
-  if (!closing || closing > todayIso()) return null;
+  if (!closing || closing >= todayIso()) return null;
   const { id } = await closeStatementTx(tx, card, closing);
   const statement = await tx.cardStatement.findUniqueOrThrow({
     where: { id },

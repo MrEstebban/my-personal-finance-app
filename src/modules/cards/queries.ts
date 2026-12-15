@@ -1,11 +1,29 @@
 import "server-only";
 import type { CardKind, CardNetwork, Currency, TransactionSource } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
-import { fromDbDate, monthKey, monthRange, todayIso, toDbDate, type IsoDate } from "@/lib/dates";
+import {
+  addDays,
+  fromDbDate,
+  monthKey,
+  monthRange,
+  todayIso,
+  toDbDate,
+  type IsoDate,
+  type MonthKey,
+} from "@/lib/dates";
 import { round2, toNumber } from "@/lib/money";
-import { listAccounts } from "@/modules/accounts/queries";
+import { accountBalanceAsOf, listAccounts, monthlyLedgerDeltas } from "@/modules/accounts/queries";
+import { monthlyBalanceSeries } from "@/modules/pockets/domain/series";
 import { listAccountTransactions, listCardTransactions, type TransactionRow } from "@/modules/transactions/queries";
-import { cycleOn, statementPeriodFor, type CycleRule, type StatementPeriod } from "./domain/cycle";
+import {
+  closingDatesBetween,
+  cycleOn,
+  periodEndingOn,
+  previousClosingBefore,
+  statementPeriodFor,
+  type CycleRule,
+  type StatementPeriod,
+} from "./domain/cycle";
 import {
   availableCredit,
   creditInFavor,
@@ -51,6 +69,13 @@ export type CardSummary = {
     currentPeriod: StatementPeriod | null;
     /** Último extracto cerrado, con su estado. */
     lastStatement: CardStatementRow | null;
+    /**
+     * Último corte ya pasado que aún no tiene extracto (lo cierra el pago, el registro del extracto o el cron), con
+     * el saldo estimado a esa fecha. Null si está al día.
+     */
+    unclosed: (StatementPeriod & { estimatedBalance: number }) | null;
+    /** Cortes ya pasados (antes de hoy; del más reciente al más antiguo) para registrar su extracto. */
+    recentClosings: IsoDate[];
   } | null;
   /** Solo tarjetas de débito. */
   debit: { spentThisMonth: number } | null;
@@ -137,39 +162,52 @@ export async function listCards(userId: string, options: { includeArchived?: boo
   const balances = new Map(creditAccounts.map((a) => [a.id, a.balance]));
   const spent = new Map(debitSpent.map((s) => [s.cardId, toNumber(s._sum.amount)]));
 
-  return cards.map((card): CardSummary => {
-    const common = {
-      id: card.id,
-      kind: card.kind,
-      name: card.name,
-      network: card.network,
-      last4: card.last4,
-      archived: card.archived,
-      institution: card.institution,
-      account: card.account,
-    };
-    if (card.kind === "DEBIT") {
-      return { ...common, credit: null, debit: { spentThisMonth: round2(spent.get(card.id) ?? 0) } };
-    }
-    const balance = round2(balances.get(card.accountId) ?? 0);
-    const creditLimit = card.creditLimit === null ? null : toNumber(card.creditLimit);
-    const cycles = card.cycles.map(toCycleRule);
-    return {
-      ...common,
-      credit: {
-        balance,
-        debt: debtFromBalance(balance),
-        creditInFavor: creditInFavor(balance),
-        creditLimit,
-        available: availableCredit(creditLimit, balance),
-        usedPct: creditUsedPct(creditLimit, balance),
-        cycle: cycleOn(cycles, today),
-        currentPeriod: statementPeriodFor(cycles, today),
-        lastStatement: card.statements[0] ? toStatementRow(card.statements[0], today) : null,
-      },
-      debit: null,
-    };
-  });
+  return Promise.all(
+    cards.map(async (card): Promise<CardSummary> => {
+      const common = {
+        id: card.id,
+        kind: card.kind,
+        name: card.name,
+        network: card.network,
+        last4: card.last4,
+        archived: card.archived,
+        institution: card.institution,
+        account: card.account,
+      };
+      if (card.kind === "DEBIT") {
+        return { ...common, credit: null, debit: { spentThisMonth: round2(spent.get(card.id) ?? 0) } };
+      }
+      const balance = round2(balances.get(card.accountId) ?? 0);
+      const creditLimit = card.creditLimit === null ? null : toNumber(card.creditLimit);
+      const cycles = card.cycles.map(toCycleRule);
+      const lastStatement = card.statements[0] ? toStatementRow(card.statements[0], today) : null;
+      const lastClosing = previousClosingBefore(cycles, today);
+      const pending =
+        lastClosing && lastClosing !== lastStatement?.closingDate ? periodEndingOn(cycles, lastClosing) : null;
+      return {
+        ...common,
+        credit: {
+          balance,
+          debt: debtFromBalance(balance),
+          creditInFavor: creditInFavor(balance),
+          creditLimit,
+          available: availableCredit(creditLimit, balance),
+          usedPct: creditUsedPct(creditLimit, balance),
+          cycle: cycleOn(cycles, today),
+          currentPeriod: statementPeriodFor(cycles, today),
+          lastStatement,
+          unclosed: pending
+            ? {
+                ...pending,
+                estimatedBalance: debtFromBalance(await accountBalanceAsOf(db, card.accountId, pending.closingDate)),
+              }
+            : null,
+          recentClosings: closingDatesBetween(cycles, addDays(today, -200), addDays(today, -1)).reverse().slice(0, 6),
+        },
+        debit: null,
+      };
+    }),
+  );
 }
 
 export type CardDetail = CardSummary & {
@@ -177,6 +215,8 @@ export type CardDetail = CardSummary & {
   cycles: (CycleRule & { id: string })[];
   statements: CardStatementRow[];
   transactions: TransactionRow[];
+  /** Deuda al cierre de cada mes (solo crédito). */
+  debtSeries: { month: MonthKey; debt: number }[];
 };
 
 /** Detalle de una tarjeta: resumen, historial de fechas de corte, extractos y movimientos recientes. */
@@ -184,19 +224,36 @@ export async function getCardDetail(userId: string, cardId: string): Promise<Car
   const today = todayIso();
   const summary = (await listCards(userId, { includeArchived: true })).find((c) => c.id === cardId);
   if (!summary) return null;
-  const [cycles, statements, transactions] = await Promise.all([
+  const [cycles, statements, transactions, debtSeries] = await Promise.all([
     db.cardCycle.findMany({ where: { cardId }, orderBy: { effectiveFrom: "desc" } }),
     db.cardStatement.findMany({ where: { cardId }, orderBy: { closingDate: "desc" }, include: statementInclude }),
     summary.kind === "CREDIT"
       ? listAccountTransactions(userId, summary.account.id, 50)
       : listCardTransactions(userId, cardId, 50),
+    summary.kind === "CREDIT" ? monthlyDebt(userId, summary.account.id, today) : [],
   ]);
   return {
     ...summary,
     cycles: cycles.map((c) => ({ id: c.id, ...toCycleRule(c) })),
     statements: statements.map((s) => toStatementRow(s, today)),
     transactions,
+    debtSeries,
   };
+}
+
+/** Deuda de la tarjeta al cierre de cada mes, desde su apertura hasta el mes actual. */
+async function monthlyDebt(userId: string, accountId: string, today: IsoDate) {
+  const [account, monthly] = await Promise.all([
+    db.account.findUniqueOrThrow({ where: { id: accountId }, select: { openingBalance: true, openingDate: true } }),
+    monthlyLedgerDeltas(userId),
+  ]);
+  const openingDate = fromDbDate(account.openingDate);
+  return monthlyBalanceSeries({
+    openingDate,
+    openingBalance: openingDate <= today ? toNumber(account.openingBalance) : 0,
+    monthlyDeltas: monthly.filter((m) => m.accountId === accountId && m.month <= monthKey(today)),
+    endMonth: monthKey(today),
+  }).map((p) => ({ month: p.month, debt: debtFromBalance(p.balance) }));
 }
 
 export type CardsOverview = {
