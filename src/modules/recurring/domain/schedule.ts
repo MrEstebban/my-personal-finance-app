@@ -1,4 +1,10 @@
-import { addDays, addMonths, monthKey, monthRange, type IsoDate } from "@/lib/dates";
+import {
+  addDays,
+  addMonths,
+  monthKey,
+  monthRange,
+  type IsoDate,
+} from "@/lib/dates";
 
 /**
  * Calendario de reglas recurrentes (salario, arriendo, suscripciones).
@@ -26,7 +32,11 @@ function lastDayOfMonth(iso: IsoDate): number {
  * (`anchorDay`, por defecto el de `date`) ajustado al último día del mes:
  * 31/01 → 28/02 → 31/03 si el ancla es 31.
  */
-export function nextOccurrence(date: IsoDate, frequency: Frequency, anchorDay?: number): IsoDate {
+export function nextOccurrence(
+  date: IsoDate,
+  frequency: Frequency,
+  anchorDay?: number,
+): IsoDate {
   switch (frequency) {
     case "DAILY":
       return addDays(date, 1);
@@ -48,9 +58,13 @@ export function nextOccurrence(date: IsoDate, frequency: Frequency, anchorDay?: 
  * (posible recorte de un 29/30/31) y hay una referencia mayor (día de su
  * primer movimiento), se usa esa; si no, el día de `nextDate`.
  */
-export function resolveAnchorDay(nextDate: IsoDate, referenceDay: number | null): number {
+export function resolveAnchorDay(
+  nextDate: IsoDate,
+  referenceDay: number | null,
+): number {
   const day = Number(nextDate.slice(8, 10));
-  if (referenceDay && referenceDay > day && day === lastDayOfMonth(nextDate)) return referenceDay;
+  if (referenceDay && referenceDay > day && day === lastDayOfMonth(nextDate))
+    return referenceDay;
   return day;
 }
 
@@ -70,19 +84,33 @@ export function dueOccurrences(
   today: IsoDate,
   cap = MAX_CATCH_UP,
 ): { dates: IsoDate[]; nextDate: IsoDate; finished: boolean } {
-  const anchor = rule.frequency === "MONTHLY" ? (rule.anchorDay ?? Number(rule.nextDate.slice(8, 10))) : undefined;
+  const anchor =
+    rule.frequency === "MONTHLY"
+      ? (rule.anchorDay ?? Number(rule.nextDate.slice(8, 10)))
+      : undefined;
   const dates: IsoDate[] = [];
   let cursor = rule.nextDate;
-  while (cursor <= today && (!rule.endDate || cursor <= rule.endDate) && dates.length < cap) {
+  while (
+    cursor <= today &&
+    (!rule.endDate || cursor <= rule.endDate) &&
+    dates.length < cap
+  ) {
     dates.push(cursor);
     cursor = nextOccurrence(cursor, rule.frequency, anchor);
   }
-  return { dates, nextDate: cursor, finished: Boolean(rule.endDate && cursor > rule.endDate) };
+  return {
+    dates,
+    nextDate: cursor,
+    finished: Boolean(rule.endDate && cursor > rule.endDate),
+  };
 }
 
 /** Próximas `count` fechas desde `nextDate` (para mostrar en la UI). */
 export function upcomingDates(rule: ScheduleRule, count: number): IsoDate[] {
-  const anchor = rule.frequency === "MONTHLY" ? (rule.anchorDay ?? Number(rule.nextDate.slice(8, 10))) : undefined;
+  const anchor =
+    rule.frequency === "MONTHLY"
+      ? (rule.anchorDay ?? Number(rule.nextDate.slice(8, 10)))
+      : undefined;
   const out: IsoDate[] = [];
   let cursor = rule.nextDate;
   while (out.length < count && (!rule.endDate || cursor <= rule.endDate)) {
@@ -90,4 +118,33 @@ export function upcomingDates(rule: ScheduleRule, count: number): IsoDate[] {
     cursor = nextOccurrence(cursor, rule.frequency, anchor);
   }
   return out;
+}
+
+/**
+ * Qué hacer con una regla en una corrida: fechas a crear (las pendientes menos
+ * las que ya tienen movimiento: idempotencia), la nueva `nextDate` y si termina.
+ * `referenceDay` = día del primer movimiento generado (recupera el ancla 29/30/31).
+ */
+export function planRun(
+  rule: Omit<ScheduleRule, "anchorDay">,
+  today: IsoDate,
+  existingDates: ReadonlySet<IsoDate>,
+  referenceDay: number | null,
+): {
+  create: IsoDate[];
+  skipped: IsoDate[];
+  nextDate: IsoDate;
+  finished: boolean;
+} {
+  const anchorDay =
+    rule.frequency === "MONTHLY"
+      ? resolveAnchorDay(rule.nextDate, referenceDay)
+      : undefined;
+  const due = dueOccurrences({ ...rule, anchorDay }, today);
+  return {
+    create: due.dates.filter((d) => !existingDates.has(d)),
+    skipped: due.dates.filter((d) => existingDates.has(d)),
+    nextDate: due.nextDate,
+    finished: due.finished,
+  };
 }

@@ -421,7 +421,7 @@ Funciones que otros módulos (sobre todo Resumen/Tableros) deben consumir. **Man
 | fx | `getRateAsOf(userId, currency, date?)`, `listRates`, `listRecentRates` | ✅ |
 | telegram | `listTelegramLinks`, `isTelegramBotConfigured`, `getTelegramBotUsername`, `sendCdtReminders`, `handleWebhookUpdate` | ✅ |
 | dashboard | `getMonthlyCashflow(userId, {end?, count?})` → `{months[{month,income,expense,net,savingsRate}], missingRate}`; `getMonthSummary(userId, month?)` → `{current, previous, missingRate}`; `getExpensesByCategory(userId, month?)` → `{items[{categoryId,name,color,icon,total,pct}], total, missingRate}`; `getNetWorth(userId)` → `{total, assets, byType[], byInstitution[], missingRate, usdRate, cdtAccruedInterest}`; `getNetWorthHistory(userId, {end?, count?})` → `{points[{month,date,total,byType,missingRate}], missingRate}` | ✅ |
-| recurring | `nextOccurrence`, `dueOccurrences`, `upcomingDates` (dominio); `listRecurringRules`, `runDueRecurring` | ✅ dominio / ⬜ resto |
+| recurring | `nextOccurrence`, `dueOccurrences`, `upcomingDates`, `planRun` (dominio); `listRecurringRules(userId)`, `runDueRecurring({userId?, today?})` → `{rules, created, skipped, paused, finished, errors}` | ✅ |
 
 ---
 
@@ -897,8 +897,28 @@ pueda ver; 10.2 y 10.3 agregan secciones y 10.4 deja la página final.
 |---|---|---|
 | 11.1 | Dominio de calendario: `nextOccurrence`, `dueOccurrences` (recupera días perdidos), `upcomingDates` | ✅ |
 | 11.2 | Pruebas del dominio (fin de mes, quincenal, fecha fin, tope de recuperación) | ✅ (hecho en 0.5.4) |
-| 11.3 | Servicio: CRUD de reglas + `runDueRecurring(hoy)` idempotente (no duplica por regla/fecha) | ⬜ |
+| 11.3 | Servicio: CRUD de reglas + `runDueRecurring(hoy)` idempotente (no duplica por regla/fecha) | ✅ (ver detalle abajo) |
 | 11.4 | UI `RecurringSettingsCard` (crear/editar/pausar/borrar) y pestaña en Configuración | ⬜ |
+
+**Resultado de 11.3 (2026-12-15).** `src/modules/recurring/` (`schemas.ts`, `service.ts`, `queries.ts`, `actions.ts`):
+- Reglas de **ingreso o gasto** (el modelo no tiene contrapartida: no hay transferencias recurrentes) sobre cuentas de
+  banco, billetera, efectivo o cajita activas; la categoría debe ser del tipo de la regla; fin ≥ próxima fecha.
+- `createRecurringRule` / `updateRecurringRule` ponen al día de inmediato lo pendiente del usuario (una regla que empieza
+  en el pasado genera sus movimientos al guardarla). Editar no cambia los movimientos ya creados; editar una regla que
+  terminó por su fecha final la reactiva (una pausada a mano sigue pausada).
+- `setRecurringRuleActive`: al **reanudar**, la próxima fecha salta a la primera ocurrencia ≥ hoy (no se generan de golpe
+  los movimientos del tiempo en pausa). `deleteRecurringRule`: los movimientos creados se conservan (quedan sin regla).
+- `runDueRecurring({ userId?, today? })` (el cron 13.1 lo llama sin `userId`): **idempotente** por dos vías —
+  `planRun` (dominio, 5 pruebas) omite fechas que ya tienen movimiento de la regla, y cada regla se "reclama" con un
+  `updateMany` condicional sobre `nextDate` dentro de la misma transacción que crea los movimientos (dos corridas
+  simultáneas no duplican). Movimientos con `source = SYSTEM`, nota = nombre de la regla, `recurringRuleId`. Ancla del día
+  29/30/31 recuperada del primer movimiento. Cuenta archivada → la regla se pausa. Errores aislados por regla.
+- `listRecurringRules` (activas primero; próximas 3 fechas, cuántos movimientos generó, último, si terminó).
+- Acciones: crear, editar, pausar/reanudar, eliminar y `runMyRecurringAction` (poner al día sin esperar al cron).
+- Prueba de humo contra la BD (datos temporales borrados): regla mensual desde el 31-oct → crea 31-oct y 30-nov; segunda
+  corrida 0; dos corridas simultáneas → 3 (sin duplicados); retroceder la fecha → 2 omitidos; reanudar desde ago → próxima
+  31-dic sin crear nada; fecha final → termina y editar sin fin la reactiva; categoría de ingreso en gasto rechazada; cuenta
+  archivada → pausada; eliminar conserva los 2 movimientos. Sin UI todavía (11.4).
 
 ### Fase 12 — Bot de Telegram
 
