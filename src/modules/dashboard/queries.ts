@@ -1,6 +1,8 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { toNumber } from "@/lib/money";
 import {
+  fromDbDate,
   lastMonths,
   monthKey,
   monthRange,
@@ -46,6 +48,13 @@ import {
   type CompareMode,
   type Period,
 } from "./domain/compare";
+import {
+  monthsBetween,
+  rangeDates,
+  rankTopExpenses,
+  summarizeCashflow,
+  type ExpenseRow,
+} from "./domain/cashflow-range";
 import {
   summarizeProductYields,
   type ProductYield,
@@ -357,3 +366,67 @@ export async function getProductYields(userId: string) {
 }
 
 export type ProductYields = Awaited<ReturnType<typeof getProductYields>>;
+
+/**
+ * Flujo de caja mensual de un rango (\`from\`..\`to\`, AAAA-MM) y sus gastos
+ * individuales más grandes. USD con la TRM al cierre de cada mes.
+ */
+export async function getCashflowReport(
+  userId: string,
+  { from, to, limit = 10 }: { from: MonthKey; to: MonthKey; limit?: number },
+) {
+  const today = todayIso();
+  const dates = rangeDates(from, to, today);
+  const where = {
+    userId,
+    type: "EXPENSE" as const,
+    date: { gte: toDbDate(dates.from), lte: toDbDate(dates.to) },
+  };
+  const select = {
+    id: true,
+    date: true,
+    amount: true,
+    note: true,
+    category: { select: { name: true } },
+    account: { select: { name: true, currency: true } },
+  } as const;
+  const [flow, copTop, usdAll, rates] = await Promise.all([
+    getMonthlyCashflow(userId, { end: to, count: monthsBetween(from, to) + 1 }),
+    // En pesos basta con los N más grandes; en USD se traen todos (suelen ser pocos) para ordenarlos ya convertidos.
+    db.transaction.findMany({
+      where: { ...where, account: { currency: "COP" } },
+      orderBy: { amount: "desc" },
+      take: limit,
+      select,
+    }),
+    db.transaction.findMany({
+      where: { ...where, account: { currency: "USD" } },
+      select,
+    }),
+    listRates(userId, "USD"),
+  ]);
+  const summary = summarizeCashflow(flow.months);
+  const rows: ExpenseRow[] = [...copTop, ...usdAll].map((t) => ({
+    id: t.id,
+    date: fromDbDate(t.date),
+    amount: toNumber(t.amount),
+    currency: t.account.currency,
+    note: t.note,
+    category: t.category?.name ?? null,
+    account: t.account.name,
+  }));
+  const top = rankTopExpenses(
+    rows,
+    rates,
+    today,
+    summary.totals.expense,
+    limit,
+  );
+  return {
+    ...summary,
+    topExpenses: top.items,
+    missingRate: flow.missingRate || top.missingRate,
+  };
+}
+
+export type CashflowReport = Awaited<ReturnType<typeof getCashflowReport>>;

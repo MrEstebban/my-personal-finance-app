@@ -55,8 +55,14 @@ export function parseComparisonParams(
   return { mode, kind, period: ok ? period : currentYear };
 }
 
-export function comparisonHref(p: ComparisonParams) {
-  return `/tableros?comparar=${MODE_PARAM[p.mode]}&tipo=${KIND_PARAM[p.kind]}&periodo=${p.period}`;
+/** Parámetros de la comparación en la URL (para combinarlos con los de otras secciones). */
+export function comparisonQuery(p: ComparisonParams) {
+  return `comparar=${MODE_PARAM[p.mode]}&tipo=${KIND_PARAM[p.kind]}&periodo=${p.period}`;
+}
+
+/** `extraQuery` conserva los parámetros de otras secciones de la página (p. ej. el rango del flujo de caja). */
+export function comparisonHref(p: ComparisonParams, extraQuery = "") {
+  return `/tableros?${comparisonQuery(p)}${extraQuery ? `&${extraQuery}` : ""}`;
 }
 
 function Segmented({
@@ -91,10 +97,12 @@ export function ComparisonControls({
   params,
   today,
   label,
+  extraQuery = "",
 }: {
   params: ComparisonParams;
   today: IsoDate;
   label: string;
+  extraQuery?: string;
 }) {
   const { mode, kind, period } = params;
   const isMonth = mode === "month";
@@ -107,20 +115,26 @@ export function ComparisonControls({
         options={[
           {
             label: "Mes vs mes",
-            href: comparisonHref({
-              mode: "month",
-              kind,
-              period: monthKey(today),
-            }),
+            href: comparisonHref(
+              {
+                mode: "month",
+                kind,
+                period: monthKey(today),
+              },
+              extraQuery,
+            ),
             active: isMonth,
           },
           {
             label: "Año vs año",
-            href: comparisonHref({
-              mode: "year",
-              kind,
-              period: today.slice(0, 4),
-            }),
+            href: comparisonHref(
+              {
+                mode: "year",
+                kind,
+                period: today.slice(0, 4),
+              },
+              extraQuery,
+            ),
             active: !isMonth,
           },
         ]}
@@ -129,12 +143,12 @@ export function ComparisonControls({
         options={[
           {
             label: "Gastos",
-            href: comparisonHref({ ...params, kind: "EXPENSE" }),
+            href: comparisonHref({ ...params, kind: "EXPENSE" }, extraQuery),
             active: kind === "EXPENSE",
           },
           {
             label: "Ingresos",
-            href: comparisonHref({ ...params, kind: "INCOME" }),
+            href: comparisonHref({ ...params, kind: "INCOME" }, extraQuery),
             active: kind === "INCOME",
           },
         ]}
@@ -145,7 +159,7 @@ export function ComparisonControls({
       >
         <Button asChild size="icon-sm" variant="outline">
           <Link
-            href={comparisonHref({ ...params, period: prev })}
+            href={comparisonHref({ ...params, period: prev }, extraQuery)}
             scroll={false}
             aria-label="Período anterior"
           >
@@ -158,7 +172,7 @@ export function ComparisonControls({
         {hasNext ? (
           <Button asChild size="icon-sm" variant="outline">
             <Link
-              href={comparisonHref({ ...params, period: next })}
+              href={comparisonHref({ ...params, period: next }, extraQuery)}
               scroll={false}
               aria-label="Período siguiente"
             >

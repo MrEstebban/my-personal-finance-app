@@ -829,8 +829,26 @@ Fases 7 ni 8. 9.2 y 9.3 necesitan el valor de las inversiones (`getPositionsValu
 |---|---|---|
 | 10.1 | Comparar mes vs mes y año vs año por categoría (tabla + barras) | ✅ (ver detalle abajo) |
 | 10.2 | Rentabilidad E.A. comparada entre cajitas, CDTs y fondos; rendimientos acumulados por producto | ✅ (ver detalle abajo) |
-| 10.3 | Flujo de caja mensual y top de gastos; filtros en una fila arriba (rango de fechas primero) | ⬜ |
+| 10.3 | Flujo de caja mensual y top de gastos; filtros en una fila arriba (rango de fechas primero) | ✅ (ver detalle abajo) |
 | 10.4 | Página `/tableros` | ⬜ |
+
+**Resultado de 10.3 (2026-12-15).** Bloque superior de `/tableros`: filtro de rango + "Flujo de caja" + "Top de gastos".
+- Dominio puro `dashboard/domain/cashflow-range.ts` (7 pruebas): `rangePresets` (3/6/12 meses, este año, año anterior),
+  `parseMonthRange` (`desde`/`hasta` AAAA-MM; por defecto 12 meses; ordena invertidos, acota al mes actual y a 60 meses),
+  `rangeDates`, `summarizeCashflow` (acumulado, totales, promedios, meses en déficit) y `rankTopExpenses` (USD con la TRM
+  al cierre de su mes, % del gasto total).
+- `getCashflowReport(userId, { from, to })`: reutiliza `getMonthlyCashflow`; para el top trae los N gastos en COP más
+  grandes + todos los gastos en USD del rango (para ordenarlos ya convertidos).
+- UI: `cashflow-report.tsx` (servidor): `RangeFilter` (atajos como enlaces + formulario GET "Desde/Hasta" con `type=month`,
+  sin JavaScript), `CashflowSection` (recuadros, gráfica, "Detalle por mes" con acumulado) y `TopExpensesSection`.
+  `net-flow-chart.tsx` (cliente): barras de ahorro neto sobre/bajo cero (morado = sobró, naranja = faltó; misma convención
+  que ingresos vs gastos), línea en cero, leyenda y tooltip con signo.
+- Parámetros combinados: la comparación (`comparisonQuery`, `extraQuery`) y el rango (`keepQuery`) se conservan
+  mutuamente en todos los enlaces y en el formulario.
+- Verificación: tipos, lint, 229 pruebas, build; prueba de humo contra la BD (gasto de 1.000 USD = 4.000.000 queda 2.º en el
+  top; % suman 100; acumulado final = neto) y prueba de render (parámetros combinados e inválidos → 200, enlaces conservan
+  ambos grupos). El build volvió a fallar por el bloqueo de OneDrive sobre `.next` (solución de la sección 5, ítem 7).
+- Plan de pruebas: TAB-13 a TAB-18.
 
 **Resultado de 10.2 (2026-12-15).** Sección "Rentabilidad de tus productos" en `/tableros`:
 - Dominio puro `dashboard/domain/product-yields.ts` (5 pruebas): `weightedRate` (E.A. ponderada por saldo; ignora sin

@@ -365,7 +365,7 @@ Página principal (`/resumen`). Con los datos de la sección 2 registrados este 
 
 ## 14. Fase 10 — Tableros
 
-`/tableros` → "Comparar por categoría" (paso 10.1) y "Rentabilidad de tus productos" (paso 10.2). Para verificar montos, registra en la Cuenta 1: Mercado 100.000 el día 5
+`/tableros` → "Comparar por categoría" (paso 10.1), "Rentabilidad de tus productos" (paso 10.2) y, arriba, el filtro de rango con "Flujo de caja" y "Top de gastos" (paso 10.3). Para verificar montos, registra en la Cuenta 1: Mercado 100.000 el día 5
 de este mes, Mercado 80.000 el día 10 del mes anterior, Mercado 50.000 el día 20 del mes anterior y Restaurantes 30.000 el
 día 3 del mes anterior (los ejemplos suponen que hoy es día 15 o después; si no, ajusta las fechas).
 
@@ -383,6 +383,12 @@ día 3 del mes anterior (los ejemplos suponen que hoy es día 15 o después; si 
 | TAB-10 | [ ] | Gráfica "E.A. por producto". | Barras de mayor a menor E.A., coloreadas por tipo (cajitas morado, CDTs verde, fondos naranja) con leyenda si hay 2+ tipos; tooltip "x % E.A.". |
 | TAB-11 | [ ] | Tabla de productos activos. | El nombre enlaza a su detalle (cajita o fondo) o a `/cdts`. "Rendimientos registrados" de la Cajita A = lo registrado en CAJ-10 (+$ 14.000); "Causado sin registrar" ≈ el estimado de las cajitas y el interés causado de los CDTs activos. |
 | TAB-12 | [ ] | Liquidar el CDT 1 (CDT-17) y volver a `/tableros`. | Sale de la tabla de activos y aparece en "Productos cerrados (1)" con +$ 272.047 (intereses − retención); ese valor sigue sumando en los rendimientos de CDTs y del Total. |
+| TAB-13 | [ ] | Filtro de rango (arriba de todo): pulsar cada atajo; luego "Desde" / "Hasta" + "Aplicar" con fechas invertidas o futuras. | Atajos: Últimos 3, 6 y 12 meses, Este año, Año anterior; el activo queda resaltado y la URL lleva `desde=AAAA-MM&hasta=AAAA-MM`. Por defecto: últimos 12 meses. Invertidas se ordenan; lo futuro se acota al mes actual; más de 60 meses se recorta. |
+| TAB-14 | [ ] | Elegir "Año vs año" e "Ingresos" en la comparación y luego cambiar el rango (y al revés). | Cada sección conserva lo elegido en la otra (la URL mantiene ambos grupos de parámetros). |
+| TAB-15 | [ ] | "Flujo de caja" con un rango que incluya los datos de la sección 2. | Recuadros: Ingresos y Gastos del rango (con "≈ … al mes"), Ahorro neto con signo y su tasa de ahorro, y "Meses en déficit" (N de M). Coinciden con sumar los meses del Resumen. |
+| TAB-16 | [ ] | Gráfica de ahorro neto. | Una barra por mes: morado hacia arriba si sobró, naranja hacia abajo si faltó, con línea en cero, leyenda y tooltip con signo (+/−). |
+| TAB-17 | [ ] | "Detalle por mes". | Tabla con Ingresos, Gastos, Neto, Tasa de ahorro y Acumulado; el último acumulado es igual al Ahorro neto total. Viene abierta si el rango es de 6 meses o menos. |
+| TAB-18 | [ ] | "Top de gastos". | Los 10 gastos individuales más grandes del rango, de mayor a menor, con fecha · categoría · cuenta y su % del gasto total. Un gasto en USD se ordena por su valor en pesos (TRM al cierre de su mes) y muestra también el monto en USD. |
 
 ---
 
@@ -417,9 +423,9 @@ día 3 del mes anterior (los ejemplos suponen que hoy es día 15 o después; si 
 | 7 — Inversiones | 11 | 18 | 0 | ⬜ Pendiente |
 | 8 — Configuración | 12 | 7 | 0 | ⬜ Pendiente |
 | 9 — Resumen | 13 | 14 | 0 | ⬜ Pendiente |
-| 10 — Tableros | 14 | 12 | 0 | ⬜ Pendiente |
+| 10 — Tableros | 14 | 18 | 0 | ⬜ Pendiente |
 | Transversales | 15 | 10 | 0 | ⬜ Pendiente |
-| **Total** | | **202** | **0** | **65 pasan** |
+| **Total** | | **208** | **0** | **65 pasan** |
 
 
 ### Discrepancias detectadas al escribir este plan (posibles bugs, sin corregir)
