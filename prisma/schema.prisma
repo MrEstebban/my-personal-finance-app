@@ -45,6 +45,7 @@ model User {
   telegramLinks  TelegramLink[]
   telegramCodes  TelegramLinkCode[]
   telegramDrafts TelegramDraft[]
+  cards          Card[]
 }
 
 model Session {
@@ -98,6 +99,7 @@ model Institution {
 
   user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   accounts Account[]
+  cards    Card[]
 
   @@unique([userId, name])
 }
@@ -110,6 +112,7 @@ enum AccountType {
   CDT
   FUND // fondo de inversión colectiva (FIC)
   BROKERAGE // cuenta en plataforma de inversión (ETFs, acciones)
+  CREDIT_CARD // tarjeta de crédito: el saldo es negativo cuando hay deuda (D-27)
 }
 
 enum Currency {
@@ -149,6 +152,8 @@ model Account {
   fund           FundDetails?
   trades         Trade[]
   recurringRules RecurringRule[]
+  /// Crédito: su ficha (una). Débito: las tarjetas que debitan de esta cuenta.
+  cards          Card[]
 
   @@index([userId, type])
 }
@@ -211,6 +216,8 @@ model Transaction {
   note                 String?
   source               TransactionSource @default(WEB)
   recurringRuleId      String?
+  /// Tarjeta con la que se hizo (débito: la cuenta es la del banco; crédito: la cuenta CREDIT_CARD).
+  cardId               String?
   createdAt            DateTime          @default(now())
   updatedAt            DateTime          @updatedAt
 
@@ -219,13 +226,16 @@ model Transaction {
   counterpartAccount Account?       @relation("TransactionCounterpart", fields: [counterpartAccountId], references: [id], onDelete: Cascade)
   category           Category?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   recurringRule      RecurringRule? @relation(fields: [recurringRuleId], references: [id], onDelete: SetNull)
+  card               Card?          @relation(fields: [cardId], references: [id], onDelete: SetNull)
   trade              Trade?
   fundSnapshot       FundSnapshot?
+  cardPayment        CardPayment?
 
   @@index([userId, date])
   @@index([accountId, date])
   @@index([counterpartAccountId, date])
   @@index([categoryId])
+  @@index([cardId, date])
 }
 
 // ───────────────────────────── Cajitas ─────────────────────────────
@@ -440,16 +450,125 @@ model RecurringRule {
   transactions Transaction[]
 }
 
+// ───────────────────────────── Tarjetas (Fase 18, D-27 a D-30) ─────────────────────────────
+
+enum CardKind {
+  CREDIT // tiene su propia cuenta CREDIT_CARD (la deuda)
+  DEBIT // medio de pago de una cuenta de banco o billetera
+}
+
+enum CardNetwork {
+  VISA
+  MASTERCARD
+  AMEX
+  OTHER
+}
+
+/// Tipo de pago de una tarjeta de crédito (D-29).
+enum CardPaymentKind {
+  MINIMUM // pago mínimo del extracto
+  STATEMENT_TOTAL // pago total del saldo facturado del extracto
+  FULL_BALANCE // pago total de la deuda (incluye compras después del corte)
+  PARTIAL // abono (monto libre)
+}
+
+/// Ficha de una tarjeta. Nunca se guardan el número completo, la fecha de vencimiento del plástico ni el CVV.
+model Card {
+  id            String      @id @default(cuid())
+  userId        String
+  kind          CardKind
+  name          String
+  network       CardNetwork @default(OTHER)
+  /// Últimos 4 dígitos (opcional), para reconocerla y para `@4321` en Telegram.
+  last4         String?     @db.VarChar(4)
+  institutionId String?
+  /// Crédito: su cuenta CREDIT_CARD (una por tarjeta). Débito: la cuenta de banco o billetera que debita.
+  accountId     String
+  /// Cupo total (solo crédito); el disponible = cupo − deuda.
+  creditLimit   Decimal?    @db.Decimal(18, 2)
+  archived      Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  institution  Institution?    @relation(fields: [institutionId], references: [id], onDelete: SetNull)
+  account      Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  cycles       CardCycle[]
+  statements   CardStatement[]
+  transactions Transaction[]
+
+  @@index([userId, kind])
+  @@index([accountId])
+}
+
+/// Ciclo de facturación de una tarjeta de crédito, con historial (D-28): el vigente en una
+/// fecha es el de mayor `effectiveFrom` ≤ esa fecha. Cambiarlo no reescribe extractos cerrados.
+model CardCycle {
+  id                  String   @id @default(cuid())
+  cardId              String
+  effectiveFrom       DateTime @db.Date
+  /// Día de corte (1–31; en meses más cortos, el último día).
+  closingDay          Int
+  /// Fecha límite como día fijo del mes (1–31)…
+  dueDay              Int?
+  /// …o como N días después del corte. Exactamente uno de los dos (se valida en el código).
+  dueDaysAfterClosing Int?
+  createdAt           DateTime @default(now())
+
+  card Card @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@unique([cardId, effectiveFrom])
+}
+
+/// Extracto de un periodo (D-29): el cron lo crea al pasar el corte con el saldo calculado
+/// (`source = SYSTEM`); al editarlo con los datos del banco queda `source = WEB` y el cron no lo pisa.
+model CardStatement {
+  id               String            @id @default(cuid())
+  cardId           String
+  periodStart      DateTime          @db.Date
+  closingDate      DateTime          @db.Date
+  dueDate          DateTime          @db.Date
+  /// Saldo facturado al corte (positivo = lo que se debe).
+  statementBalance Decimal           @db.Decimal(18, 2)
+  /// Pago mínimo, copiado del extracto del banco (la app no lo calcula).
+  minimumPayment   Decimal?          @db.Decimal(18, 2)
+  source           TransactionSource @default(SYSTEM)
+  /// Último día en que se envió el recordatorio de pago por Telegram (evita duplicados).
+  lastReminderOn   DateTime?         @db.Date
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  card     Card          @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  payments CardPayment[]
+
+  @@unique([cardId, closingDate])
+  @@index([cardId, dueDate])
+}
+
+/// Pago a una tarjeta de crédito: enlaza la TRANSFER que lo registra con el extracto que paga.
+model CardPayment {
+  id            String          @id @default(cuid())
+  transactionId String          @unique
+  statementId   String?
+  kind          CardPaymentKind
+  createdAt     DateTime        @default(now())
+
+  transaction Transaction    @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  statement   CardStatement? @relation(fields: [statementId], references: [id], onDelete: SetNull)
+
+  @@index([statementId])
+}
+
 // ───────────────────────────── Telegram ─────────────────────────────
 
 model TelegramLink {
-  id        String   @id @default(cuid())
-  userId    String
-  chatId    String   @unique
-  username  String?
+  id                String    @id @default(cuid())
+  userId            String
+  chatId            String    @unique
+  username          String?
   /// Último día en que el cron envió el recordatorio de CDTs (evita duplicados si Vercel repite la llamada).
   lastCdtReminderOn DateTime? @db.Date
-  createdAt DateTime @default(now())
+  createdAt         DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

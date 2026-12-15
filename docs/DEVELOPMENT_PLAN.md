@@ -377,9 +377,11 @@ Fuente de verdad: `prisma/schema.prisma` (está comentado). Resumen:
 | Inversiones | `Instrument` (ticker, kind, currency), `Trade` (type, qty, price, fees, transactionId), `PriceQuote`, `ExchangeRate` |
 | Recurrentes | `RecurringRule` (type, amount, accountId, categoryId, frequency, nextDate, endDate, active) |
 | Telegram | `TelegramLink` (chatId), `TelegramLinkCode` (código temporal), `TelegramDraft` (borrador IA) |
+| Tarjetas (Fase 18) | `Card` (kind, name, network, last4, accountId, creditLimit), `CardCycle` (effectiveFrom, closingDay, dueDay o dueDaysAfterClosing), `CardStatement` (periodStart, closingDate, dueDate, statementBalance, minimumPayment, source), `CardPayment` (transactionId, statementId, kind); `Transaction.cardId`; `AccountType.CREDIT_CARD` |
 
 Migraciones existentes: `20261213043549_init`, `20261213044520_user_totp_last_step`,
-`20261215163834_telegram_cdt_reminder_day`. Detalle de cada tabla en [DATA_MODEL.md](DATA_MODEL.md).
+`20261215163834_telegram_cdt_reminder_day`, `20261215213507_cards` (Fase 18). Detalle de cada tabla en
+[DATA_MODEL.md](DATA_MODEL.md) (las de tarjetas se documentan en 18.11).
 Datos por defecto al crear usuario (`src/modules/onboarding/defaults.ts`): 10 entidades colombianas y 24
 categorías (16 de gasto, 8 de ingreso) con palabras clave para el bot.
 
@@ -1316,7 +1318,7 @@ el cron y el bot de Telegram.
 | Paso | Descripción | Estado |
 |---|---|---|
 | 18.0 | **Decisiones y ADR**: confirmar con el usuario la tabla de arriba; `docs/adr/0016-tarjetas-en-el-libro-contable.md` (contexto, decisión, alternativas: cuenta aparte vs. "medio de pago" puro, gasto al comprar vs. al pagar); D-27 a D-30 en la sección 6; requisito 13 cerrado en la sección 3; índice de `docs/adr/README.md` | ✅ (ver detalle abajo) |
-| 18.1 | **Modelo de datos y migración**: `AccountType.CREDIT_CARD`; enums `CardKind` (`CREDIT`, `DEBIT`), `CardNetwork` (`VISA`, `MASTERCARD`, `AMEX`, `OTHER`), `CardPaymentKind` (`MINIMUM`, `STATEMENT_TOTAL`, `FULL_BALANCE`, `PARTIAL`); tablas `Card` (userId, kind, name, network, last4?, institutionId?, accountId: la cuenta `CREDIT_CARD` propia o la cuenta de banco/billetera que debita, creditLimit?, archived), `CardCycle` (cardId, effectiveFrom, closingDay 1–31, dueDay? o dueDaysAfterClosing?), `CardStatement` (cardId, periodStart, closingDate, dueDate, statementBalance, minimumPayment?, source `SYSTEM`/`WEB`), `CardPayment` (transactionId único, statementId?, kind); `Transaction.cardId` (`SetNull`); índices y `onDelete: Cascade` desde `User`. `ledger.ts`: etiqueta y ruta del tipo nuevo (no entra en `BASIC_ACCOUNT_TYPES`). Verificación: `npm run db:migrate`, `prisma validate`, tipos y pruebas existentes | ⬜ |
+| 18.1 | **Modelo de datos y migración**: `AccountType.CREDIT_CARD`; enums `CardKind` (`CREDIT`, `DEBIT`), `CardNetwork` (`VISA`, `MASTERCARD`, `AMEX`, `OTHER`), `CardPaymentKind` (`MINIMUM`, `STATEMENT_TOTAL`, `FULL_BALANCE`, `PARTIAL`); tablas `Card` (userId, kind, name, network, last4?, institutionId?, accountId: la cuenta `CREDIT_CARD` propia o la cuenta de banco/billetera que debita, creditLimit?, archived), `CardCycle` (cardId, effectiveFrom, closingDay 1–31, dueDay? o dueDaysAfterClosing?), `CardStatement` (cardId, periodStart, closingDate, dueDate, statementBalance, minimumPayment?, source `SYSTEM`/`WEB`), `CardPayment` (transactionId único, statementId?, kind); `Transaction.cardId` (`SetNull`); índices y `onDelete: Cascade` desde `User`. `ledger.ts`: etiqueta y ruta del tipo nuevo (no entra en `BASIC_ACCOUNT_TYPES`). Verificación: `npm run db:migrate`, `prisma validate`, tipos y pruebas existentes | ✅ (ver detalle abajo) |
 | 18.2 | **Dominio puro con pruebas** (`modules/cards/domain/`): fecha de corte de un mes (días 29–31 en meses cortos → último día), ciclo vigente según historial, a qué periodo pertenece una compra, fecha límite (día fijo o N días después del corte, cruce de mes y año), saldo facturado y deuda del periodo en curso, cupo disponible, montos de cada tipo de pago, estado del extracto a partir de los pagos (incluido "vencido" y "mínimo no cubierto") y validaciones (abono > 0 y ≤ deuda; aviso si es menor al mínimo). Meta: ≥ 30 pruebas | ⬜ |
 | 18.3 | **Servicio de tarjetas y ciclos**: crear tarjeta (crédito: crea su cuenta `CREDIT_CARD`, el ciclo inicial y la deuda inicial opcional como saldo de apertura; débito: valida que la cuenta sea banco o billetera), editar, archivar y borrar (solo sin movimientos); **cambiar fechas de corte** con "aplica desde" (recalcula solo el extracto abierto); cargos del banco (intereses y cuota de manejo como `FEE`) y devoluciones. Queries `listCards`, `getCardDetail`. `schemas.ts` + `actions.ts` con `authedAction`. Pruebas de integración (`cards/cards.int.test.ts`) | ⬜ |
 | 18.4 | **Extractos y pagos**: `closeStatement` (crea o actualiza el extracto de un periodo con el saldo al corte; idempotente), registrar los datos del extracto del banco (saldo y pago mínimo), **`payCard`** (*Pago mínimo*, *Pago total* del extracto, *Pago total* de la deuda o *Abono*, desde una cuenta y en una fecha → `TRANSFER` + `CardPayment` en una sola transacción de BD), deshacer un pago; una transferencia normal hacia la tarjeta hecha desde Movimientos se toma como abono al extracto abierto. Contrato `getCardsOverview(userId)` para Resumen. Pruebas de integración: compra → corte → mínimo → abono → total; cambio de fecha de corte; tarjeta de débito sin pasivo; nada a medias si algo falla | ⬜ |
@@ -1338,6 +1340,26 @@ el cron y el bot de Telegram.
 - Sección 6: **D-27** (tarjetas en el libro), **D-28** (ciclo con historial), **D-29** (extractos y pagos), **D-30**
   (intereses y cuota de manejo como gasto financiero). Sección 3: decisión cerrada. Índice de `docs/adr/README.md`.
 - Sin cambios de código. Siguiente: 18.1 (modelo de datos y migración).
+
+**Resultado de 18.1 (2026-12-15).** Migración `20261215213507_cards` (**solo agrega**: tablas, enums, un valor de enum y
+una columna opcional; no toca datos existentes):
+- `AccountType.CREDIT_CARD` (etiqueta "Tarjeta de crédito", ruta `/tarjetas` en `ledger.ts`; **no** entra en
+  `BASIC_ACCOUNT_TYPES`). Enums `CardKind`, `CardNetwork` y `CardPaymentKind`.
+- `Card` (ficha: kind, name, network, `last4` VARCHAR(4) opcional, entidad, `accountId` = su cuenta `CREDIT_CARD` o la
+  cuenta que debita, `creditLimit`, archived); `CardCycle` (historial con `@@unique([cardId, effectiveFrom])`, día de corte,
+  `dueDay` **o** `dueDaysAfterClosing`); `CardStatement` (`@@unique([cardId, closingDate])`, saldo facturado, pago mínimo
+  del banco, `source` SYSTEM/WEB para que el cron no pise lo editado y `lastReminderOn` para los recordatorios de 18.9,
+  incluido ya para no hacer otra migración); `CardPayment` (`transactionId` único, `statementId` opcional, kind);
+  `Transaction.cardId` con índice `(cardId, date)`.
+- Al borrar: el usuario borra todo en cascada; la ficha de una tarjeta borra ciclos y extractos y deja sus movimientos
+  con `cardId = null`; borrar la cuenta de una tarjeta de débito borra la ficha; borrar un extracto deja los pagos sin
+  extracto. Rangos (día 1–31, exactamente uno de `dueDay`/`dueDaysAfterClosing`, `last4` de 4 dígitos) se validan en el
+  código (18.2–18.3), como el resto de reglas del proyecto.
+- Lugares que listan tipos de cuenta sin ser exhaustivos (formularios y bot con `BASIC_ACCOUNT_TYPES`/`CHAT_ACCOUNT_TYPES`,
+  inversiones, patrimonio): no cambian aquí porque aún no puede existir una tarjeta; se integran en 18.6–18.8.
+- Verificación: `prisma validate`, migración aplicada en la BD local, tipos, lint, formato, 272 unitarias, build, E2E y
+  `cards/cards-schema.int.test.ts` (4 pruebas contra la BD: la deuda sale del libro —saldo inicial −500.000, compra
+  120.000, abono 200.000 → −420.000—, restricciones únicas, borrado de la ficha y de la cuenta de débito).
 
 *Aceptación de la fase:* se puede crear una tarjeta de crédito y una de débito, registrar compras con cada una (web y
 Telegram), cambiar las fechas de corte, ver el extracto del periodo y pagar con mínimo, total o abono; la deuda aparece

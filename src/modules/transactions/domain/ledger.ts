@@ -54,6 +54,7 @@ export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
   CDT: "CDT",
   FUND: "Fondo (FIC)",
   BROKERAGE: "Inversiones",
+  CREDIT_CARD: "Tarjeta de crédito",
 };
 
 /** Tipos de cuenta que se gestionan en "Cuentas"; el resto tiene su propia sección. */
@@ -67,4 +68,5 @@ export const ACCOUNT_TYPE_ROUTES: Record<AccountType, string> = {
   CDT: "/cdts",
   FUND: "/fondos",
   BROKERAGE: "/inversiones",
+  CREDIT_CARD: "/tarjetas",
 };
