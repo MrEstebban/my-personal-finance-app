@@ -95,6 +95,9 @@ Requisitos funcionales (solicitados por el usuario):
 10. **Seguridad**: usuario, contraseña y **2FA con Google Authenticator**.
 11. Colores de marca: Principal `#8847BA`, Secundario `#2D2327`, Terciario `#9BB1FF`, Cuaternario `#BFD7FF`.
 12. Carpeta `docs/` con `ARCHITECTURE.md`, `DEPLOYMENT.md` y demás documentación.
+13. **Tarjetas de crédito y débito** (pedido el 2026-12-15): registrar las tarjetas y los gastos hechos con cada una;
+    pagar las de crédito con **pago mínimo, pago total o abono**; definir las **fechas de corte** (y de pago) y
+    editarlas cuando se quiera; integrado con todo lo existente, incluido Telegram. Se construye en la **Fase 18**.
 
 Referencia visual: app con pestañas Resumen / Registrar / Historial / Configuración, KPIs en tarjetas,
 dona de gastos por categoría, barras ingresos vs gastos, línea de saldo y metas de ahorro con barra de
@@ -108,6 +111,7 @@ Decisiones tomadas con el usuario al planear:
 | Bot de Telegram | **Parser de formato simple + IA opcional** (Claude, solo si hay `ANTHROPIC_API_KEY`) |
 | Usuarios | **Un solo usuario** creado por script, sin registro público; todo lleva `userId` |
 | Precios ETFs/acciones | **Manuales** ahora, con interfaz `PriceProvider` lista para una API |
+| Tarjetas | Crédito = cuenta de **deuda** dentro del mismo libro contable; débito = medio de pago de una cuenta. Detalles por confirmar en el paso 18.0 |
 
 ---
 
@@ -1246,7 +1250,71 @@ el plan y cómo agregar una ADR) y `plantilla.md`. Fechas tomadas del historial 
 - Verificación: cada afirmación de las ADR revisada contra el código (índices, sesión, respaldo del precio de la última
   operación, interés causado, etc.); enlaces y anclas comprobados (0 rotos); README formateado con Prettier.
 
-**Orden recomendado:** 0.5 → 8 → 9 → 5 → 7 → 11 → 12 → 13 → 10 → 14 → 15 → 16 → 17 (la documentación
+### Fase 18 — Tarjetas de crédito y débito ⬜
+
+**Objetivo:** registrar tarjetas de crédito y débito, los gastos hechos con cada una, los extractos (fecha de corte,
+saldo facturado, pago mínimo, fecha límite) y los pagos de las de crédito (**pago mínimo, pago total o abono**), con
+fechas de corte editables en cualquier momento, e integrarlo con Movimientos, Cuentas, Recurrentes, Resumen, Tableros,
+el cron y el bot de Telegram.
+
+**Diseño propuesto** (se confirma en 18.0 y queda como ADR 0016):
+- **Tarjeta de crédito = una cuenta nueva de tipo `CREDIT_CARD`** dentro del libro contable (D-5): su saldo es **negativo
+  cuando hay deuda**. Así funcionan sin casos especiales el historial, los filtros, el CSV y el patrimonio (que ya resta
+  los saldos negativos).
+- **Tarjeta de débito = medio de pago de una cuenta existente** (banco o billetera): el gasto sale de esa cuenta y el
+  movimiento guarda qué tarjeta se usó (`Transaction.cardId`), para filtrar y comparar por tarjeta.
+- **Compra con tarjeta de crédito = `EXPENSE` sobre la cuenta de la tarjeta, en la fecha de la compra** (cuenta como
+  gasto ese mes). **Pagar la tarjeta = `TRANSFER`** de la cuenta de origen a la tarjeta: no es un gasto, así no se cuenta
+  dos veces. Intereses y cuota de manejo = `FEE`; devoluciones = `INCOME` (categoría "Reembolsos"); avances en
+  efectivo = `TRANSFER` de la tarjeta a la cuenta o al efectivo.
+- **Ciclo de facturación con historial** (como las tasas de las cajitas): día de corte y día límite de pago (fijo en el
+  mes o "N días después del corte") con "aplica desde"; editar las fechas no reescribe extractos ya cerrados.
+- **Extracto por periodo**: la app calcula el saldo facturado al corte; el **pago mínimo se toma del extracto del banco**
+  (la app no puede calcularlo exacto: depende de cuotas e intereses del banco) y se puede editar el saldo para cuadrar.
+- **Pagos con tipo**: *Pago mínimo* (el mínimo pendiente del extracto), *Pago total* (saldo facturado pendiente, o la
+  deuda total incluida la del periodo en curso) y *Abono* (monto libre); quedan enlazados al extracto que pagan y el
+  estado del extracto (pendiente, mínimo cubierto, parcial, pagado, vencido) se deriva de esos pagos.
+- **Seguridad**: de la tarjeta solo se guardan nombre, franquicia, entidad y **últimos 4 dígitos (opcional)**. Nunca el
+  número completo, la fecha de vencimiento del plástico ni el CVV.
+
+**Decisiones a confirmar con el usuario antes de 18.1** (con la recomendación):
+
+| # | Pregunta | Recomendación |
+|---|---|---|
+| 1 | ¿El gasto con tarjeta de crédito cuenta el día de la compra o cuando se paga la tarjeta? | El día de la compra (el pago es una transferencia) |
+| 2 | ¿El pago mínimo lo calcula la app o se copia del extracto del banco? | Del extracto (la app sugiere "saldo facturado" como total) |
+| 3 | ¿Intereses y cuota de manejo cuentan en "Gastos del mes"? | Aparte, como gasto financiero (D-9), y visibles en Tableros |
+| 4 | ¿Compras diferidas a cuotas desde el inicio? | No: paso opcional 18.13 después de usar lo básico |
+| 5 | ¿Fecha límite de pago como día fijo del mes o N días después del corte? | Permitir las dos (el banco define cuál) |
+| 6 | ¿Compras en dólares (cupo internacional)? | Registrar el valor en pesos que cobra el banco; cupo en USD al backlog |
+| 7 | ¿Generar el extracto automáticamente el día de corte (cron) o solo a mano? | Automático e idempotente, editable a mano |
+| 8 | ¿Pagar la tarjeta desde Telegram? | Sí, siempre con borrador y confirmación (como la IA) |
+
+| Paso | Descripción | Estado |
+|---|---|---|
+| 18.0 | **Decisiones y ADR**: confirmar con el usuario la tabla de arriba; `docs/adr/0016-tarjetas-en-el-libro-contable.md` (contexto, decisión, alternativas: cuenta aparte vs. "medio de pago" puro, gasto al comprar vs. al pagar); D-27 a D-30 en la sección 6; requisito 13 cerrado en la sección 3; índice de `docs/adr/README.md` | ⬜ |
+| 18.1 | **Modelo de datos y migración**: `AccountType.CREDIT_CARD`; enums `CardKind` (`CREDIT`, `DEBIT`), `CardNetwork` (`VISA`, `MASTERCARD`, `AMEX`, `OTHER`), `CardPaymentKind` (`MINIMUM`, `STATEMENT_TOTAL`, `FULL_BALANCE`, `PARTIAL`); tablas `Card` (userId, kind, name, network, last4?, institutionId?, accountId: la cuenta `CREDIT_CARD` propia o la cuenta de banco/billetera que debita, creditLimit?, archived), `CardCycle` (cardId, effectiveFrom, closingDay 1–31, dueDay? o dueDaysAfterClosing?), `CardStatement` (cardId, periodStart, closingDate, dueDate, statementBalance, minimumPayment?, source `SYSTEM`/`WEB`), `CardPayment` (transactionId único, statementId?, kind); `Transaction.cardId` (`SetNull`); índices y `onDelete: Cascade` desde `User`. `ledger.ts`: etiqueta y ruta del tipo nuevo (no entra en `BASIC_ACCOUNT_TYPES`). Verificación: `npm run db:migrate`, `prisma validate`, tipos y pruebas existentes | ⬜ |
+| 18.2 | **Dominio puro con pruebas** (`modules/cards/domain/`): fecha de corte de un mes (días 29–31 en meses cortos → último día), ciclo vigente según historial, a qué periodo pertenece una compra, fecha límite (día fijo o N días después del corte, cruce de mes y año), saldo facturado y deuda del periodo en curso, cupo disponible, montos de cada tipo de pago, estado del extracto a partir de los pagos (incluido "vencido" y "mínimo no cubierto") y validaciones (abono > 0 y ≤ deuda; aviso si es menor al mínimo). Meta: ≥ 30 pruebas | ⬜ |
+| 18.3 | **Servicio de tarjetas y ciclos**: crear tarjeta (crédito: crea su cuenta `CREDIT_CARD`, el ciclo inicial y la deuda inicial opcional como saldo de apertura; débito: valida que la cuenta sea banco o billetera), editar, archivar y borrar (solo sin movimientos); **cambiar fechas de corte** con "aplica desde" (recalcula solo el extracto abierto); cargos del banco (intereses y cuota de manejo como `FEE`) y devoluciones. Queries `listCards`, `getCardDetail`. `schemas.ts` + `actions.ts` con `authedAction`. Pruebas de integración (`cards/cards.int.test.ts`) | ⬜ |
+| 18.4 | **Extractos y pagos**: `closeStatement` (crea o actualiza el extracto de un periodo con el saldo al corte; idempotente), registrar los datos del extracto del banco (saldo y pago mínimo), **`payCard`** (*Pago mínimo*, *Pago total* del extracto, *Pago total* de la deuda o *Abono*, desde una cuenta y en una fecha → `TRANSFER` + `CardPayment` en una sola transacción de BD), deshacer un pago; una transferencia normal hacia la tarjeta hecha desde Movimientos se toma como abono al extracto abierto. Contrato `getCardsOverview(userId)` para Resumen. Pruebas de integración: compra → corte → mínimo → abono → total; cambio de fecha de corte; tarjeta de débito sin pasivo; nada a medias si algo falla | ⬜ |
+| 18.5 | **Pantalla Tarjetas** (`/tarjetas`, en `NAV_ITEMS` después de Cuentas): tarjetas de crédito con deuda, cupo disponible (barra), próximo corte, fecha límite, pago mínimo y estado (texto + ícono, no solo color); tarjetas de débito con su cuenta y el gasto del mes. Diálogos: *Nueva tarjeta*, *Editar*, *Fechas de corte* (con "aplica desde" y el historial), *Registrar extracto*, **Pagar tarjeta** (opciones *Pago mínimo* / *Pago total* / *Abono* con montos prellenados, cuenta de origen y fecha), *Cargo del banco*. Detalle `/tarjetas/[id]`: extractos con su estado, movimientos del periodo y gráfica de la deuda por mes con "Ver como tabla" | ⬜ |
+| 18.6 | **Integración con lo existente**: formulario *Registrar* con "Pagar con" (cuenta o tarjeta: la de débito usa su cuenta y guarda `cardId`; la de crédito usa su cuenta `CREDIT_CARD`); Movimientos (filtro "Tarjeta", insignia en la fila, columna "Tarjeta" en el CSV); Cuentas (las tarjetas de crédito como deudas, enlazadas a su pantalla); Recurrentes (suscripciones cargadas a una tarjeta de crédito); validaciones del servicio de movimientos para el tipo nuevo; cuadrar saldo de una tarjeta | ⬜ |
+| 18.7 | **Resumen y Tableros**: widget "Tarjetas" en Resumen (deuda total, próximo pago y mínimo, alertas de vencidas); patrimonio con la deuda de tarjetas como pasivo (comprobar total, distribución por tipo y por entidad, e historial); flujo de caja sin doble conteo (verificado con una prueba); Tableros: gasto por tarjeta y mes, intereses y cuotas de manejo pagados, evolución de la deuda; tablas alternativas en cada gráfica nueva | ⬜ |
+| 18.8 | **Telegram**: `@tarjeta` por nombre, últimos 4 dígitos (`@4321`) o franquicia (`@visa`) en la coincidencia difusa (la de débito registra en su cuenta con `cardId`; `CREDIT_CARD` entra en las cuentas del chat); comando `/tarjetas` (deuda, cupo, corte, fecha límite, mínimo y estado); **pagar desde el chat** (`pago tarjeta visa minimo` / `total` / `200k` + `@cuenta de origen`) siempre como borrador con botones de confirmación, y "↩️ Deshacer"; tarjetas en el contexto de la IA; `BOT_COMMANDS`, `HELP_TEXT` y pruebas del parser y los mensajes | ⬜ |
+| 18.9 | **Cron y recordatorios**: en `runDailyJobs`, cerrar los extractos cuyo corte ya pasó (idempotente y recupera cortes perdidos); recordatorio por Telegram N días antes de la fecha límite (por defecto 3, configurable en Preferencias) y el mismo día, y aviso de pago vencido o mínimo no cubierto; marcado por extracto antes de enviar (como `lastCdtReminderOn`) para no duplicar; pruebas | ⬜ |
+| 18.10 | **Pruebas E2E y plan de pruebas**: nueva prueba de humo (crear tarjeta de crédito → gasto con la tarjeta → pago mínimo → ver deuda en Tarjetas y Resumen); `docs/PLAN_DE_PRUEBAS.md`: sección "Fase 18 — Tarjetas" (TAR-01…: crear, fechas de corte, registrar con tarjeta, extracto, los tres pagos, deshacer, Telegram, recordatorios, Resumen/Tableros, celular y modo oscuro) y tabla resumen recalculada | ⬜ |
+| 18.11 | **Documentación técnica**: `DATA_MODEL.md` (tablas, enums, campos, reglas de integridad y migración nuevas), `ARCHITECTURE.md` (módulo `cards` en la tabla y el grafo de dependencias, ER de §7.2, cron de §6.5), `FINANCIAL_CALCULATIONS.md` (ciclo de facturación, extracto, cupo, los tres tipos de pago y estados, con ejemplos calculados con las funciones reales), `SECURITY.md` (qué datos de tarjeta se guardan y cuáles nunca; montos en los recordatorios de Telegram), `DESIGN_SYSTEM.md` (estados de pago, cómo se muestra una deuda, gráficas nuevas), `DEPLOYMENT.md` (migración nueva y `db:deploy`), y este plan (secciones 3, 6, 8, 9 y 10: contratos de `cards`) | ⬜ |
+| 18.12 | **Documentación de usuario**: `USER_GUIDE.md` (pantalla Tarjetas, registrar con tarjeta, fechas de corte, registrar extracto, pagar con mínimo/total/abono, glosario: fecha de corte, fecha límite, pago mínimo, cupo, avance, cuota de manejo; preguntas frecuentes como "¿por qué pagar la tarjeta no es un gasto?"), `TELEGRAM_BOT.md` (`@tarjeta`, `/tarjetas`, pagos con confirmación, recordatorios, con ejemplos pasados por el parser real) y `README.md` (funcionalidades). Comprobar enlaces y anclas de todos los documentos | ⬜ |
+| 18.13 | *(Opcional, decidir después de usar 18.1–18.12)* **Compras diferidas a cuotas**: número de cuotas y tasa por compra, tabla de amortización, cuota del mes dentro del extracto e intereses causados; si no se hace, pasa al backlog | ⬜ |
+
+*Aceptación de la fase:* se puede crear una tarjeta de crédito y una de débito, registrar compras con cada una (web y
+Telegram), cambiar las fechas de corte, ver el extracto del periodo y pagar con mínimo, total o abono; la deuda aparece
+en Cuentas, Tarjetas y el patrimonio, sin contar dos veces el gasto; llegan los recordatorios de pago.
+*Verificación por paso:* `npm run check` + `npm run test:integration` (desde 18.3) + `npm run test:e2e` (desde 18.10)
++ prueba en el navegador; documentos actualizados en 18.10–18.12.
+
+**Orden recomendado:** 0.5 → 8 → 9 → 5 → 7 → 11 → 12 → 13 → 10 → 14 → 15 → 16 → 17 → **18** (tarjetas: si quieres
+publicar ya con tarjetas, haz la Fase 18 antes de la 16; dentro de la fase, en orden y empezando por 18.0) (la documentación
 de despliegue puede adelantarse si quieres publicar antes).
 
 ---
@@ -1301,6 +1369,8 @@ de despliegue puede adelantarse si quieres publicar antes).
 
 ## 13. Backlog futuro (ideas)
 
+- Tarjetas (fuera de la Fase 18): cupo internacional en USD, compras diferidas a cuotas si se descarta 18.13,
+  importar el extracto de la tarjeta desde un PDF o CSV del banco.
 - Migrar el cron de `vercel.json` (Cron Jobs, ahora "legado") a Vercel *Schedules* (permite zona horaria de Bogotá).
 - API de precios (Alpha Vantage/Yahoo) vía `PriceProvider` + cron; TRM automática (datos abiertos del Banco de la República).
 - Presupuestos por categoría con alertas (y aviso por Telegram).
