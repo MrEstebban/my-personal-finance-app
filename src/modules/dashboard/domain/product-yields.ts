@@ -43,17 +43,11 @@ export type KindSummary = {
 };
 
 /** Promedio de las tasas ponderado por saldo (solo saldos positivos con tasa). */
-export function weightedRate(
-  products: Pick<ProductYield, "balance" | "rateEa">[],
-): number | null {
+export function weightedRate(products: Pick<ProductYield, "balance" | "rateEa">[]): number | null {
   const rated = products.filter((p) => p.rateEa !== null && p.balance > 0);
   const base = rated.reduce((s, p) => s + p.balance, 0);
   if (base <= 0) return null;
-  return (
-    Math.round(
-      (rated.reduce((s, p) => s + p.balance * (p.rateEa ?? 0), 0) / base) * 100,
-    ) / 100
-  );
+  return Math.round((rated.reduce((s, p) => s + p.balance * (p.rateEa ?? 0), 0) / base) * 100) / 100;
 }
 
 export function summarizeProductYields(products: ProductYield[]): {
@@ -71,11 +65,7 @@ export function summarizeProductYields(products: ProductYield[]): {
 } {
   const active = products
     .filter((p) => p.active)
-    .sort(
-      (a, b) =>
-        (b.rateEa ?? -Infinity) - (a.rateEa ?? -Infinity) ||
-        b.balance - a.balance,
-    );
+    .sort((a, b) => (b.rateEa ?? -Infinity) - (a.rateEa ?? -Infinity) || b.balance - a.balance);
   const closed = products
     .filter((p) => !p.active && p.registeredYield !== 0)
     .sort((a, b) => b.registeredYield - a.registeredYield);

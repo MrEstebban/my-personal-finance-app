@@ -14,7 +14,12 @@ describe("requiredId", () => {
   });
 
   it("un CDT sin banco muestra el error en español", () => {
-    const result = createCdtInput.safeParse({ principal: 1_000_000, startDate: "2026-12-01", termDays: 90, rateEa: 10 });
+    const result = createCdtInput.safeParse({
+      principal: 1_000_000,
+      startDate: "2026-12-01",
+      termDays: 90,
+      rateEa: 10,
+    });
     const issue = result.error?.issues.find((i) => i.path[0] === "institutionId");
     expect(issue?.message).toBe("Elige la entidad");
   });

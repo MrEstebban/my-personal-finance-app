@@ -1,0 +1,10 @@
+# Además de lo que ya ignora .gitignore (node_modules, .next, src/generated…).
+
+# Documentación escrita a mano (tablas del plan de pruebas que se marcan a mano):
+# Prettier realinearía cada tabla y llenaría los diffs de ruido.
+docs/
+
+# Lo regenera `next dev`.
+AGENTS.md
+
+package-lock.json

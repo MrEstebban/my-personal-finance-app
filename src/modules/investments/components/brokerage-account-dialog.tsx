@@ -15,16 +15,10 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Field } from "@/components/forms/field";
-import {
-  InstitutionSelect,
-  type InstitutionChoice,
-} from "@/components/forms/institution-select";
+import { InstitutionSelect, type InstitutionChoice } from "@/components/forms/institution-select";
 import { useFormAction } from "@/hooks/use-form-action";
 import type { CurrencyCode } from "@/lib/money";
-import {
-  createBrokerageAccountAction,
-  updateBrokerageAccountAction,
-} from "../actions";
+import { createBrokerageAccountAction, updateBrokerageAccountAction } from "../actions";
 import { brokerageAccountInput, updateBrokerageAccountInput } from "../schemas";
 
 export type BrokerageAccountValues = {
@@ -51,23 +45,14 @@ export function BrokerageAccountDialog({
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>
-            {initial
-              ? "Editar cuenta de inversión"
-              : "Nueva cuenta de inversión"}
-          </DialogTitle>
+          <DialogTitle>{initial ? "Editar cuenta de inversión" : "Nueva cuenta de inversión"}</DialogTitle>
           <DialogDescription>
-            Tu cuenta en el broker o la app de inversión (Trii, Tyba,
-            Interactive Brokers…). Su saldo es el efectivo disponible allí; las
-            acciones y ETFs se registran como operaciones.
+            Tu cuenta en el broker o la app de inversión (Trii, Tyba, Interactive Brokers…). Su saldo es el efectivo
+            disponible allí; las acciones y ETFs se registran como operaciones.
           </DialogDescription>
         </DialogHeader>
         {open ? (
-          <BrokerageAccountForm
-            institutions={institutions}
-            initial={initial}
-            onDone={() => setOpen(false)}
-          />
+          <BrokerageAccountForm institutions={institutions} initial={initial} onDone={() => setOpen(false)} />
         ) : null}
       </DialogContent>
     </Dialog>
@@ -133,19 +118,14 @@ function AccountFields({
             Pesos (COP)
           </ToggleGroupItem>
         </ToggleGroup>
-        <p className="text-muted-foreground text-xs">
+        <p className="text-xs text-muted-foreground">
           {lockedCurrency
             ? "La moneda no se puede cambiar."
             : "Solo podrás comprar instrumentos en esta moneda. Para ETFs de EE. UU. usa USD."}
         </p>
       </div>
       <Field label="Notas (opcional)" htmlFor="brk-notes">
-        <Textarea
-          id="brk-notes"
-          rows={2}
-          value={v.notes ?? ""}
-          onChange={(e) => set("notes", e.target.value)}
-        />
+        <Textarea id="brk-notes" rows={2} value={v.notes ?? ""} onChange={(e) => set("notes", e.target.value)} />
       </Field>
     </>
   );
@@ -176,33 +156,18 @@ function BrokerageAccountForm({
   );
 }
 
-function CreateForm({
-  institutions,
-  onDone,
-}: {
-  institutions: InstitutionChoice[];
-  onDone: () => void;
-}) {
-  const form = useFormAction(
-    brokerageAccountInput,
-    createBrokerageAccountAction,
-    {
-      initial: { name: "", currency: "USD", institutionId: null },
-      successMessage: "Cuenta de inversión creada",
-      onSuccess: onDone,
-    },
-  );
+function CreateForm({ institutions, onDone }: { institutions: InstitutionChoice[]; onDone: () => void }) {
+  const form = useFormAction(brokerageAccountInput, createBrokerageAccountAction, {
+    initial: { name: "", currency: "USD", institutionId: null },
+    successMessage: "Cuenta de inversión creada",
+    onSuccess: onDone,
+  });
   return (
     <form onSubmit={form.submit} className="grid gap-4">
-      <AccountFields
-        values={form.values}
-        set={form.set as SetValue}
-        errors={form.errors}
-        institutions={institutions}
-      />
-      <p className="text-muted-foreground text-xs">
-        Para poner dinero, usa luego “Agregar dinero” desde una cuenta en pesos:
-        si la cuenta es en USD, te pedirá cuántos dólares llegaron.
+      <AccountFields values={form.values} set={form.set as SetValue} errors={form.errors} institutions={institutions} />
+      <p className="text-xs text-muted-foreground">
+        Para poner dinero, usa luego “Agregar dinero” desde una cuenta en pesos: si la cuenta es en USD, te pedirá
+        cuántos dólares llegaron.
       </p>
       <SubmitButton pending={form.pending} label="Crear cuenta" />
     </form>
@@ -219,15 +184,11 @@ function EditForm({
   onDone: () => void;
 }) {
   const { currency, ...rest } = initial;
-  const form = useFormAction(
-    updateBrokerageAccountInput,
-    updateBrokerageAccountAction,
-    {
-      initial: rest,
-      successMessage: "Cuenta de inversión actualizada",
-      onSuccess: onDone,
-    },
-  );
+  const form = useFormAction(updateBrokerageAccountInput, updateBrokerageAccountAction, {
+    initial: rest,
+    successMessage: "Cuenta de inversión actualizada",
+    onSuccess: onDone,
+  });
   return (
     <form onSubmit={form.submit} className="grid gap-4">
       <AccountFields

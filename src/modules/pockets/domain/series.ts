@@ -40,7 +40,9 @@ export function monthlyRateSeries(
   today: IsoDate,
 ): { month: MonthKey; rateEa: number | null }[] {
   if (!rates.length) return [];
-  const first = monthKey(rates.reduce((min, r) => (r.effectiveFrom < min ? r.effectiveFrom : min), rates[0].effectiveFrom));
+  const first = monthKey(
+    rates.reduce((min, r) => (r.effectiveFrom < min ? r.effectiveFrom : min), rates[0].effectiveFrom),
+  );
   const series: { month: MonthKey; rateEa: number | null }[] = [];
   for (let m = first; m <= endMonth; m = addMonths(m, 1)) {
     const end = monthRange(m).to;

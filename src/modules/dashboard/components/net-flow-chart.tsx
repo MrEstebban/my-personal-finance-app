@@ -21,11 +21,7 @@ const SURPLUS = CHART_COLORS[0];
 const DEFICIT = CHART_COLORS[2];
 
 /** Ahorro neto por mes: barras sobre/bajo cero (morado = sobró, naranja = faltó). */
-export function NetFlowChart({
-  data,
-}: {
-  data: { month: MonthKey; net: number }[];
-}) {
+export function NetFlowChart({ data }: { data: { month: MonthKey; net: number }[] }) {
   return (
     <div className="grid gap-3">
       <ChartLegend
@@ -36,16 +32,8 @@ export function NetFlowChart({
       />
       <div style={{ height: 240 }}>
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart
-            data={data}
-            margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
-            barCategoryGap="24%"
-          >
-            <CartesianGrid
-              vertical={false}
-              stroke={CHART_GRID}
-              strokeWidth={1}
-            />
+          <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} barCategoryGap="24%">
+            <CartesianGrid vertical={false} stroke={CHART_GRID} strokeWidth={1} />
             <XAxis
               dataKey="month"
               tickLine={false}
@@ -62,11 +50,7 @@ export function NetFlowChart({
               tickFormatter={(v: number) => formatMoneyCompact(v)}
               width={64}
             />
-            <ReferenceLine
-              y={0}
-              stroke="var(--muted-foreground)"
-              strokeWidth={1}
-            />
+            <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeWidth={1} />
             <Tooltip
               cursor={{ fill: "var(--muted)", opacity: 0.6 }}
               content={(props) => (
@@ -79,9 +63,7 @@ export function NetFlowChart({
                     name: "Ahorro neto",
                     color: Number(p.value) < 0 ? DEFICIT : SURPLUS,
                   }))}
-                  formatValue={(v) =>
-                    `${v > 0 ? "+" : v < 0 ? "−" : ""}${formatMoney(Math.abs(v))}`
-                  }
+                  formatValue={(v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${formatMoney(Math.abs(v))}`}
                 />
               )}
             />

@@ -20,13 +20,13 @@ export function GoalBar({
   return (
     <div className={cn("grid gap-1.5", className)}>
       <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="text-muted-foreground flex items-center gap-1">
+        <span className="flex items-center gap-1 text-muted-foreground">
           <Target className="size-3.5" /> Meta {formatMoney(goalAmount)}
         </span>
         <span className="tabular font-medium">{formatPct(goal.pct, goal.pct % 1 ? 1 : 0)}</span>
       </div>
-      <Progress value={goal.pct} className="bg-quaternary/50 h-2" aria-label={`Avance de la meta: ${goal.pct} %`} />
-      <p className="text-muted-foreground text-xs">
+      <Progress value={goal.pct} className="h-2 bg-quaternary/50" aria-label={`Avance de la meta: ${goal.pct} %`} />
+      <p className="text-xs text-muted-foreground">
         {goal.reached ? (
           "¡Meta alcanzada!"
         ) : (

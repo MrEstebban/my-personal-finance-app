@@ -30,7 +30,7 @@ export function InstitutionsManager({ institutions }: { institutions: Institutio
           <li key={i.id} className="flex items-center gap-3 rounded-lg border px-3 py-2">
             <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: i.color ?? "#a29aa8" }} />
             <span className="min-w-0 flex-1 truncate text-sm font-medium">{i.name}</span>
-            <span className="text-muted-foreground text-xs">
+            <span className="text-xs text-muted-foreground">
               {i.accountCount} {i.accountCount === 1 ? "producto" : "productos"}
             </span>
             <InstitutionDialog

@@ -1,20 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  PiggyBank,
-  Scale,
-  TrendingDown,
-  TrendingUp,
-  Wallet,
-} from "lucide-react";
+import { PiggyBank, Scale, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Amount } from "@/components/amount";
 import { StatCard } from "@/components/stat-card";
@@ -34,10 +22,7 @@ import {
   getNetWorth,
   getNetWorthHistory,
 } from "@/modules/dashboard/queries";
-import {
-  CashflowChart,
-  NetWorthChart,
-} from "@/modules/dashboard/components/dashboard-charts";
+import { CashflowChart, NetWorthChart } from "@/modules/dashboard/components/dashboard-charts";
 import {
   MissingRateNote,
   MonthPicker,
@@ -51,48 +36,32 @@ import {
 
 export const metadata: Metadata = { title: "Resumen" };
 
-export default async function SummaryPage({
-  searchParams,
-}: PageProps<"/resumen">) {
+export default async function SummaryPage({ searchParams }: PageProps<"/resumen">) {
   const user = await requireUser();
   const { mes } = await searchParams;
   const current = monthKey(todayIso());
-  const month =
-    typeof mes === "string" && isMonthKey(mes) && mes <= current
-      ? mes
-      : current;
+  const month = typeof mes === "string" && isMonthKey(mes) && mes <= current ? mes : current;
   const previousMonth = addMonths(month, -1);
 
-  const [cashflow, categories, netWorth, history, maturities, pockets, recent] =
-    await Promise.all([
-      getMonthlyCashflow(user.id, { end: month, count: 12 }),
-      getExpensesByCategory(user.id, month),
-      getNetWorth(user.id),
-      getNetWorthHistory(user.id, { end: month, count: 12 }),
-      listUpcomingMaturities(user.id, 60),
-      getPocketsOverview(user.id),
-      listRecentTransactions(user.id, 8),
-    ]);
+  const [cashflow, categories, netWorth, history, maturities, pockets, recent] = await Promise.all([
+    getMonthlyCashflow(user.id, { end: month, count: 12 }),
+    getExpensesByCategory(user.id, month),
+    getNetWorth(user.id),
+    getNetWorthHistory(user.id, { end: month, count: 12 }),
+    listUpcomingMaturities(user.id, 60),
+    getPocketsOverview(user.id),
+    listRecentTransactions(user.id, 8),
+  ]);
   const thisMonth = cashflow.months.at(-1)!;
   const lastMonth = cashflow.months.at(-2)!;
-  const missingRate =
-    cashflow.missingRate ||
-    categories.missingRate ||
-    netWorth.missingRate ||
-    history.missingRate;
+  const missingRate = cashflow.missingRate || categories.missingRate || netWorth.missingRate || history.missingRate;
   const hasCashflow = cashflow.months.some((m) => m.income || m.expense);
-  const categorySlices = topWithOther(
-    categories.items.map((c) => ({ name: c.name, value: c.total })),
-  );
+  const categorySlices = topWithOther(categories.items.map((c) => ({ name: c.name, value: c.total })));
   const byTypeSlices = topWithOther(
-    netWorth.byType
-      .filter((t) => t.value > 0)
-      .map((t) => ({ name: t.name, value: t.value })),
+    netWorth.byType.filter((t) => t.value > 0).map((t) => ({ name: t.name, value: t.value })),
   );
   const byInstitutionSlices = topWithOther(
-    netWorth.byInstitution
-      .filter((i) => i.value > 0)
-      .map((i) => ({ name: i.name, value: i.value })),
+    netWorth.byInstitution.filter((i) => i.value > 0).map((i) => ({ name: i.name, value: i.value })),
   );
 
   return (
@@ -127,18 +96,10 @@ export default async function SummaryPage({
         />
         <StatCard
           label="Tasa de ahorro"
-          value={
-            thisMonth.savingsRate === null
-              ? "—"
-              : formatPct(thisMonth.savingsRate, 1)
-          }
+          value={thisMonth.savingsRate === null ? "—" : formatPct(thisMonth.savingsRate, 1)}
           icon={PiggyBank}
           tone="neutral"
-          hint={versusPoints(
-            thisMonth.savingsRate,
-            lastMonth.savingsRate,
-            previousMonth,
-          )}
+          hint={versusPoints(thisMonth.savingsRate, lastMonth.savingsRate, previousMonth)}
         />
         <StatCard
           label="Patrimonio hoy"
@@ -158,9 +119,7 @@ export default async function SummaryPage({
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Ingresos vs gastos</CardTitle>
-            <CardDescription>
-              Últimos 12 meses (sin rendimientos, impuestos ni traslados).
-            </CardDescription>
+            <CardDescription>Últimos 12 meses (sin rendimientos, impuestos ni traslados).</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
             {hasCashflow ? (
@@ -176,9 +135,7 @@ export default async function SummaryPage({
                 />
               </>
             ) : (
-              <p className="text-muted-foreground text-sm">
-                Registra ingresos y gastos para ver cómo van mes a mes.
-              </p>
+              <p className="text-sm text-muted-foreground">Registra ingresos y gastos para ver cómo van mes a mes.</p>
             )}
           </CardContent>
         </Card>
@@ -195,9 +152,7 @@ export default async function SummaryPage({
                 centerValue={formatMoneyCompact(categories.total)}
               />
             ) : (
-              <p className="text-muted-foreground text-sm">
-                No hay gastos registrados este mes.
-              </p>
+              <p className="text-sm text-muted-foreground">No hay gastos registrados este mes.</p>
             )}
           </CardContent>
         </Card>
@@ -227,9 +182,7 @@ export default async function SummaryPage({
                 />
               </>
             ) : (
-              <p className="text-muted-foreground text-sm">
-                Crea tus cuentas para ver cómo crece tu patrimonio.
-              </p>
+              <p className="text-sm text-muted-foreground">Crea tus cuentas para ver cómo crece tu patrimonio.</p>
             )}
           </CardContent>
         </Card>
@@ -261,9 +214,7 @@ export default async function SummaryPage({
                 </TabsContent>
               </Tabs>
             ) : (
-              <p className="text-muted-foreground text-sm">
-                Aún no hay saldos para repartir.
-              </p>
+              <p className="text-sm text-muted-foreground">Aún no hay saldos para repartir.</p>
             )}
           </CardContent>
         </Card>
@@ -274,9 +225,7 @@ export default async function SummaryPage({
           <CardHeader className="flex-row items-start justify-between gap-3">
             <div className="space-y-1.5">
               <CardTitle>Próximos vencimientos</CardTitle>
-              <CardDescription>
-                CDTs que vencen en 60 días o ya vencieron.
-              </CardDescription>
+              <CardDescription>CDTs que vencen en 60 días o ya vencieron.</CardDescription>
             </div>
             <Button asChild size="sm" variant="ghost">
               <Link href="/cdts">Ver CDTs</Link>
@@ -305,9 +254,7 @@ export default async function SummaryPage({
             <div className="space-y-1.5">
               <CardTitle>Últimos movimientos</CardTitle>
               <CardDescription>
-                {recent.length
-                  ? `Los ${recent.length} más recientes.`
-                  : "Registra uno con el botón Registrar."}
+                {recent.length ? `Los ${recent.length} más recientes.` : "Registra uno con el botón Registrar."}
               </CardDescription>
             </div>
             <Button asChild size="sm" variant="ghost">
@@ -320,11 +267,9 @@ export default async function SummaryPage({
         </Card>
       </div>
 
-      <p className="text-muted-foreground mt-6 text-xs">
+      <p className="mt-6 text-xs text-muted-foreground">
         Montos en pesos; lo que está en dólares se convierte con la TRM (
-        {netWorth.usdRate
-          ? formatMoney(netWorth.usdRate.rate)
-          : "sin registrar"}
+        {netWorth.usdRate ? formatMoney(netWorth.usdRate.rate) : "sin registrar"}
         ).
       </p>
     </>

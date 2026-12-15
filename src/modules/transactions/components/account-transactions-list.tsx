@@ -19,7 +19,7 @@ export function AccountTransactionsList({
   transferLabels?: { in: string; out: string };
   emptyText?: string;
 }) {
-  if (!rows.length) return <p className="text-muted-foreground py-6 text-center text-sm">{emptyText}</p>;
+  if (!rows.length) return <p className="py-6 text-center text-sm text-muted-foreground">{emptyText}</p>;
   return (
     <ul className="divide-y">
       {rows.map((t) => {
@@ -35,7 +35,7 @@ export function AccountTransactionsList({
           <li key={t.id} className="flex items-center justify-between gap-3 py-2.5">
             <div className="min-w-0">
               <p className="truncate text-sm font-medium">{label}</p>
-              <p className="text-muted-foreground truncate text-xs">
+              <p className="truncate text-xs text-muted-foreground">
                 {formatDate(t.date)}
                 {t.category || t.type === "TRANSFER" ? ` · ${TRANSACTION_TYPE_LABELS[t.type]}` : ""}
                 {t.note ? ` · ${t.note}` : ""}

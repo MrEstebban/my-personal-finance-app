@@ -52,11 +52,7 @@ export function sortTrades<T extends TradeLike>(trades: T[]): T[] {
   return trades
     .map((t, i) => ({ t, i }))
     .sort((a, b) =>
-      a.t.date !== b.t.date
-        ? a.t.date < b.t.date
-          ? -1
-          : 1
-        : TYPE_ORDER[a.t.type] - TYPE_ORDER[b.t.type] || a.i - b.i,
+      a.t.date !== b.t.date ? (a.t.date < b.t.date ? -1 : 1) : TYPE_ORDER[a.t.type] - TYPE_ORDER[b.t.type] || a.i - b.i,
     )
     .map(({ t }) => t);
 }
@@ -110,10 +106,12 @@ export function computePositions(trades: TradeLike[], asOf?: IsoDate): Map<strin
 
 /** Unidades de un instrumento que se tienen al cierre de `date`. */
 export function heldQuantity(trades: TradeLike[], instrumentId: string, date: IsoDate): number {
-  return computePositions(
-    trades.filter((t) => t.instrumentId === instrumentId),
-    date,
-  ).get(instrumentId)?.quantity ?? 0;
+  return (
+    computePositions(
+      trades.filter((t) => t.instrumentId === instrumentId),
+      date,
+    ).get(instrumentId)?.quantity ?? 0
+  );
 }
 
 /**

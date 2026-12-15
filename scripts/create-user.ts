@@ -55,7 +55,8 @@ async function main() {
   }
 
   const password = await askPassword();
-  if (password.length < PASSWORD_MIN_LENGTH) throw new Error(`La contraseña debe tener mínimo ${PASSWORD_MIN_LENGTH} caracteres`);
+  if (password.length < PASSWORD_MIN_LENGTH)
+    throw new Error(`La contraseña debe tener mínimo ${PASSWORD_MIN_LENGTH} caracteres`);
   const passwordHash = await hashPassword(password);
 
   if (existing) {

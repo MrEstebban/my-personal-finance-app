@@ -1,8 +1,5 @@
 import "server-only";
-import type {
-  RecurrenceFrequency,
-  TransactionType,
-} from "@/generated/prisma/enums";
+import type { RecurrenceFrequency, TransactionType } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { fromDbDate, type IsoDate } from "@/lib/dates";
 import { toNumber, type CurrencyCode } from "@/lib/money";
@@ -29,9 +26,7 @@ export type RecurringRuleSummary = {
 };
 
 /** Reglas del usuario: activas primero (por próxima fecha), luego pausadas y terminadas. */
-export async function listRecurringRules(
-  userId: string,
-): Promise<RecurringRuleSummary[]> {
+export async function listRecurringRules(userId: string): Promise<RecurringRuleSummary[]> {
   const rules = await db.recurringRule.findMany({
     where: { userId },
     include: {
@@ -49,10 +44,7 @@ export async function listRecurringRules(
       const dates = r.transactions.map((t) => fromDbDate(t.date));
       const anchorDay =
         r.frequency === "MONTHLY"
-          ? resolveAnchorDay(
-              nextDate,
-              dates.length ? Number(dates[0].slice(8, 10)) : null,
-            )
+          ? resolveAnchorDay(nextDate, dates.length ? Number(dates[0].slice(8, 10)) : null)
           : undefined;
       const finished = !r.active && endDate !== null && nextDate > endDate;
       return {
@@ -72,19 +64,10 @@ export async function listRecurringRules(
         endDate,
         active: r.active,
         finished,
-        upcoming: r.active
-          ? upcomingDates(
-              { nextDate, endDate, frequency: r.frequency, anchorDay },
-              3,
-            )
-          : [],
+        upcoming: r.active ? upcomingDates({ nextDate, endDate, frequency: r.frequency, anchorDay }, 3) : [],
         generatedCount: dates.length,
         lastGenerated: dates.at(-1) ?? null,
       };
     })
-    .sort(
-      (a, b) =>
-        Number(b.active) - Number(a.active) ||
-        a.nextDate.localeCompare(b.nextDate),
-    );
+    .sort((a, b) => Number(b.active) - Number(a.active) || a.nextDate.localeCompare(b.nextDate));
 }

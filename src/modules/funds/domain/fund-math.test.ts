@@ -138,7 +138,11 @@ describe("periodReturn", () => {
 
 describe("impliedEaBetween", () => {
   it("anualiza el retorno del período", () => {
-    const ea = impliedEaBetween({ date: "2026-01-01", balance: 1_000_000 }, { date: "2027-01-01", balance: 1_100_000 }, 0);
+    const ea = impliedEaBetween(
+      { date: "2026-01-01", balance: 1_000_000 },
+      { date: "2027-01-01", balance: 1_100_000 },
+      0,
+    );
     expect(ea).toBeCloseTo(10, 6);
   });
   it("con aportes no confunde el aporte con rendimiento", () => {

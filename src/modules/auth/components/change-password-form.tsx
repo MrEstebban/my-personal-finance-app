@@ -27,7 +27,12 @@ export function ChangePasswordForm() {
           onChange={(e) => form.set("currentPassword", e.target.value)}
         />
       </Field>
-      <Field label="Nueva contraseña" htmlFor="pw-new" error={form.errors.newPassword} hint="Mínimo 10 caracteres. Una frase larga es más segura.">
+      <Field
+        label="Nueva contraseña"
+        htmlFor="pw-new"
+        error={form.errors.newPassword}
+        hint="Mínimo 10 caracteres. Una frase larga es más segura."
+      >
         <Input
           id="pw-new"
           type="password"

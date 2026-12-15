@@ -116,7 +116,10 @@ export function outOfSyncSnapshots(
 }
 
 /** Costo estimado de la comisión de administración (sobre el saldo actual). */
-export function feeCostEstimate(balance: number, annualFeePct: number | null): { yearly: number; monthly: number } | null {
+export function feeCostEstimate(
+  balance: number,
+  annualFeePct: number | null,
+): { yearly: number; monthly: number } | null {
   if (annualFeePct === null || balance <= 0) return null;
   const yearly = round2((balance * annualFeePct) / 100);
   return { yearly, monthly: round2(yearly / 12) };

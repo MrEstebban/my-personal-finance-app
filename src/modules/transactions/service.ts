@@ -12,29 +12,17 @@ import type { TransactionData } from "./schemas";
  */
 
 /** Valida y devuelve el monto que llega al destino (solo transferencias entre monedas distintas). */
-async function validate(
-  tx: Tx,
-  userId: string,
-  input: TransactionData,
-): Promise<{ counterpartAmount: number | null }> {
+async function validate(tx: Tx, userId: string, input: TransactionData): Promise<{ counterpartAmount: number | null }> {
   const account = await assertOwnedAccount(tx, userId, input.accountId);
   if (input.type === "TRANSFER") {
     if (input.counterpartAccountId === input.accountId) {
       throw new UserError("La cuenta origen y destino deben ser distintas");
     }
-    const destination = await assertOwnedAccount(
-      tx,
-      userId,
-      input.counterpartAccountId,
-    );
+    const destination = await assertOwnedAccount(tx, userId, input.counterpartAccountId);
     // Sin este monto, el destino recibiría el mismo número en otra moneda (400.000 COP → US$ 400.000).
-    if (destination.currency === account.currency)
-      return { counterpartAmount: null };
+    if (destination.currency === account.currency) return { counterpartAmount: null };
     if (!input.counterpartAmount) {
-      throw new UserError(
-        `Escribe cuánto llega a la cuenta destino en ${destination.currency}`,
-        "counterpartAmount",
-      );
+      throw new UserError(`Escribe cuánto llega a la cuenta destino en ${destination.currency}`, "counterpartAmount");
     }
     return { counterpartAmount: input.counterpartAmount };
   }
@@ -44,11 +32,7 @@ async function validate(
     });
     if (!category) throw new UserError("La categoría no existe");
     if (category.kind !== input.type) {
-      throw new UserError(
-        input.type === "INCOME"
-          ? "Elige una categoría de ingreso"
-          : "Elige una categoría de gasto",
-      );
+      throw new UserError(input.type === "INCOME" ? "Elige una categoría de ingreso" : "Elige una categoría de gasto");
     }
   }
   return { counterpartAmount: null };
@@ -62,8 +46,7 @@ function toData(input: TransactionData, counterpartAmount: number | null) {
     accountId: input.accountId,
     note: input.note,
     categoryId: input.type === "TRANSFER" ? null : input.categoryId,
-    counterpartAccountId:
-      input.type === "TRANSFER" ? input.counterpartAccountId : null,
+    counterpartAccountId: input.type === "TRANSFER" ? input.counterpartAccountId : null,
     counterpartAmount,
   };
 }
@@ -87,18 +70,12 @@ export async function createTransaction(
   });
 }
 
-export async function updateTransaction(
-  userId: string,
-  id: string,
-  input: TransactionData,
-) {
+export async function updateTransaction(userId: string, id: string, input: TransactionData) {
   await db.$transaction(async (tx) => {
     const existing = await tx.transaction.findFirst({ where: { id, userId } });
     if (!existing) throw new UserError("El movimiento no existe");
     if (!["INCOME", "EXPENSE", "TRANSFER"].includes(existing.type)) {
-      throw new UserError(
-        "Este movimiento se edita desde su sección (cajitas, CDTs, fondos o inversiones)",
-      );
+      throw new UserError("Este movimiento se edita desde su sección (cajitas, CDTs, fondos o inversiones)");
     }
     const { counterpartAmount } = await validate(tx, userId, input);
     await tx.transaction.update({
@@ -117,8 +94,6 @@ export async function deleteTransaction(userId: string, id: string) {
   // Una operación de inversión se borra desde Inversiones: allí se valida que ninguna venta
   // posterior quede vendiendo unidades que ya no se tienen.
   if (existing.trade)
-    throw new UserError(
-      "Este movimiento es una operación de inversión. Elimínala desde Inversiones.",
-    );
+    throw new UserError("Este movimiento es una operación de inversión. Elimínala desde Inversiones.");
   await db.transaction.delete({ where: { id } });
 }

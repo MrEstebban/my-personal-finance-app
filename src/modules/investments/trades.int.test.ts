@@ -54,9 +54,15 @@ describe("Inversiones: operaciones, efectivo y posiciones", () => {
       }),
     );
 
-    ({ id: buy1 } = await saveTrade(ctx.userId, trade({ type: "BUY", date: "2026-02-02", quantity: 100, price: 30_000, fees: 10_000 })));
+    ({ id: buy1 } = await saveTrade(
+      ctx.userId,
+      trade({ type: "BUY", date: "2026-02-02", quantity: 100, price: 30_000, fees: 10_000 }),
+    ));
     expect(await balanceOf(ctx.userId, brokerId)).toBe(1_990_000);
-    ({ id: buy2 } = await saveTrade(ctx.userId, trade({ type: "BUY", date: "2026-03-02", quantity: 50, price: 32_000, fees: 5_000 })));
+    ({ id: buy2 } = await saveTrade(
+      ctx.userId,
+      trade({ type: "BUY", date: "2026-03-02", quantity: 50, price: 32_000, fees: 5_000 }),
+    ));
     expect(await balanceOf(ctx.userId, brokerId)).toBe(385_000);
 
     const tx = await db.trade.findUniqueOrThrow({ where: { id: buy1 }, include: { transaction: true } });
@@ -70,7 +76,10 @@ describe("Inversiones: operaciones, efectivo y posiciones", () => {
   });
 
   it("vender suma efectivo y registra la ganancia realizada al costo promedio", async () => {
-    ({ id: sell } = await saveTrade(ctx.userId, trade({ type: "SELL", date: "2026-04-01", quantity: 120, price: 35_000, fees: 12_000 })));
+    ({ id: sell } = await saveTrade(
+      ctx.userId,
+      trade({ type: "SELL", date: "2026-04-01", quantity: 120, price: 35_000, fees: 12_000 }),
+    ));
     expect(await balanceOf(ctx.userId, brokerId)).toBe(4_573_000);
     const { p } = await position(brokerId, "PFBCOLOM");
     expect(p?.quantity).toBe(30);
@@ -79,7 +88,10 @@ describe("Inversiones: operaciones, efectivo y posiciones", () => {
   });
 
   it("los dividendos entran netos de retención como rendimiento", async () => {
-    ({ id: dividend } = await saveTrade(ctx.userId, trade({ type: "DIVIDEND", date: "2026-04-15", price: 20_000, fees: 1_500 })));
+    ({ id: dividend } = await saveTrade(
+      ctx.userId,
+      trade({ type: "DIVIDEND", date: "2026-04-15", price: 20_000, fees: 1_500 }),
+    ));
     expect(await balanceOf(ctx.userId, brokerId)).toBe(4_591_500);
     const row = await db.trade.findUniqueOrThrow({ where: { id: dividend }, include: { transaction: true } });
     expect(row.transaction.type).toBe("YIELD");
@@ -89,7 +101,10 @@ describe("Inversiones: operaciones, efectivo y posiciones", () => {
   });
 
   it("valora la posición con el último precio registrado", async () => {
-    await upsertPriceQuote(ctx.userId, priceQuoteInput.parse({ instrumentId: stockId, date: "2026-04-30", price: 36_000 }));
+    await upsertPriceQuote(
+      ctx.userId,
+      priceQuoteInput.parse({ instrumentId: stockId, date: "2026-04-30", price: 36_000 }),
+    );
     const { account, p } = await position(brokerId, "PFBCOLOM");
     expect(p?.price).toBe(36_000);
     expect(p?.marketValue).toBe(1_080_000);
@@ -104,7 +119,10 @@ describe("Inversiones: operaciones, efectivo y posiciones", () => {
     ).rejects.toThrow("No tienes suficientes PFBCOLOM");
     // Bajar la primera compra a 10 dejaría la venta del 1-abr vendiendo 120 de 60.
     await expect(
-      saveTrade(ctx.userId, trade({ id: buy1, type: "BUY", date: "2026-02-02", quantity: 10, price: 30_000, fees: 10_000 })),
+      saveTrade(
+        ctx.userId,
+        trade({ id: buy1, type: "BUY", date: "2026-02-02", quantity: 10, price: 30_000, fees: 10_000 }),
+      ),
     ).rejects.toThrow("No tienes suficientes");
     await expect(deleteTrade(ctx.userId, buy2)).rejects.toThrow("No tienes suficientes");
 
@@ -115,7 +133,10 @@ describe("Inversiones: operaciones, efectivo y posiciones", () => {
   });
 
   it("editar una operación ajusta su movimiento de efectivo", async () => {
-    await saveTrade(ctx.userId, trade({ id: dividend, type: "DIVIDEND", date: "2026-04-15", price: 25_000, fees: 2_000 }));
+    await saveTrade(
+      ctx.userId,
+      trade({ id: dividend, type: "DIVIDEND", date: "2026-04-15", price: 25_000, fees: 2_000 }),
+    );
     expect(await balanceOf(ctx.userId, brokerId)).toBe(4_591_500 - 18_500 + 23_000);
     const row = await db.trade.findUniqueOrThrow({ where: { id: dividend }, include: { transaction: true } });
     expect(toNumber(row.transaction.amount)).toBe(23_000);
@@ -137,7 +158,17 @@ describe("Inversiones: operaciones, efectivo y posiciones", () => {
       instrumentInput.parse({ ticker: "VOO", name: "Vanguard S&P 500", currency: "USD" }),
     );
     await expect(
-      saveTrade(ctx.userId, tradeInput.parse({ type: "BUY", accountId: brokerId, instrumentId: usdEtf, date: "2026-04-01", quantity: 1, price: 500 })),
+      saveTrade(
+        ctx.userId,
+        tradeInput.parse({
+          type: "BUY",
+          accountId: brokerId,
+          instrumentId: usdEtf,
+          date: "2026-04-01",
+          quantity: 1,
+          price: 500,
+        }),
+      ),
     ).rejects.toThrow("cotiza en USD");
     await expect(
       saveTrade(ctx.userId, trade({ type: "BUY", date: "2999-01-01", quantity: 1, price: 30_000 })),

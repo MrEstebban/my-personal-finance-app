@@ -3,7 +3,14 @@
 import { useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/forms/field";
 import { MoneyInput } from "@/components/forms/money-input";
@@ -43,7 +50,9 @@ export function SnapshotDialog({
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{initial ? "Editar extracto" : "Registrar extracto"} · {fund.name}</DialogTitle>
+          <DialogTitle>
+            {initial ? "Editar extracto" : "Registrar extracto"} · {fund.name}
+          </DialogTitle>
           <DialogDescription>
             Saldo en la app: <strong>{formatMoney(fund.balance)}</strong>. La diferencia con el saldo del extracto se
             registra como rendimiento (puede ser negativo).
@@ -96,7 +105,12 @@ function SnapshotForm({
         </Field>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Rentabilidad E.A." htmlFor="snap-rate" error={form.errors.rateEa} hint="Rentabilidad del período, anualizada.">
+        <Field
+          label="Rentabilidad E.A."
+          htmlFor="snap-rate"
+          error={form.errors.rateEa}
+          hint="Rentabilidad del período, anualizada."
+        >
           <DecimalInput
             id="snap-rate"
             suffix="%"
@@ -134,7 +148,7 @@ function SnapshotForm({
           />
         </Field>
       </div>
-      <p className="text-muted-foreground text-xs">
+      <p className="text-xs text-muted-foreground">
         Los aportes y retiros que hagas se registran aparte con “Aportar” y “Retirar”: así el rendimiento no se confunde
         con el dinero que pones o sacas.
       </p>

@@ -25,7 +25,11 @@ import {
 } from "./domain/fund-math";
 
 /** Movimientos del fondo (entradas y salidas) listos para el dominio. */
-export async function loadFundMovements(client: Tx | typeof db, userId: string, fundId: string): Promise<FundMovement[]> {
+export async function loadFundMovements(
+  client: Tx | typeof db,
+  userId: string,
+  fundId: string,
+): Promise<FundMovement[]> {
   const grouped = await loadMovementsByFund(client, userId, [fundId]);
   return grouped.get(fundId) ?? [];
 }
@@ -232,7 +236,10 @@ export async function getFundDetail(userId: string, fundId: string) {
   if (start < addMonths(end, -(MAX_CHART_MONTHS - 1))) start = addMonths(end, -(MAX_CHART_MONTHS - 1));
   const balanceSeries: { label: MonthKey; balance: number }[] = [];
   for (let key = start; key <= end; key = addMonths(key, 1)) {
-    balanceSeries.push({ label: key, balance: ledgerBalanceAt(opening, movements, minDate(monthRange(key).to, today)) });
+    balanceSeries.push({
+      label: key,
+      balance: ledgerBalanceAt(opening, movements, minDate(monthRange(key).to, today)),
+    });
   }
 
   // Tasa E.A. por mes (último extracto del mes): la reportada o la implícita.

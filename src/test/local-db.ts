@@ -14,7 +14,9 @@ export function resolveTestDatabaseUrl(label: string, { useTestUrl = true } = {}
   const host = new URL(url).hostname;
   const isLocal = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(host);
   if (!isLocal && process.env.INTEGRATION_ALLOW_REMOTE !== "1") {
-    throw new Error(`${label}: la base "${host}" no es local. Usa la base de npm run db:dev o define TEST_DATABASE_URL.`);
+    throw new Error(
+      `${label}: la base "${host}" no es local. Usa la base de npm run db:dev o define TEST_DATABASE_URL.`,
+    );
   }
   return url;
 }

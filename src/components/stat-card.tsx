@@ -32,9 +32,9 @@ export function StatCard({
         <Icon className="size-5" />
       </span>
       <div className="min-w-0">
-        <p className="text-muted-foreground truncate text-xs font-medium">{label}</p>
+        <p className="truncate text-xs font-medium text-muted-foreground">{label}</p>
         <p className="tabular truncate text-lg font-semibold tracking-tight">{value}</p>
-        {hint ? <p className="text-muted-foreground truncate text-xs">{hint}</p> : null}
+        {hint ? <p className="truncate text-xs text-muted-foreground">{hint}</p> : null}
       </div>
     </Card>
   );

@@ -20,7 +20,9 @@ describe("goalProgress", () => {
       reached: true,
       monthlyNeeded: null,
     });
-    expect(goalProgress({ balance: 5, goalAmount: 10, goalDate: "2025-12-01", today: "2026-01-01" })?.monthlyNeeded).toBeNull();
+    expect(
+      goalProgress({ balance: 5, goalAmount: 10, goalDate: "2025-12-01", today: "2026-01-01" })?.monthlyNeeded,
+    ).toBeNull();
   });
 });
 

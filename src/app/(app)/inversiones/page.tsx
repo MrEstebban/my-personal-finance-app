@@ -1,21 +1,7 @@
 import type { Metadata } from "next";
-import {
-  CircleDollarSign,
-  HandCoins,
-  Landmark,
-  Plus,
-  TrendingUp,
-  TriangleAlert,
-  Wallet,
-} from "lucide-react";
+import { CircleDollarSign, HandCoins, Landmark, Plus, TrendingUp, TriangleAlert, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Amount } from "@/components/amount";
 import { EmptyState } from "@/components/empty-state";
 import { StatCard } from "@/components/stat-card";
@@ -28,22 +14,11 @@ import { requireUser } from "@/modules/auth/session";
 import { listAccountOptions } from "@/modules/accounts/queries";
 import { listInstitutions } from "@/modules/institutions/service";
 import { ExchangeRateDialog } from "@/modules/fx/components/exchange-rate-dialog";
-import {
-  getPortfolio,
-  listInstruments,
-  type Portfolio,
-} from "@/modules/investments/queries";
+import { getPortfolio, listInstruments, type Portfolio } from "@/modules/investments/queries";
 import { BrokerageAccountDialog } from "@/modules/investments/components/brokerage-account-dialog";
-import {
-  EtfExplainerCard,
-  InstrumentsCard,
-  RecentTradesCard,
-} from "@/modules/investments/components/investment-lists";
+import { EtfExplainerCard, InstrumentsCard, RecentTradesCard } from "@/modules/investments/components/investment-lists";
 import { PortfolioAccountCard } from "@/modules/investments/components/portfolio-account-card";
-import {
-  TradeDialog,
-  type BrokerChoice,
-} from "@/modules/investments/components/trade-dialog";
+import { TradeDialog, type BrokerChoice } from "@/modules/investments/components/trade-dialog";
 
 export const metadata: Metadata = { title: "Inversiones" };
 
@@ -55,11 +30,7 @@ function distribution(portfolio: Portfolio) {
   for (const a of portfolio.accounts) {
     const toCop = a.currency === "COP" ? 1 : rate;
     if (toCop === null) continue;
-    for (const p of a.open)
-      byTicker.set(
-        p.ticker,
-        (byTicker.get(p.ticker) ?? 0) + p.marketValue * toCop,
-      );
+    for (const p of a.open) byTicker.set(p.ticker, (byTicker.get(p.ticker) ?? 0) + p.marketValue * toCop);
     cash += Math.max(0, a.cash) * toCop;
   }
   const items = [...byTicker.entries()].map(([name, value]) => ({
@@ -72,13 +43,12 @@ function distribution(portfolio: Portfolio) {
 
 export default async function InvestmentsPage() {
   const user = await requireUser();
-  const [portfolio, instruments, institutions, moneyAccounts] =
-    await Promise.all([
-      getPortfolio(user.id),
-      listInstruments(user.id),
-      listInstitutions(user.id),
-      listAccountOptions(user.id),
-    ]);
+  const [portfolio, instruments, institutions, moneyAccounts] = await Promise.all([
+    getPortfolio(user.id),
+    listInstruments(user.id),
+    listInstitutions(user.id),
+    listAccountOptions(user.id),
+  ]);
   const institutionChoices = institutions.map((i) => ({
     id: i.id,
     name: i.name,
@@ -91,9 +61,7 @@ export default async function InvestmentsPage() {
       name: a.name,
       currency: a.currency,
       cash: a.cash,
-      holdings: Object.fromEntries(
-        a.open.map((p) => [p.instrumentId, p.quantity]),
-      ),
+      holdings: Object.fromEntries(a.open.map((p) => [p.instrumentId, p.quantity])),
     }));
   const t = portfolio.totalsCop;
   const slices = distribution(portfolio);
@@ -154,8 +122,7 @@ export default async function InvestmentsPage() {
               icon={Wallet}
               hint={
                 <>
-                  Posiciones {formatMoneyCompact(t.positions)} · efectivo{" "}
-                  {formatMoneyCompact(t.cash)}
+                  Posiciones {formatMoneyCompact(t.positions)} · efectivo {formatMoneyCompact(t.cash)}
                 </>
               }
             />
@@ -185,12 +152,11 @@ export default async function InvestmentsPage() {
           {portfolio.missingRate ? (
             <div
               role="status"
-              className="bg-accent text-accent-foreground mb-6 flex flex-col gap-3 rounded-xl border p-4 text-sm sm:flex-row sm:items-center"
+              className="mb-6 flex flex-col gap-3 rounded-xl border bg-accent p-4 text-sm text-accent-foreground sm:flex-row sm:items-center"
             >
               <TriangleAlert className="size-5 shrink-0" aria-hidden />
               <p className="flex-1">
-                Tienes cuentas en dólares y no hay TRM registrada: los totales
-                en pesos no las incluyen.
+                Tienes cuentas en dólares y no hay TRM registrada: los totales en pesos no las incluyen.
               </p>
               <ExchangeRateDialog
                 currentRate={null}
@@ -215,20 +181,14 @@ export default async function InvestmentsPage() {
                   institutions={institutionChoices}
                 />
               ))}
-              <RecentTradesCard
-                trades={portfolio.recentTrades}
-                brokers={brokers}
-                instruments={instruments}
-              />
+              <RecentTradesCard trades={portfolio.recentTrades} brokers={brokers} instruments={instruments} />
             </div>
 
             <div className="grid content-start gap-6">
               <Card>
                 <CardHeader>
                   <CardTitle>TRM (dólar)</CardTitle>
-                  <CardDescription>
-                    Con ella se pasan a pesos las cuentas en USD.
-                  </CardDescription>
+                  <CardDescription>Con ella se pasan a pesos las cuentas en USD.</CardDescription>
                 </CardHeader>
                 <CardContent className="flex items-center justify-between gap-3">
                   <div>
@@ -236,9 +196,7 @@ export default async function InvestmentsPage() {
                       {usd ? formatMoney(usd.rate) : "Sin registrar"}
                     </p>
                     {usd ? (
-                      <p className="text-muted-foreground text-xs">
-                        Vigente desde el {formatDate(usd.date)}
-                      </p>
+                      <p className="text-xs text-muted-foreground">Vigente desde el {formatDate(usd.date)}</p>
                     ) : null}
                   </div>
                   <ExchangeRateDialog
@@ -255,21 +213,14 @@ export default async function InvestmentsPage() {
               <Card>
                 <CardHeader>
                   <CardTitle>Distribución</CardTitle>
-                  <CardDescription>
-                    En pesos, por instrumento y efectivo.
-                  </CardDescription>
+                  <CardDescription>En pesos, por instrumento y efectivo.</CardDescription>
                 </CardHeader>
                 <CardContent>
                   {slices.length ? (
-                    <DonutChart
-                      data={slices}
-                      centerLabel="Total"
-                      centerValue={formatMoneyCompact(t.value)}
-                    />
+                    <DonutChart data={slices} centerLabel="Total" centerValue={formatMoneyCompact(t.value)} />
                   ) : (
-                    <p className="text-muted-foreground text-sm">
-                      Cuando tengas posiciones o efectivo, aquí verás cómo se
-                      reparte.
+                    <p className="text-sm text-muted-foreground">
+                      Cuando tengas posiciones o efectivo, aquí verás cómo se reparte.
                     </p>
                   )}
                 </CardContent>

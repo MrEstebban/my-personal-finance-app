@@ -43,7 +43,7 @@ function AccountCell({ row }: { row: TransactionRow }) {
       <span className="truncate">{row.account.name}</span>
       {row.counterpartAccount ? (
         <>
-          <ArrowRight className="text-muted-foreground size-3 shrink-0" aria-label="hacia" />
+          <ArrowRight className="size-3 shrink-0 text-muted-foreground" aria-label="hacia" />
           <span className="truncate">{row.counterpartAccount.name}</span>
         </>
       ) : null}
@@ -52,8 +52,10 @@ function AccountCell({ row }: { row: TransactionRow }) {
 }
 
 function SourceIcon({ row }: { row: TransactionRow }) {
-  if (row.source === "TELEGRAM") return <Bot className="text-muted-foreground size-3.5" aria-label="Registrado por Telegram" />;
-  if (row.source === "SYSTEM") return <Repeat className="text-muted-foreground size-3.5" aria-label={TRANSACTION_SOURCE_LABELS.SYSTEM} />;
+  if (row.source === "TELEGRAM")
+    return <Bot className="size-3.5 text-muted-foreground" aria-label="Registrado por Telegram" />;
+  if (row.source === "SYSTEM")
+    return <Repeat className="size-3.5 text-muted-foreground" aria-label={TRANSACTION_SOURCE_LABELS.SYSTEM} />;
   return null;
 }
 
@@ -119,7 +121,10 @@ export function TransactionsTable({
                 <TableCell>
                   {row.category ? (
                     <span className="flex items-center gap-1.5">
-                      <span className="size-2 rounded-full" style={{ backgroundColor: row.category.color ?? "#a29aa8" }} />
+                      <span
+                        className="size-2 rounded-full"
+                        style={{ backgroundColor: row.category.color ?? "#a29aa8" }}
+                      />
                       {row.category.name}
                     </span>
                   ) : (
@@ -159,7 +164,7 @@ export function TransactionsTable({
                 <SourceIcon row={row} />
                 {row.category?.name ?? row.note ?? TRANSACTION_TYPE_LABELS[row.type]}
               </p>
-              <p className="text-muted-foreground flex items-center gap-1 truncate text-xs">
+              <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
                 {formatDate(row.date)} · <AccountCell row={row} />
               </p>
             </div>
@@ -170,7 +175,7 @@ export function TransactionsTable({
                 signed={row.type !== "TRANSFER"}
                 className="text-sm font-semibold"
               />
-              <p className="text-muted-foreground text-[11px]">{TRANSACTION_TYPE_LABELS[row.type]}</p>
+              <p className="text-[11px] text-muted-foreground">{TRANSACTION_TYPE_LABELS[row.type]}</p>
             </div>
             {actions(row)}
           </li>

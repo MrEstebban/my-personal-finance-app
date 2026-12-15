@@ -53,5 +53,10 @@ export function generateRecoveryCodes(): { plain: string[]; hashes: string[] } {
 }
 
 export function hashRecoveryCode(code: string): string {
-  return sha256(code.trim().toUpperCase().replace(/[^A-Z0-9]/g, ""));
+  return sha256(
+    code
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, ""),
+  );
 }

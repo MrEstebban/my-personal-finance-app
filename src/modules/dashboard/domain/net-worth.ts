@@ -35,8 +35,7 @@ export type NetWorth = {
   missingRate: boolean;
 };
 
-const pct = (value: number, base: number) =>
-  base > 0 ? Math.round((value / base) * 1000) / 10 : 0;
+const pct = (value: number, base: number) => (base > 0 ? Math.round((value / base) * 1000) / 10 : 0);
 
 export function buildNetWorth(
   items: NetWorthItem[],
@@ -45,10 +44,7 @@ export function buildNetWorth(
 ): NetWorth {
   let missingRate = false;
   const byType = new Map<AccountType, number>();
-  const byInstitution = new Map<
-    string,
-    { name: string; color: string | null; value: number }
-  >();
+  const byInstitution = new Map<string, { name: string; color: string | null; value: number }>();
   let total = 0;
   for (const item of items) {
     if (item.value === 0) continue;
@@ -70,12 +66,9 @@ export function buildNetWorth(
   }
 
   // Los porcentajes se calculan sobre lo positivo: un saldo negativo no "reparte" patrimonio.
-  const positive = (values: number[]) =>
-    values.filter((v) => v > 0).reduce((s, v) => s + v, 0);
+  const positive = (values: number[]) => values.filter((v) => v > 0).reduce((s, v) => s + v, 0);
   const assets = round2(positive([...byType.values()]));
-  const institutionBase = positive(
-    [...byInstitution.values()].map((i) => i.value),
-  );
+  const institutionBase = positive([...byInstitution.values()].map((i) => i.value));
 
   return {
     total: round2(total),

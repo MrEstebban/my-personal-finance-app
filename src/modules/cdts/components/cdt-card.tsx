@@ -1,11 +1,4 @@
-import {
-  CalendarClock,
-  Clock,
-  HandCoins,
-  Pencil,
-  RefreshCw,
-  TriangleAlert,
-} from "lucide-react";
+import { CalendarClock, Clock, HandCoins, Pencil, RefreshCw, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,11 +22,7 @@ function days(n: number) {
 }
 
 /** Estado con ícono + texto (nunca solo color). */
-export function CdtStatusBadge({
-  cdt,
-}: {
-  cdt: Pick<CdtSummary, "displayStatus" | "daysLeft">;
-}) {
+export function CdtStatusBadge({ cdt }: { cdt: Pick<CdtSummary, "displayStatus" | "daysLeft"> }) {
   if (cdt.displayStatus === "MATURED") {
     return (
       <Badge>
@@ -81,7 +70,7 @@ export function CdtCard({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <CardTitle className="truncate">{cdt.name}</CardTitle>
-            <p className="text-muted-foreground flex items-center gap-1.5 truncate text-xs">
+            <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
               <span
                 className="size-2.5 shrink-0 rounded-full"
                 style={{ backgroundColor: cdt.institution?.color ?? "#a29aa8" }}
@@ -92,10 +81,7 @@ export function CdtCard({
           </div>
           <CdtStatusBadge cdt={cdt} />
         </div>
-        <Amount
-          value={cdt.principal}
-          className="text-2xl font-semibold tracking-tight"
-        />
+        <Amount value={cdt.principal} className="text-2xl font-semibold tracking-tight" />
       </CardHeader>
       <CardContent className="grid gap-4">
         <div className="grid gap-1.5">
@@ -107,64 +93,56 @@ export function CdtCard({
           </div>
           <Progress
             value={cdt.elapsedPct}
-            className="bg-quaternary/50 h-2"
+            className="h-2 bg-quaternary/50"
             aria-label={`Avance del plazo: ${formatPct(cdt.elapsedPct, 0)}`}
           />
         </div>
 
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
           <div>
-            <dt className="text-muted-foreground text-xs">Tasa</dt>
+            <dt className="text-xs text-muted-foreground">Tasa</dt>
             <dd className="tabular">{formatPct(cdt.rateEa)} E.A.</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground text-xs">Vence</dt>
+            <dt className="text-xs text-muted-foreground">Vence</dt>
             <dd className="tabular">{formatDate(cdt.maturityDate)}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground text-xs">
-              Intereses causados a hoy
-            </dt>
+            <dt className="text-xs text-muted-foreground">Intereses causados a hoy</dt>
             <dd title="Brutos, antes de retención">
               <Amount value={cdt.accruedInterest} />
             </dd>
           </div>
           <div>
-            <dt className="text-muted-foreground text-xs">
-              Intereses netos al final
-            </dt>
+            <dt className="text-xs text-muted-foreground">Intereses netos al final</dt>
             <dd>
               <Amount value={cdt.net} signed />
             </dd>
           </div>
           <div>
-            <dt className="text-muted-foreground text-xs">Total a recibir</dt>
+            <dt className="text-xs text-muted-foreground">Total a recibir</dt>
             <dd className="font-medium">
               <Amount value={cdt.total} />
             </dd>
           </div>
           <div>
-            <dt className="text-muted-foreground text-xs">Pago de intereses</dt>
+            <dt className="text-xs text-muted-foreground">Pago de intereses</dt>
             <dd>
               {INTEREST_PAYMENT_LABELS[cdt.interestPayment]}
               {cdt.periodic ? (
-                <span className="text-muted-foreground text-xs">
-                  {" "}
-                  · {formatMoney(cdt.periodic.netPerPeriod)} netos
-                </span>
+                <span className="text-xs text-muted-foreground"> · {formatMoney(cdt.periodic.netPerPeriod)} netos</span>
               ) : null}
             </dd>
           </div>
         </dl>
 
-        <p className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs">
+        <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
           <span>
             Abierto el {formatDate(cdt.startDate)} · {days(cdt.termDays)}
           </span>
           {cdt.autoRenew ? (
             <span className="inline-flex items-center gap-1">
-              · <RefreshCw className="size-3" aria-hidden /> Renovación
-              automática
+              · <RefreshCw className="size-3" aria-hidden /> Renovación automática
             </span>
           ) : null}
         </p>

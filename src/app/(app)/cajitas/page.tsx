@@ -103,11 +103,14 @@ export default async function PocketsPage() {
 
       {archived.length ? (
         <section className="mt-8">
-          <h2 className="text-muted-foreground mb-3 text-sm font-medium">Archivadas</h2>
+          <h2 className="mb-3 text-sm font-medium text-muted-foreground">Archivadas</h2>
           <Card>
             <CardContent className="divide-y">
               {archived.map((pocket) => (
-                <div key={pocket.id} className="flex items-center justify-between gap-3 py-3 opacity-70 first:pt-0 last:pb-0">
+                <div
+                  key={pocket.id}
+                  className="flex items-center justify-between gap-3 py-3 opacity-70 first:pt-0 last:pb-0"
+                >
                   <p className="truncate">
                     {pocket.name}
                     <span className="text-muted-foreground"> · {pocket.institution?.name ?? "Sin entidad"}</span>

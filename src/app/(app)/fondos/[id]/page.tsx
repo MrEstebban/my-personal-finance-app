@@ -214,7 +214,7 @@ export default async function FundDetailPage({ params }: PageProps<"/fondos/[id]
                 />
               </>
             ) : (
-              <p className="text-muted-foreground py-16 text-center text-sm">
+              <p className="py-16 text-center text-sm text-muted-foreground">
                 Registra extractos para ver la evolución de la rentabilidad.
               </p>
             )}

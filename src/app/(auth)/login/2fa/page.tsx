@@ -12,7 +12,7 @@ export default async function TwoFactorPage() {
     <div className="space-y-6">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Verificación en dos pasos</h1>
-        <p className="text-muted-foreground text-sm">
+        <p className="text-sm text-muted-foreground">
           Escribe el código de 6 dígitos de Google Authenticator (o un código de recuperación).
         </p>
       </div>

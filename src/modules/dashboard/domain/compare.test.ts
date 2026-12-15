@@ -1,17 +1,9 @@
 import { describe, expect, it } from "vitest";
-import {
-  categoryTotalsInCop,
-  compareCategories,
-  comparisonPeriods,
-} from "./compare";
+import { categoryTotalsInCop, compareCategories, comparisonPeriods } from "./compare";
 
 describe("períodos a comparar", () => {
   it("mes en curso: ambos meses hasta el mismo día", () => {
-    const { current, previous } = comparisonPeriods(
-      "month",
-      "2026-12",
-      "2026-12-15",
-    );
+    const { current, previous } = comparisonPeriods("month", "2026-12", "2026-12-15");
     expect(current).toEqual({
       from: "2026-12-01",
       to: "2026-12-15",
@@ -26,17 +18,14 @@ describe("períodos a comparar", () => {
   });
 
   it("mes en curso el 31: el mes anterior se acota a su último día", () => {
-    expect(
-      comparisonPeriods("month", "2027-03", "2027-03-31").previous,
-    ).toMatchObject({ from: "2027-02-01", to: "2027-02-28" });
+    expect(comparisonPeriods("month", "2027-03", "2027-03-31").previous).toMatchObject({
+      from: "2027-02-01",
+      to: "2027-02-28",
+    });
   });
 
   it("mes pasado: meses completos", () => {
-    const { current, previous } = comparisonPeriods(
-      "month",
-      "2026-03",
-      "2026-12-15",
-    );
+    const { current, previous } = comparisonPeriods("month", "2026-03", "2026-12-15");
     expect(current).toMatchObject({
       from: "2026-03-01",
       to: "2026-03-31",
@@ -51,11 +40,7 @@ describe("períodos a comparar", () => {
   });
 
   it("año en curso: hasta hoy contra el mismo tramo del año anterior", () => {
-    const { current, previous } = comparisonPeriods(
-      "year",
-      "2026",
-      "2026-12-15",
-    );
+    const { current, previous } = comparisonPeriods("year", "2026", "2026-12-15");
     expect(current).toMatchObject({
       from: "2026-01-01",
       to: "2026-12-15",
@@ -69,11 +54,7 @@ describe("períodos a comparar", () => {
   });
 
   it("año pasado: años completos", () => {
-    const { current, previous } = comparisonPeriods(
-      "year",
-      "2025",
-      "2026-12-15",
-    );
+    const { current, previous } = comparisonPeriods("year", "2025", "2026-12-15");
     expect(current).toMatchObject({
       from: "2025-01-01",
       to: "2025-12-31",
@@ -130,9 +111,7 @@ describe("comparar categorías", () => {
       ]),
       categories,
     );
-    expect(
-      r.rows.map((x) => [x.name, x.current, x.previous, x.diff, x.diffPct]),
-    ).toEqual([
+    expect(r.rows.map((x) => [x.name, x.current, x.previous, x.diff, x.diffPct])).toEqual([
       ["Mercado", 600_000, 500_000, 100_000, 20],
       ["Restaurantes", 0, 200_000, -200_000, -100],
       ["Gimnasio", 90_000, 0, 90_000, null],

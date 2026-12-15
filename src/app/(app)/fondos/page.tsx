@@ -1,6 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowDownToLine, ArrowUpFromLine, Eye, FileText, LineChart, PiggyBank, Plus, Sparkles, TriangleAlert, Wallet } from "lucide-react";
+import {
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Eye,
+  FileText,
+  LineChart,
+  PiggyBank,
+  Plus,
+  Sparkles,
+  TriangleAlert,
+  Wallet,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Amount } from "@/components/amount";
@@ -94,7 +105,7 @@ export default async function FundsPage() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <CardTitle className="truncate">{fund.name}</CardTitle>
-                        <p className="text-muted-foreground flex items-center gap-1.5 truncate text-xs">
+                        <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
                           <span
                             className="size-2.5 shrink-0 rounded-full"
                             style={{ backgroundColor: fund.institution?.color ?? "#a29aa8" }}
@@ -105,34 +116,42 @@ export default async function FundsPage() {
                       </div>
                       <RiskBadge profile={fund.riskProfile} />
                     </div>
-                    <Amount value={fund.balance} currency={fund.currency} className="text-2xl font-semibold tracking-tight" />
+                    <Amount
+                      value={fund.balance}
+                      currency={fund.currency}
+                      className="text-2xl font-semibold tracking-tight"
+                    />
                   </CardHeader>
                   <CardContent className="grid gap-4">
                     <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                       <div>
-                        <dt className="text-muted-foreground text-xs">Último extracto</dt>
-                        <dd className="tabular">{fund.lastSnapshot ? formatDate(fund.lastSnapshot.date) : "Sin registrar"}</dd>
+                        <dt className="text-xs text-muted-foreground">Último extracto</dt>
+                        <dd className="tabular">
+                          {fund.lastSnapshot ? formatDate(fund.lastSnapshot.date) : "Sin registrar"}
+                        </dd>
                       </div>
                       <div>
-                        <dt className="text-muted-foreground text-xs">Rentabilidad E.A.</dt>
+                        <dt className="text-xs text-muted-foreground">Rentabilidad E.A.</dt>
                         <dd className="tabular">{fund.rateEa === null ? "—" : formatPct(fund.rateEa)}</dd>
                       </div>
                       <div>
-                        <dt className="text-muted-foreground text-xs">Rendimiento 30 días</dt>
+                        <dt className="text-xs text-muted-foreground">Rendimiento 30 días</dt>
                         <dd>
                           <Amount value={fund.yieldLast30d} signed />
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-muted-foreground text-xs">Comisión anual</dt>
+                        <dt className="text-xs text-muted-foreground">Comisión anual</dt>
                         <dd className="tabular" title={fee ? `≈ ${formatMoney(fee.yearly)} al año` : undefined}>
                           {fund.annualFeePct === null ? "—" : formatPct(fund.annualFeePct)}
-                          {fee ? <span className="text-muted-foreground text-xs"> · ≈ {formatMoney(fee.monthly)}/mes</span> : null}
+                          {fee ? (
+                            <span className="text-xs text-muted-foreground"> · ≈ {formatMoney(fee.monthly)}/mes</span>
+                          ) : null}
                         </dd>
                       </div>
                     </dl>
                     {fund.outOfSync ? (
-                      <p className="bg-accent text-accent-foreground flex items-start gap-2 rounded-lg px-3 py-2 text-xs">
+                      <p className="flex items-start gap-2 rounded-lg bg-accent px-3 py-2 text-xs text-accent-foreground">
                         <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
                         <span>
                           El saldo no cuadra con un extracto.{" "}
@@ -191,11 +210,14 @@ export default async function FundsPage() {
 
       {archived.length ? (
         <section className="mt-8">
-          <h2 className="text-muted-foreground mb-3 text-sm font-medium">Archivados</h2>
+          <h2 className="mb-3 text-sm font-medium text-muted-foreground">Archivados</h2>
           <Card>
             <CardContent className="divide-y">
               {archived.map((fund) => (
-                <div key={fund.id} className="flex items-center justify-between gap-3 py-3 opacity-70 first:pt-0 last:pb-0">
+                <div
+                  key={fund.id}
+                  className="flex items-center justify-between gap-3 py-3 opacity-70 first:pt-0 last:pb-0"
+                >
                   <Link href={`/fondos/${fund.id}`} className="truncate hover:underline">
                     {fund.name}
                     <span className="text-muted-foreground"> · {fund.institution?.name ?? "Sin entidad"}</span>

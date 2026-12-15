@@ -38,7 +38,19 @@ const INCOME_WORDS = new Set(["ingreso", "i", "recibi", "recibí", "me pagaron"]
 const COMMANDS: Record<string, EntryType> = { gasto: "EXPENSE", g: "EXPENSE", ingreso: "INCOME", i: "INCOME" };
 
 /** Palabras que pueden ir separadas del número: "25 mil", "1.5 millones", "2 palos". */
-const AMOUNT_SUFFIXES = new Set(["k", "mil", "m", "millon", "millón", "millones", "mill", "palo", "palos", "luca", "lucas"]);
+const AMOUNT_SUFFIXES = new Set([
+  "k",
+  "mil",
+  "m",
+  "millon",
+  "millón",
+  "millones",
+  "mill",
+  "palo",
+  "palos",
+  "luca",
+  "lucas",
+]);
 
 /** Conectores que sobran al inicio de la nota: "25000 en almuerzo" → "almuerzo". */
 const LEADING_FILLERS = new Set(["en", "de", "del", "por", "para", "a", "al", "el", "la", "los", "las", "un", "una"]);
@@ -51,7 +63,11 @@ function stripAccents(value: string): string {
 
 /** Convierte una pista `#cuidado_personal` en "cuidado personal". */
 function cleanHint(raw: string): string | null {
-  const hint = raw.slice(1).replace(/[_-]+/g, " ").replace(/[.,;:!?]+$/, "").trim();
+  const hint = raw
+    .slice(1)
+    .replace(/[_-]+/g, " ")
+    .replace(/[.,;:!?]+$/, "")
+    .trim();
   return hint ? hint : null;
 }
 

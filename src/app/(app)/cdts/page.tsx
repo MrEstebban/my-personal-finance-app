@@ -1,13 +1,5 @@
 import type { Metadata } from "next";
-import {
-  CircleCheck,
-  HandCoins,
-  Plus,
-  ScrollText,
-  Sparkles,
-  TriangleAlert,
-  Wallet,
-} from "lucide-react";
+import { CircleCheck, HandCoins, Plus, ScrollText, Sparkles, TriangleAlert, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Amount } from "@/components/amount";
@@ -26,8 +18,7 @@ import { LiquidatedCdtList } from "@/modules/cdts/components/liquidated-cdt-list
 
 export const metadata: Metadata = { title: "CDTs" };
 
-const sum = (items: CdtSummary[], pick: (c: CdtSummary) => number) =>
-  round2(items.reduce((s, c) => s + pick(c), 0));
+const sum = (items: CdtSummary[], pick: (c: CdtSummary) => number) => round2(items.reduce((s, c) => s + pick(c), 0));
 
 export default async function CdtsPage({ searchParams }: PageProps<"/cdts">) {
   const user = await requireUser();
@@ -119,7 +110,7 @@ export default async function CdtsPage({ searchParams }: PageProps<"/cdts">) {
           {matured.length ? (
             <div
               role="status"
-              className="bg-accent text-accent-foreground mb-6 flex items-start gap-3 rounded-xl border p-4 text-sm"
+              className="mb-6 flex items-start gap-3 rounded-xl border bg-accent p-4 text-sm text-accent-foreground"
             >
               <TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
               <p>
@@ -129,9 +120,8 @@ export default async function CdtsPage({ searchParams }: PageProps<"/cdts">) {
                     : `Tienes ${matured.length} CDTs vencidos pendientes por liquidar`}
                   :
                 </strong>{" "}
-                {matured.map((c) => c.name).join(", ")}. Cuando el banco te
-                pague, liquídalo para registrar los intereses y a dónde llegó el
-                dinero.
+                {matured.map((c) => c.name).join(", ")}. Cuando el banco te pague, liquídalo para registrar los
+                intereses y a dónde llegó el dinero.
               </p>
             </div>
           ) : null}
@@ -153,7 +143,7 @@ export default async function CdtsPage({ searchParams }: PageProps<"/cdts">) {
                 ))}
               </div>
             ) : (
-              <Card className="text-muted-foreground px-6 py-8 text-center text-sm">
+              <Card className="px-6 py-8 text-center text-sm text-muted-foreground">
                 No tienes CDTs activos. Usa “Nuevo CDT” para registrar uno.
               </Card>
             )}
@@ -161,10 +151,7 @@ export default async function CdtsPage({ searchParams }: PageProps<"/cdts">) {
 
           {liquidated.length ? (
             <section aria-labelledby="cdts-liquidated" className="mt-8">
-              <h2
-                id="cdts-liquidated"
-                className="text-muted-foreground mb-3 text-sm font-medium"
-              >
+              <h2 id="cdts-liquidated" className="mb-3 text-sm font-medium text-muted-foreground">
                 Liquidados
               </h2>
               <LiquidatedCdtList

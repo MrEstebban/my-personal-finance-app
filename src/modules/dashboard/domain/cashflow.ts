@@ -1,11 +1,6 @@
 import type { IsoDate, MonthKey } from "@/lib/dates";
 import { round2, type CurrencyCode } from "@/lib/money";
-import {
-  conversionDate,
-  rateAsOf,
-  toCop,
-  type Rate,
-} from "@/modules/fx/domain/convert";
+import { conversionDate, rateAsOf, toCop, type Rate } from "@/modules/fx/domain/convert";
 
 /**
  * Flujo de caja del tablero: solo INCOME y EXPENSE (D-9: rendimientos,
@@ -47,11 +42,7 @@ export function buildCashflow(
   for (const row of rows) {
     const acc = byMonth.get(row.month);
     if (!acc) continue;
-    const cop = toCop(
-      row.total,
-      row.currency,
-      rateAsOf(rates, conversionDate(row.month, today)),
-    );
+    const cop = toCop(row.total, row.currency, rateAsOf(rates, conversionDate(row.month, today)));
     if (cop === null) {
       missingRate = true;
       continue;
@@ -108,17 +99,14 @@ export function rankCategoryExpenses(
       continue;
     }
     // Una categoría borrada deja categoryId en null (SetNull): cae en "Sin categoría".
-    const key =
-      row.categoryId && categories.has(row.categoryId) ? row.categoryId : null;
+    const key = row.categoryId && categories.has(row.categoryId) ? row.categoryId : null;
     totals.set(key, (totals.get(key) ?? 0) + cop);
   }
   const total = round2([...totals.values()].reduce((s, v) => s + v, 0));
   const items = [...totals.entries()]
     .filter(([, value]) => value > 0)
     .map(([categoryId, value]): CategoryExpense => {
-      const info = categoryId
-        ? categories.get(categoryId)!
-        : { name: "Sin categoría", color: null, icon: null };
+      const info = categoryId ? categories.get(categoryId)! : { name: "Sin categoría", color: null, icon: null };
       return {
         categoryId,
         ...info,

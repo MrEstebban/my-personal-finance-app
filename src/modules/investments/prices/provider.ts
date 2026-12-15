@@ -35,7 +35,13 @@ export class ManualPriceProvider implements PriceProvider {
     });
     for (const i of instruments) {
       const last = i.prices[0];
-      if (last) result.set(i.ticker, { ticker: i.ticker, date: fromDbDate(last.date), price: toNumber(last.price), currency: i.currency });
+      if (last)
+        result.set(i.ticker, {
+          ticker: i.ticker,
+          date: fromDbDate(last.date),
+          price: toNumber(last.price),
+          currency: i.currency,
+        });
     }
     return result;
   }

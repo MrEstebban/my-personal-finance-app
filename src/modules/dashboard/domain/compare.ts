@@ -10,12 +10,7 @@ import {
   type MonthKey,
 } from "@/lib/dates";
 import { round2, type CurrencyCode } from "@/lib/money";
-import {
-  conversionDate,
-  rateAsOf,
-  toCop,
-  type Rate,
-} from "@/modules/fx/domain/convert";
+import { conversionDate, rateAsOf, toCop, type Rate } from "@/modules/fx/domain/convert";
 import type { CategoryInfo } from "./cashflow";
 
 /**
@@ -34,8 +29,7 @@ export type Period = {
   partial: boolean;
 };
 
-const capitalize = (text: string) =>
-  text.charAt(0).toUpperCase() + text.slice(1);
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** `period`: "AAAA-MM" en modo mes, "AAAA" en modo año. Debe ser ≤ hoy (lo valida quien llama). */
 export function comparisonPeriods(
@@ -49,11 +43,8 @@ export function comparisonPeriods(
     const partial = month === monthKey(today);
     const to = partial ? today : monthRange(month).to;
     // Mismo día del mes anterior (acotado al último día de ese mes).
-    const prevTo = partial
-      ? minDate(addMonthsToDate(today, -1), monthRange(prev).to)
-      : monthRange(prev).to;
-    const suffix = (date: IsoDate) =>
-      partial ? ` · hasta el ${Number(date.slice(8, 10))}` : "";
+    const prevTo = partial ? minDate(addMonthsToDate(today, -1), monthRange(prev).to) : monthRange(prev).to;
+    const suffix = (date: IsoDate) => (partial ? ` · hasta el ${Number(date.slice(8, 10))}` : "");
     return {
       current: {
         from: `${month}-01`,
@@ -73,8 +64,7 @@ export function comparisonPeriods(
   const partial = year === Number(today.slice(0, 4));
   const to = partial ? today : `${year}-12-31`;
   const prevTo = partial ? addMonthsToDate(today, -12) : `${year - 1}-12-31`;
-  const suffix = (date: IsoDate) =>
-    partial ? ` · hasta el ${formatDate(date).slice(0, 5)}` : "";
+  const suffix = (date: IsoDate) => (partial ? ` · hasta el ${formatDate(date).slice(0, 5)}` : "");
   return {
     current: {
       from: `${year}-01-01`,
@@ -107,11 +97,7 @@ export function categoryTotalsInCop(
   const totals = new Map<string | null, number>();
   let missingRate = false;
   for (const row of rows) {
-    const cop = toCop(
-      row.total,
-      row.currency,
-      rateAsOf(rates, conversionDate(row.month, today)),
-    );
+    const cop = toCop(row.total, row.currency, rateAsOf(rates, conversionDate(row.month, today)));
     if (cop === null) {
       missingRate = true;
       continue;
@@ -132,9 +118,7 @@ export type CategoryComparisonRow = CategoryInfo & {
 };
 
 const change = (current: number, previous: number) =>
-  previous > 0
-    ? Math.round(((current - previous) / previous) * 1000) / 10
-    : null;
+  previous > 0 ? Math.round(((current - previous) / previous) * 1000) / 10 : null;
 
 export function compareCategories(
   current: Map<string | null, number>,
@@ -150,14 +134,8 @@ export function compareCategories(
   };
 } {
   const keyOf = (id: string | null) => (id && categories.has(id) ? id : null);
-  const merged = new Map<
-    string | null,
-    { current: number; previous: number }
-  >();
-  const add = (
-    source: Map<string | null, number>,
-    field: "current" | "previous",
-  ) => {
+  const merged = new Map<string | null, { current: number; previous: number }>();
+  const add = (source: Map<string | null, number>, field: "current" | "previous") => {
     for (const [id, value] of source) {
       const key = keyOf(id);
       const entry = merged.get(key) ?? { current: 0, previous: 0 };
@@ -171,9 +149,7 @@ export function compareCategories(
   const rows = [...merged.entries()]
     .filter(([, v]) => v.current !== 0 || v.previous !== 0)
     .map(([categoryId, v]): CategoryComparisonRow => {
-      const info = categoryId
-        ? categories.get(categoryId)!
-        : { name: "Sin categoría", color: null, icon: null };
+      const info = categoryId ? categories.get(categoryId)! : { name: "Sin categoría", color: null, icon: null };
       return {
         categoryId,
         ...info,
@@ -183,10 +159,7 @@ export function compareCategories(
         diffPct: change(v.current, v.previous),
       };
     })
-    .sort(
-      (a, b) =>
-        Math.max(b.current, b.previous) - Math.max(a.current, a.previous),
-    );
+    .sort((a, b) => Math.max(b.current, b.previous) - Math.max(a.current, a.previous));
 
   const totalCurrent = round2(rows.reduce((s, r) => s + r.current, 0));
   const totalPrevious = round2(rows.reduce((s, r) => s + r.previous, 0));

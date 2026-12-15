@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  ArrowLeftRight,
-  Loader2,
-  TrendingDown,
-  TrendingUp,
-} from "lucide-react";
+import { ArrowLeftRight, Loader2, TrendingDown, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -51,9 +46,7 @@ export function TransactionForm({
   const form = useFormAction<typeof transactionInput, unknown>(
     transactionInput,
     (values) =>
-      initial?.id
-        ? updateTransactionAction({ ...values, id: initial.id })
-        : createTransactionAction(values),
+      initial?.id ? updateTransactionAction({ ...values, id: initial.id }) : createTransactionAction(values),
     {
       initial: {
         type: "EXPENSE",
@@ -62,9 +55,7 @@ export function TransactionForm({
         ...initial,
       } as Partial<TransactionInput>,
       resetOnSuccess: !editing,
-      successMessage: editing
-        ? "Movimiento actualizado"
-        : "Movimiento registrado",
+      successMessage: editing ? "Movimiento actualizado" : "Movimiento registrado",
       onSuccess: () => onDone?.(),
     },
   );
@@ -81,39 +72,25 @@ export function TransactionForm({
   const set = form.set as (key: string, value: unknown) => void;
   const account = accounts.find((a) => a.id === v.accountId);
   const counterpart = accounts.find((a) => a.id === v.counterpartAccountId);
-  const crossCurrency =
-    v.type === "TRANSFER" &&
-    account &&
-    counterpart &&
-    account.currency !== counterpart.currency;
+  const crossCurrency = v.type === "TRANSFER" && account && counterpart && account.currency !== counterpart.currency;
 
   return (
     <form onSubmit={form.submit} className="grid gap-4">
-      <div
-        className="grid grid-cols-3 gap-2"
-        role="radiogroup"
-        aria-label="Tipo de movimiento"
-      >
+      <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Tipo de movimiento">
         {TYPES.map((t) => (
           <button
             key={t.value}
             type="button"
             role="radio"
             aria-checked={v.type === t.value}
-            disabled={
-              editing &&
-              v.type !== t.value &&
-              (v.type === "TRANSFER" || t.value === "TRANSFER")
-            }
+            disabled={editing && v.type !== t.value && (v.type === "TRANSFER" || t.value === "TRANSFER")}
             onClick={() => {
               set("type", t.value);
               set("categoryId", null);
             }}
             className={cn(
               "flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-sm font-medium transition-colors disabled:opacity-40",
-              v.type === t.value
-                ? "border-primary bg-primary text-primary-foreground"
-                : "hover:bg-muted",
+              v.type === t.value ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted",
             )}
           >
             <t.icon className="size-4" />
@@ -122,11 +99,7 @@ export function TransactionForm({
         ))}
       </div>
 
-      <Field
-        label={`Monto${account ? ` (${account.currency})` : ""}`}
-        htmlFor="tx-amount"
-        error={form.errors.amount}
-      >
+      <Field label={`Monto${account ? ` (${account.currency})` : ""}`} htmlFor="tx-amount" error={form.errors.amount}>
         <MoneyInput
           id="tx-amount"
           autoFocus={!editing}
@@ -137,11 +110,7 @@ export function TransactionForm({
         />
       </Field>
 
-      <Field
-        label={v.type === "TRANSFER" ? "Desde" : "Cuenta"}
-        htmlFor="tx-account"
-        error={form.errors.accountId}
-      >
+      <Field label={v.type === "TRANSFER" ? "Desde" : "Cuenta"} htmlFor="tx-account" error={form.errors.accountId}>
         <AccountSelect
           id="tx-account"
           accounts={accounts}
@@ -151,21 +120,12 @@ export function TransactionForm({
         />
       </Field>
       <Field label="Fecha" htmlFor="tx-date" error={form.errors.date}>
-        <Input
-          id="tx-date"
-          type="date"
-          value={v.date ?? ""}
-          onChange={(e) => set("date", e.target.value)}
-        />
+        <Input id="tx-date" type="date" value={v.date ?? ""} onChange={(e) => set("date", e.target.value)} />
       </Field>
 
       {v.type === "TRANSFER" ? (
         <>
-          <Field
-            label="Hacia"
-            htmlFor="tx-counterpart"
-            error={form.errors.counterpartAccountId}
-          >
+          <Field label="Hacia" htmlFor="tx-counterpart" error={form.errors.counterpartAccountId}>
             <AccountSelect
               id="tx-counterpart"
               accounts={accounts.filter((a) => a.id !== v.accountId)}
@@ -212,12 +172,7 @@ export function TransactionForm({
         />
       </Field>
 
-      <Button
-        type="submit"
-        size="lg"
-        disabled={form.pending}
-        className="w-full"
-      >
+      <Button type="submit" size="lg" disabled={form.pending} className="w-full">
         {form.pending ? <Loader2 className="animate-spin" /> : null}
         {editing ? "Guardar cambios" : "Guardar movimiento"}
       </Button>

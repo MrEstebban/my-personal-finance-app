@@ -54,7 +54,14 @@ describe("interpretación de la respuesta", () => {
   it("devuelve el movimiento validado", () => {
     expect(interpretExtraction(ok(extraction()), context)).toEqual({
       ok: true,
-      entry: { type: "EXPENSE", amount: 20000, date: "2026-12-14", category: "Restaurantes", account: "Nequi", note: "cine" },
+      entry: {
+        type: "EXPENSE",
+        amount: 20000,
+        date: "2026-12-14",
+        category: "Restaurantes",
+        account: "Nequi",
+        note: "cine",
+      },
     });
   });
   it("descarta categorías y cuentas inventadas o del tipo contrario", () => {

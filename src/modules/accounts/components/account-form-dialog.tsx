@@ -3,7 +3,14 @@
 import { useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -84,7 +91,11 @@ function AccountForm({
   return (
     <form onSubmit={form.submit} className="grid gap-4">
       <Field label="Tipo" htmlFor="acc-type">
-        <Select value={v.type} onValueChange={(t) => form.set("type", t as AccountFormValues["type"])} disabled={editing}>
+        <Select
+          value={v.type}
+          onValueChange={(t) => form.set("type", t as AccountFormValues["type"])}
+          disabled={editing}
+        >
           <SelectTrigger id="acc-type" className="w-full">
             <SelectValue />
           </SelectTrigger>
@@ -117,11 +128,7 @@ function AccountForm({
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Moneda" htmlFor="acc-currency">
-          <Select
-            value={v.currency}
-            onValueChange={(c) => form.set("currency", c as "COP" | "USD")}
-            disabled={editing}
-          >
+          <Select value={v.currency} onValueChange={(c) => form.set("currency", c as "COP" | "USD")} disabled={editing}>
             <SelectTrigger id="acc-currency" className="w-full">
               <SelectValue />
             </SelectTrigger>

@@ -12,7 +12,18 @@ export async function GET(request: Request) {
   const params = Object.fromEntries(new URL(request.url).searchParams);
   const rows = await exportTransactions(user.id, transactionFiltersSchema.parse(params));
 
-  const header = ["Fecha", "Tipo", "Categoría", "Cuenta", "Entidad", "Cuenta destino", "Monto", "Moneda", "Nota", "Origen"];
+  const header = [
+    "Fecha",
+    "Tipo",
+    "Categoría",
+    "Cuenta",
+    "Entidad",
+    "Cuenta destino",
+    "Monto",
+    "Moneda",
+    "Nota",
+    "Origen",
+  ];
   const lines = rows.map((r) => [
     r.date,
     TRANSACTION_TYPE_LABELS[r.type],

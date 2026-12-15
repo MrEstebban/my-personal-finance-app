@@ -121,10 +121,11 @@ export function estimatePocket({
   if (openingDate > today) {
     return { balance, baselineDate: openingDate, accruedYield: 0, estimatedBalance: balance, days: 0 };
   }
-  const lastYield = upToToday.filter((m) => m.isYield).reduce<IsoDate | null>((max, m) => (!max || m.date > max ? m.date : max), null);
+  const lastYield = upToToday
+    .filter((m) => m.isYield)
+    .reduce<IsoDate | null>((max, m) => (!max || m.date > max ? m.date : max), null);
   const baselineDate = lastYield && lastYield > openingDate ? lastYield : openingDate;
-  const startBalance =
-    opening + upToToday.filter((m) => m.date <= baselineDate).reduce((s, m) => s + m.delta, 0);
+  const startBalance = opening + upToToday.filter((m) => m.date <= baselineDate).reduce((s, m) => s + m.delta, 0);
   const events = upToToday.filter((m) => m.date > baselineDate).map((m) => ({ date: m.date, delta: m.delta }));
   const estimate = estimateAccruedYield({ fromDate: baselineDate, startBalance, events, rates, until: today });
 

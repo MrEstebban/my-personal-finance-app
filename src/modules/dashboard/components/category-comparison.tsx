@@ -1,18 +1,6 @@
 import Link from "next/link";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  ArrowDown,
-  ArrowUp,
-  ChevronLeft,
-  ChevronRight,
-  Minus,
-} from "lucide-react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Minus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { addMonths, formatMonth, monthKey, type IsoDate } from "@/lib/dates";
 import { formatMoney, formatPct } from "@/lib/money";
@@ -22,8 +10,7 @@ import type { CategoryComparison } from "../queries";
 import { CategoryComparisonChart } from "./category-comparison-chart";
 import { MissingRateNote } from "./summary-widgets";
 
-const capitalize = (text: string) =>
-  text.charAt(0).toUpperCase() + text.slice(1);
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export type ComparisonKind = "EXPENSE" | "INCOME";
 
@@ -44,27 +31,17 @@ export function parseComparisonParams(
   raw: Record<string, string | string[] | undefined>,
   today: IsoDate,
 ): ComparisonParams {
-  const one = (key: string) =>
-    typeof raw[key] === "string" ? (raw[key] as string) : undefined;
+  const one = (key: string) => (typeof raw[key] === "string" ? (raw[key] as string) : undefined);
   const mode: CompareMode = one("comparar") === "anio" ? "year" : "month";
-  const kind: ComparisonKind =
-    one("tipo") === "ingresos" ? "INCOME" : "EXPENSE";
+  const kind: ComparisonKind = one("tipo") === "ingresos" ? "INCOME" : "EXPENSE";
   const currentMonth = monthKey(today);
   const currentYear = today.slice(0, 4);
   const period = one("periodo");
   if (mode === "month") {
-    const ok =
-      period &&
-      /^\d{4}-(0[1-9]|1[0-2])$/.test(period) &&
-      period <= currentMonth &&
-      period >= "2000-01";
+    const ok = period && /^\d{4}-(0[1-9]|1[0-2])$/.test(period) && period <= currentMonth && period >= "2000-01";
     return { mode, kind, period: ok ? period : currentMonth };
   }
-  const ok =
-    period &&
-    /^\d{4}$/.test(period) &&
-    period <= currentYear &&
-    period >= "2000";
+  const ok = period && /^\d{4}$/.test(period) && period <= currentYear && period >= "2000";
   return { mode, kind, period: ok ? period : currentYear };
 }
 
@@ -78,13 +55,9 @@ export function comparisonHref(p: ComparisonParams, extraQuery = "") {
   return `/tableros?${comparisonQuery(p)}${extraQuery ? `&${extraQuery}` : ""}`;
 }
 
-function Segmented({
-  options,
-}: {
-  options: { label: string; href: string; active: boolean }[];
-}) {
+function Segmented({ options }: { options: { label: string; href: string; active: boolean }[] }) {
   return (
-    <div className="bg-muted inline-flex rounded-lg p-0.5" role="group">
+    <div className="inline-flex rounded-lg bg-muted p-0.5" role="group">
       {options.map((o) => (
         <Link
           key={o.label}
@@ -93,9 +66,7 @@ function Segmented({
           aria-current={o.active ? "true" : undefined}
           className={cn(
             "rounded-md px-3 py-1 text-sm font-medium transition-colors",
-            o.active
-              ? "bg-background text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground",
+            o.active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
           )}
         >
           {o.label}
@@ -166,10 +137,7 @@ export function ComparisonControls({
           },
         ]}
       />
-      <nav
-        className="flex items-center gap-1 sm:ml-auto"
-        aria-label="Cambiar de período"
-      >
+      <nav className="flex items-center gap-1 sm:ml-auto" aria-label="Cambiar de período">
         <Button asChild size="icon-sm" variant="outline">
           <Link
             href={comparisonHref({ ...params, period: prev }, extraQuery)}
@@ -179,9 +147,7 @@ export function ComparisonControls({
             <ChevronLeft />
           </Link>
         </Button>
-        <span className="min-w-40 text-center text-sm font-medium">
-          {label}
-        </span>
+        <span className="min-w-40 text-center text-sm font-medium">{label}</span>
         {hasNext ? (
           <Button asChild size="icon-sm" variant="outline">
             <Link
@@ -193,12 +159,7 @@ export function ComparisonControls({
             </Link>
           </Button>
         ) : (
-          <Button
-            size="icon-sm"
-            variant="outline"
-            disabled
-            aria-label="No hay períodos siguientes"
-          >
+          <Button size="icon-sm" variant="outline" disabled aria-label="No hay períodos siguientes">
             <ChevronRight />
           </Button>
         )}
@@ -212,12 +173,12 @@ function DiffCell({ diff, pct }: { diff: number; pct: number | null }) {
   const Icon = diff > 0 ? ArrowUp : diff < 0 ? ArrowDown : Minus;
   return (
     <span className="inline-flex items-center justify-end gap-1">
-      <Icon className="text-muted-foreground size-3.5" aria-hidden />
+      <Icon className="size-3.5 text-muted-foreground" aria-hidden />
       <span className="tabular">
         {diff > 0 ? "+" : diff < 0 ? "−" : ""}
         {formatMoney(Math.abs(diff))}
       </span>
-      <span className="text-muted-foreground text-xs">
+      <span className="text-xs text-muted-foreground">
         {pct === null
           ? diff === 0
             ? ""
@@ -250,7 +211,7 @@ export function CategoryComparisonTable({
         <caption className="sr-only">
           Comparación por categoría: {currentLabel} contra {previousLabel}
         </caption>
-        <thead className="text-muted-foreground text-xs">
+        <thead className="text-xs text-muted-foreground">
           <tr className="border-b">
             <th scope="col" className="py-2 text-left font-medium">
               Categoría
@@ -272,12 +233,8 @@ export function CategoryComparisonTable({
               <th scope="row" className="py-2 pr-2 text-left font-normal">
                 {r.name}
               </th>
-              <td className="tabular py-2 text-right font-medium">
-                {formatMoney(r.current)}
-              </td>
-              <td className="tabular text-muted-foreground py-2 text-right">
-                {formatMoney(r.previous)}
-              </td>
+              <td className="tabular py-2 text-right font-medium">{formatMoney(r.current)}</td>
+              <td className="tabular py-2 text-right text-muted-foreground">{formatMoney(r.previous)}</td>
               <td className="py-2 text-right">
                 <DiffCell diff={r.diff} pct={r.diffPct} />
               </td>
@@ -289,12 +246,8 @@ export function CategoryComparisonTable({
             <th scope="row" className="py-2 text-left">
               Total
             </th>
-            <td className="tabular py-2 text-right">
-              {formatMoney(totals.current)}
-            </td>
-            <td className="tabular py-2 text-right">
-              {formatMoney(totals.previous)}
-            </td>
+            <td className="tabular py-2 text-right">{formatMoney(totals.current)}</td>
+            <td className="tabular py-2 text-right">{formatMoney(totals.previous)}</td>
             <td className="py-2 text-right">
               <DiffCell diff={totals.diff} pct={totals.diffPct} />
             </td>
@@ -322,10 +275,7 @@ export function CategoryComparisonSection({
 }) {
   const { current, previous, rows, totals } = comparison;
   const kindLabel = params.kind === "EXPENSE" ? "gastos" : "ingresos";
-  const periodLabel =
-    params.mode === "month"
-      ? capitalize(formatMonth(params.period))
-      : params.period;
+  const periodLabel = params.mode === "month" ? capitalize(formatMonth(params.period)) : params.period;
   return (
     <Card>
       <CardHeader>
@@ -338,30 +288,22 @@ export function CategoryComparisonSection({
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-5">
-        <ComparisonControls
-          params={params}
-          today={today}
-          label={periodLabel}
-          extraQuery={extraQuery}
-        />
+        <ComparisonControls params={params} today={today} label={periodLabel} extraQuery={extraQuery} />
         {comparison.missingRate ? <MissingRateNote /> : null}
         {rows.length ? (
           <>
             <CategoryComparisonChart
-              rows={rows
-                .slice(0, CHART_ROWS)
-                .map((r) => ({
-                  name: r.name,
-                  current: r.current,
-                  previous: r.previous,
-                }))}
+              rows={rows.slice(0, CHART_ROWS).map((r) => ({
+                name: r.name,
+                current: r.current,
+                previous: r.previous,
+              }))}
               currentLabel={current.label}
               previousLabel={previous.label}
             />
             {rows.length > CHART_ROWS ? (
-              <p className="text-muted-foreground -mt-2 text-xs">
-                La gráfica muestra las {CHART_ROWS} categorías más grandes; la
-                tabla tiene las {rows.length}.
+              <p className="-mt-2 text-xs text-muted-foreground">
+                La gráfica muestra las {CHART_ROWS} categorías más grandes; la tabla tiene las {rows.length}.
               </p>
             ) : null}
             <CategoryComparisonTable
@@ -372,9 +314,8 @@ export function CategoryComparisonSection({
             />
           </>
         ) : (
-          <p className="text-muted-foreground text-sm">
-            No hay {kindLabel} registrados en {current.label.toLowerCase()} ni
-            en {previous.label.toLowerCase()}.
+          <p className="text-sm text-muted-foreground">
+            No hay {kindLabel} registrados en {current.label.toLowerCase()} ni en {previous.label.toLowerCase()}.
           </p>
         )}
       </CardContent>

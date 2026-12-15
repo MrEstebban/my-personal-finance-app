@@ -1,20 +1,8 @@
 "use client";
 
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartLegend, ChartTooltip } from "@/components/charts/chart-tooltip";
-import {
-  CHART_COLORS,
-  CHART_GRID,
-  CHART_OTHER,
-} from "@/components/charts/palette";
+import { CHART_COLORS, CHART_GRID, CHART_OTHER } from "@/components/charts/palette";
 import { formatMoney, formatMoneyCompact } from "@/lib/money";
 
 const AXIS_TICK = { fill: "var(--muted-foreground)", fontSize: 11 };
@@ -40,9 +28,7 @@ export function CategoryComparisonChart({
   ];
   return (
     <div className="grid gap-3">
-      <ChartLegend
-        items={series.map((s) => ({ name: s.name, color: s.color }))}
-      />
+      <ChartLegend items={series.map((s) => ({ name: s.name, color: s.color }))} />
       <div style={{ height: data.length * 44 + 32 }}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
@@ -52,11 +38,7 @@ export function CategoryComparisonChart({
             barGap={2}
             barCategoryGap="24%"
           >
-            <CartesianGrid
-              horizontal={false}
-              stroke={CHART_GRID}
-              strokeWidth={1}
-            />
+            <CartesianGrid horizontal={false} stroke={CHART_GRID} strokeWidth={1} />
             <XAxis
               type="number"
               tickLine={false}
@@ -71,9 +53,7 @@ export function CategoryComparisonChart({
               axisLine={{ stroke: CHART_GRID }}
               tick={AXIS_TICK}
               width={112}
-              tickFormatter={(v: string) =>
-                v.length > 16 ? `${v.slice(0, 15)}…` : v
-              }
+              tickFormatter={(v: string) => (v.length > 16 ? `${v.slice(0, 15)}…` : v)}
             />
             <Tooltip
               cursor={{ fill: "var(--muted)", opacity: 0.6 }}
@@ -87,14 +67,7 @@ export function CategoryComparisonChart({
               )}
             />
             {series.map((s) => (
-              <Bar
-                key={s.key}
-                dataKey={s.key}
-                name={s.name}
-                fill={s.color}
-                maxBarSize={14}
-                radius={[0, 4, 4, 0]}
-              />
+              <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} maxBarSize={14} radius={[0, 4, 4, 0]} />
             ))}
           </BarChart>
         </ResponsiveContainer>

@@ -22,11 +22,11 @@ export function MonthlyTable({
     v === null ? "—" : unit === "percent" ? formatPct(v) : formatMoney(v, currency);
   return (
     <details className="text-sm">
-      <summary className="text-muted-foreground hover:text-foreground cursor-pointer text-xs">Ver como tabla</summary>
+      <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">Ver como tabla</summary>
       <div className="mt-2 max-h-80 overflow-auto">
         <table className="w-full">
           <caption className="sr-only">{caption}</caption>
-          <thead className="text-muted-foreground text-xs">
+          <thead className="text-xs text-muted-foreground">
             <tr className="border-b">
               <th scope="col" className="py-1 text-left font-medium">
                 Mes

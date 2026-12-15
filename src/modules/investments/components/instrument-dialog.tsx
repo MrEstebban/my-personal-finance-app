@@ -12,24 +12,13 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ConfirmAction } from "@/components/confirm-action";
 import { Field } from "@/components/forms/field";
 import { useFormAction } from "@/hooks/use-form-action";
 import type { CurrencyCode } from "@/lib/money";
 import { deleteInstrumentAction, saveInstrumentAction } from "../actions";
-import {
-  INSTRUMENT_KIND_LABELS,
-  INSTRUMENT_KINDS,
-  instrumentInput,
-  type InstrumentKindValue,
-} from "../schemas";
+import { INSTRUMENT_KIND_LABELS, INSTRUMENT_KINDS, instrumentInput, type InstrumentKindValue } from "../schemas";
 
 export type InstrumentValues = {
   id: string;
@@ -43,42 +32,26 @@ export type InstrumentValues = {
 };
 
 /** Crear o editar un instrumento (ETF, acción, bono…). */
-export function InstrumentDialog({
-  trigger,
-  initial,
-}: {
-  trigger: ReactNode;
-  initial?: InstrumentValues;
-}) {
+export function InstrumentDialog({ trigger, initial }: { trigger: ReactNode; initial?: InstrumentValues }) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>
-            {initial ? `Editar ${initial.ticker}` : "Nuevo instrumento"}
-          </DialogTitle>
+          <DialogTitle>{initial ? `Editar ${initial.ticker}` : "Nuevo instrumento"}</DialogTitle>
           <DialogDescription>
-            Lo que compras: un ETF (p. ej. VOO), una acción (AAPL) o un bono. Lo
-            creas una vez y luego registras sus compras, ventas y dividendos.
+            Lo que compras: un ETF (p. ej. VOO), una acción (AAPL) o un bono. Lo creas una vez y luego registras sus
+            compras, ventas y dividendos.
           </DialogDescription>
         </DialogHeader>
-        {open ? (
-          <InstrumentForm initial={initial} onDone={() => setOpen(false)} />
-        ) : null}
+        {open ? <InstrumentForm initial={initial} onDone={() => setOpen(false)} /> : null}
       </DialogContent>
     </Dialog>
   );
 }
 
-function InstrumentForm({
-  initial,
-  onDone,
-}: {
-  initial?: InstrumentValues;
-  onDone: () => void;
-}) {
+function InstrumentForm({ initial, onDone }: { initial?: InstrumentValues; onDone: () => void }) {
   const form = useFormAction(instrumentInput, saveInstrumentAction, {
     initial: initial
       ? {
@@ -138,17 +111,9 @@ function InstrumentForm({
         <Field
           label="Cotiza en"
           htmlFor="ins-currency"
-          hint={
-            currencyLocked
-              ? "Tiene operaciones: no se puede cambiar."
-              : undefined
-          }
+          hint={currencyLocked ? "Tiene operaciones: no se puede cambiar." : undefined}
         >
-          <Select
-            value={v.currency ?? "USD"}
-            disabled={currencyLocked}
-            onValueChange={(c) => set("currency", c)}
-          >
+          <Select value={v.currency ?? "USD"} disabled={currencyLocked} onValueChange={(c) => set("currency", c)}>
             <SelectTrigger id="ins-currency" className="w-full">
               <SelectValue />
             </SelectTrigger>
@@ -159,11 +124,7 @@ function InstrumentForm({
           </Select>
         </Field>
       </div>
-      <Field
-        label="Bolsa (opcional)"
-        htmlFor="ins-exchange"
-        error={form.errors.exchange}
-      >
+      <Field label="Bolsa (opcional)" htmlFor="ins-exchange" error={form.errors.exchange}>
         <Input
           id="ins-exchange"
           placeholder="NYSE, NASDAQ, BVC…"
@@ -180,13 +141,7 @@ function InstrumentForm({
 }
 
 /** Solo se puede eliminar un instrumento sin operaciones (sus precios se borran con él). */
-export function DeleteInstrumentButton({
-  id,
-  ticker,
-}: {
-  id: string;
-  ticker: string;
-}) {
+export function DeleteInstrumentButton({ id, ticker }: { id: string; ticker: string }) {
   return (
     <ConfirmAction
       title={`¿Eliminar ${ticker}?`}
@@ -195,12 +150,7 @@ export function DeleteInstrumentButton({
       successMessage="Instrumento eliminado"
       onConfirm={() => deleteInstrumentAction({ id })}
       trigger={
-        <Button
-          size="sm"
-          variant="ghost"
-          className="text-muted-foreground"
-          aria-label={`Eliminar ${ticker}`}
-        >
+        <Button size="sm" variant="ghost" className="text-muted-foreground" aria-label={`Eliminar ${ticker}`}>
           <Trash2 />
         </Button>
       }

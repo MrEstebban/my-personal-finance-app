@@ -3,7 +3,14 @@
 import { useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -50,7 +57,12 @@ export function PocketFormDialog({
         </DialogHeader>
         {open ? (
           initial ? (
-            <EditPocketForm institutions={institutions} accounts={accounts} initial={initial} onDone={() => setOpen(false)} />
+            <EditPocketForm
+              institutions={institutions}
+              accounts={accounts}
+              initial={initial}
+              onDone={() => setOpen(false)}
+            />
           ) : (
             <CreatePocketForm institutions={institutions} accounts={accounts} onDone={() => setOpen(false)} />
           )
@@ -108,8 +120,15 @@ function CommonFields({
           />
         </Field>
       </div>
-      <Field label="Vive dentro de (opcional)" htmlFor="pk-parent" hint="La cuenta o billetera donde está la cajita, ej. tu cuenta Nu.">
-        <Select value={values.parentAccountId ?? NONE} onValueChange={(v) => set("parentAccountId", v === NONE ? null : v)}>
+      <Field
+        label="Vive dentro de (opcional)"
+        htmlFor="pk-parent"
+        hint="La cuenta o billetera donde está la cajita, ej. tu cuenta Nu."
+      >
+        <Select
+          value={values.parentAccountId ?? NONE}
+          onValueChange={(v) => set("parentAccountId", v === NONE ? null : v)}
+        >
           <SelectTrigger id="pk-parent" className="w-full">
             <SelectValue placeholder="Ninguna" />
           </SelectTrigger>
@@ -172,14 +191,25 @@ function CreatePocketForm({
 
   return (
     <form onSubmit={form.submit} className="grid gap-4">
-      <CommonFields values={v as CommonValues} set={set} errors={form.errors} institutions={institutions} accounts={accounts} />
+      <CommonFields
+        values={v as CommonValues}
+        set={set}
+        errors={form.errors}
+        institutions={institutions}
+        accounts={accounts}
+      />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Tasa E.A. actual" htmlFor="pk-rate" error={form.errors.rateEa}>
           <RateInput id="pk-rate" value={v.rateEa as number | undefined} onChange={(n) => set("rateEa", n)} />
         </Field>
         <Field label="Vigente desde" htmlFor="pk-rate-from" error={form.errors.rateFrom}>
-          <Input id="pk-rate-from" type="date" value={v.rateFrom ?? ""} onChange={(e) => set("rateFrom", e.target.value)} />
+          <Input
+            id="pk-rate-from"
+            type="date"
+            value={v.rateFrom ?? ""}
+            onChange={(e) => set("rateFrom", e.target.value)}
+          />
         </Field>
       </div>
 
@@ -300,7 +330,9 @@ function EditPocketForm({
           />
         </Field>
       </div>
-      <p className="text-muted-foreground text-xs">Para cambiar la tasa usa “Cambiar tasa”: así se conserva el historial.</p>
+      <p className="text-xs text-muted-foreground">
+        Para cambiar la tasa usa “Cambiar tasa”: así se conserva el historial.
+      </p>
       <Button type="submit" disabled={form.pending}>
         {form.pending ? <Loader2 className="animate-spin" /> : null}
         Guardar cambios

@@ -32,17 +32,20 @@ export function RateInput({
         inputMode="decimal"
         autoComplete="off"
         placeholder={placeholder}
-        className="border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive tabular dark:bg-input/30 h-9 w-full rounded-lg border py-1 pr-12 pl-3 text-sm outline-none focus-visible:ring-3"
+        className="tabular h-9 w-full rounded-lg border border-input bg-background py-1 pr-12 pl-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive dark:bg-input/30"
         value={text}
         onChange={(e) => {
-          const [intPart, ...rest] = e.target.value.replace(/\./g, ",").replace(/[^\d,]/g, "").split(",");
+          const [intPart, ...rest] = e.target.value
+            .replace(/\./g, ",")
+            .replace(/[^\d,]/g, "")
+            .split(",");
           const cleaned = rest.length ? `${intPart || "0"},${rest.join("").slice(0, 4)}` : intPart;
           setText(cleaned);
           onChange(parse(cleaned));
         }}
         {...rest}
       />
-      <span className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm">
+      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground">
         % E.A.
       </span>
     </div>

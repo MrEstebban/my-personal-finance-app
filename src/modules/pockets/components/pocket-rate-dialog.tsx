@@ -3,7 +3,14 @@
 import { useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/forms/field";
 import { useFormAction } from "@/hooks/use-form-action";
@@ -54,7 +61,12 @@ function RateForm({ pocket, onDone }: { pocket: { id: string; rateEa: number | n
     <form onSubmit={form.submit} className="grid gap-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Nueva tasa" htmlFor="pr-rate" error={form.errors.rateEa}>
-          <RateInput id="pr-rate" autoFocus value={v.rateEa as number | undefined} onChange={(n) => form.set("rateEa", n)} />
+          <RateInput
+            id="pr-rate"
+            autoFocus
+            value={v.rateEa as number | undefined}
+            onChange={(n) => form.set("rateEa", n)}
+          />
         </Field>
         <Field label="Vigente desde" htmlFor="pr-from" error={form.errors.effectiveFrom}>
           <Input

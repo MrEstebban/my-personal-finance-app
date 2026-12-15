@@ -89,7 +89,8 @@ export async function createCdt(userId: string, input: CdtFields) {
 export async function updateCdt(userId: string, input: z.output<typeof updateCdtInput>) {
   await db.$transaction(async (tx) => {
     const current = await assertOwnedCdt(tx, userId, input.id);
-    if (current.cdt.status !== "ACTIVE") throw new UserError("Solo se pueden editar CDTs activos. Revierte la liquidación primero.");
+    if (current.cdt.status !== "ACTIVE")
+      throw new UserError("Solo se pueden editar CDTs activos. Revierte la liquidación primero.");
     const entity = await institutionName(tx, userId, input.institutionId);
 
     const funding = await tx.transaction.findFirst({
@@ -160,7 +161,10 @@ export async function liquidateCdt(userId: string, input: z.output<typeof liquid
           sum +
           (t.accountId === cdt.id
             ? accountDelta(t.type, toNumber(t.amount))
-            : counterpartDelta(toNumber(t.amount), t.counterpartAmount === null ? null : toNumber(t.counterpartAmount))),
+            : counterpartDelta(
+                toNumber(t.amount),
+                t.counterpartAmount === null ? null : toNumber(t.counterpartAmount),
+              )),
         opening,
       ),
     );
@@ -188,9 +192,14 @@ export async function revertCdtLiquidation(userId: string, cdtId: string) {
     const cdt = await assertOwnedCdt(tx, userId, cdtId);
     if (cdt.cdt.status !== "LIQUIDATED" || !cdt.cdt.liquidatedAt) throw new UserError("Este CDT no está liquidado");
     if (cdt.cdt.renewedToId) {
-      const renewed = await tx.account.findFirst({ where: { id: cdt.cdt.renewedToId, userId }, select: { name: true } });
+      const renewed = await tx.account.findFirst({
+        where: { id: cdt.cdt.renewedToId, userId },
+        select: { name: true },
+      });
       if (renewed) {
-        throw new UserError(`Este CDT se renovó en "${renewed.name}". Elimina primero ese CDT para revertir la liquidación.`);
+        throw new UserError(
+          `Este CDT se renovó en "${renewed.name}". Elimina primero ese CDT para revertir la liquidación.`,
+        );
       }
     }
     await tx.transaction.deleteMany({

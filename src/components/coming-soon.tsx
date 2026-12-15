@@ -27,16 +27,16 @@ export function ComingSoon({
     <>
       <PageHeader title={title} description={description} />
       <Card className="items-center gap-4 px-6 py-12 text-center">
-        <span className="bg-accent text-accent-foreground grid size-12 place-items-center rounded-2xl">
+        <span className="grid size-12 place-items-center rounded-2xl bg-accent text-accent-foreground">
           <Icon className="size-6" />
         </span>
         <div className="space-y-1">
           <p className="font-medium">Sección en construcción</p>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm text-muted-foreground">
             Se construye en la <strong>{phase}</strong> del plan de desarrollo. Incluirá:
           </p>
         </div>
-        <ul className="text-muted-foreground max-w-md list-inside list-disc text-left text-sm">
+        <ul className="max-w-md list-inside list-disc text-left text-sm text-muted-foreground">
           {features.map((f) => (
             <li key={f}>{f}</li>
           ))}

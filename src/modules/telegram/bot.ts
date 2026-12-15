@@ -230,7 +230,10 @@ function buildBot(token: string): Bot<BotContext> {
   bot.command("vincular", async (ctx) => {
     const code = ctx.match.trim();
     if (!code) {
-      await ctx.reply("Envíame el código así: <code>/vincular ABCD2345</code>. Lo generas en la app (Configuración → Telegram).", HTML);
+      await ctx.reply(
+        "Envíame el código así: <code>/vincular ABCD2345</code>. Lo generas en la app (Configuración → Telegram).",
+        HTML,
+      );
       return;
     }
     const { displayName } = await consumeLinkCode(code, chatId(ctx), ctx.from?.username ?? null);

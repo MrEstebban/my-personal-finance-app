@@ -6,12 +6,12 @@ import { Button } from "@/components/ui/button";
 export function NotFoundState() {
   return (
     <div className="mx-auto grid max-w-md justify-items-center gap-4 py-16 text-center">
-      <span className="bg-accent text-accent-foreground grid size-12 place-items-center rounded-2xl">
+      <span className="grid size-12 place-items-center rounded-2xl bg-accent text-accent-foreground">
         <SearchX className="size-6" aria-hidden />
       </span>
       <div className="space-y-1">
         <h1 className="text-xl font-semibold">No encontramos esta página</h1>
-        <p className="text-muted-foreground text-sm">
+        <p className="text-sm text-muted-foreground">
           Puede que el enlace esté mal escrito o que lo que buscas (una cajita, un fondo…) se haya eliminado.
         </p>
       </div>

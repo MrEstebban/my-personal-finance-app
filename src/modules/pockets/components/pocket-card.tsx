@@ -86,7 +86,7 @@ export function PocketCard({
               {pocket.name}
             </Link>
           </CardTitle>
-          {subtitle ? <p className="text-muted-foreground mt-1 truncate text-xs">{subtitle}</p> : null}
+          {subtitle ? <p className="mt-1 truncate text-xs text-muted-foreground">{subtitle}</p> : null}
         </div>
         <CardAction className="flex items-center gap-1">
           {pocket.rateEa !== null ? (
@@ -102,8 +102,13 @@ export function PocketCard({
       <CardContent className="grid gap-4">
         <div>
           <Amount value={pocket.balance} currency={pocket.currency} className="text-2xl font-semibold tracking-tight" />
-          <p className="text-muted-foreground mt-0.5 text-xs">
-            ≈ <Amount value={pocket.estimatedBalance} currency={pocket.currency} className="text-foreground font-medium" />{" "}
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            ≈{" "}
+            <Amount
+              value={pocket.estimatedBalance}
+              currency={pocket.currency}
+              className="font-medium text-foreground"
+            />{" "}
             estimado hoy
             {pocket.accruedYield ? (
               <>

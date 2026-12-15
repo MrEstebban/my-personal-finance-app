@@ -32,8 +32,10 @@ export const createPocketInput = z
   })
   .superRefine((v, ctx) => {
     if (v.openingMode !== "transfer") return;
-    if (!v.fundingAccountId) ctx.addIssue({ code: "custom", path: ["fundingAccountId"], message: "Elige la cuenta de origen" });
-    if (!v.fundingAmount) ctx.addIssue({ code: "custom", path: ["fundingAmount"], message: "Escribe el monto a mover" });
+    if (!v.fundingAccountId)
+      ctx.addIssue({ code: "custom", path: ["fundingAccountId"], message: "Elige la cuenta de origen" });
+    if (!v.fundingAmount)
+      ctx.addIssue({ code: "custom", path: ["fundingAmount"], message: "Escribe el monto a mover" });
   });
 export type CreatePocketInput = z.input<typeof createPocketInput>;
 

@@ -35,10 +35,7 @@ export function DecimalInput({
       <Input
         inputMode="decimal"
         autoComplete="off"
-        className={cn(
-          "tabular",
-          suffix ? (suffix.length > 2 ? "pr-16" : "pr-8") : undefined,
-        )}
+        className={cn("tabular", suffix ? (suffix.length > 2 ? "pr-16" : "pr-8") : undefined)}
         value={text}
         onChange={(e) => {
           const cleaned = clean(e.target.value, maxDecimals, allowNegative);
@@ -48,7 +45,7 @@ export function DecimalInput({
         {...rest}
       />
       {suffix ? (
-        <span className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm">
+        <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground">
           {suffix}
         </span>
       ) : null}
@@ -67,11 +64,7 @@ function parse(text: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-function clean(
-  raw: string,
-  maxDecimals: number,
-  allowNegative: boolean,
-): string {
+function clean(raw: string, maxDecimals: number, allowNegative: boolean): string {
   const negative = allowNegative && raw.trim().startsWith("-");
   const [intPart, ...rest] = raw
     .replace(/\./g, ",")

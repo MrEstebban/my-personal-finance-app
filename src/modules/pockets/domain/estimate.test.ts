@@ -98,8 +98,13 @@ describe("estimateAccruedYield", () => {
 
   it("saldo cero o negativo no genera interés", () => {
     const rates = [{ effectiveFrom: "2026-01-01", rateEa: 10 }];
-    expect(estimateAccruedYield({ fromDate: "2026-01-01", startBalance: 0, events: [], rates, until: "2026-06-01" }).accrued).toBe(0);
-    expect(estimateAccruedYield({ fromDate: "2026-01-01", startBalance: -100, events: [], rates, until: "2026-06-01" }).accrued).toBe(0);
+    expect(
+      estimateAccruedYield({ fromDate: "2026-01-01", startBalance: 0, events: [], rates, until: "2026-06-01" }).accrued,
+    ).toBe(0);
+    expect(
+      estimateAccruedYield({ fromDate: "2026-01-01", startBalance: -100, events: [], rates, until: "2026-06-01" })
+        .accrued,
+    ).toBe(0);
   });
 
   it("sin tasa vigente no causa interés; until <= fromDate da 0 días", () => {
@@ -112,7 +117,10 @@ describe("estimateAccruedYield", () => {
     });
     // Solo el 1 de enero tiene tasa
     expect(r.accrued).toBeCloseTo(1_000_000 * dailyRateFromEa(10), 2);
-    expect(estimateAccruedYield({ fromDate: "2026-01-05", startBalance: 1, events: [], rates: [], until: "2026-01-01" }).days).toBe(0);
+    expect(
+      estimateAccruedYield({ fromDate: "2026-01-05", startBalance: 1, events: [], rates: [], until: "2026-01-01" })
+        .days,
+    ).toBe(0);
   });
 });
 

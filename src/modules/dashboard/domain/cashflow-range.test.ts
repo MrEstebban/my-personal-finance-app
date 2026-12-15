@@ -86,9 +86,7 @@ describe("flujo de caja del rango", () => {
         savingsRate: 100,
       },
     ]);
-    expect(r.rows.map((x) => x.cumulative)).toEqual([
-      2_000_000, 1_000_000, 3_000_000,
-    ]);
+    expect(r.rows.map((x) => x.cumulative)).toEqual([2_000_000, 1_000_000, 3_000_000]);
     expect(r.totals).toEqual({
       income: 12_000_000,
       expense: 9_000_000,
@@ -105,12 +103,7 @@ describe("flujo de caja del rango", () => {
 });
 
 describe("top de gastos", () => {
-  const row = (
-    id: string,
-    amount: number,
-    currency: "COP" | "USD",
-    date: string,
-  ): ExpenseRow => ({
+  const row = (id: string, amount: number, currency: "COP" | "USD", date: string): ExpenseRow => ({
     id,
     date,
     amount,
@@ -140,12 +133,7 @@ describe("top de gastos", () => {
   });
 
   it("USD sin TRM se omite y se avisa", () => {
-    const r = rankTopExpenses(
-      [row("b", 100, "USD", "2026-11-10")],
-      [],
-      "2026-12-15",
-      0,
-    );
+    const r = rankTopExpenses([row("b", 100, "USD", "2026-11-10")], [], "2026-12-15", 0);
     expect(r).toEqual({ items: [], missingRate: true });
   });
 });

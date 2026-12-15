@@ -96,7 +96,12 @@ export async function listCdts(userId: string): Promise<CdtSummary[]> {
   const liquidatedIds = accounts.filter((a) => a.cdt?.status === "LIQUIDATED").map((a) => a.id);
   const liquidationTxs = liquidatedIds.length
     ? await db.transaction.findMany({
-        where: { userId, accountId: { in: liquidatedIds }, source: "SYSTEM", type: { in: ["YIELD", "TAX", "TRANSFER"] } },
+        where: {
+          userId,
+          accountId: { in: liquidatedIds },
+          source: "SYSTEM",
+          type: { in: ["YIELD", "TAX", "TRANSFER"] },
+        },
         select: {
           accountId: true,
           type: true,
@@ -151,7 +156,8 @@ export async function listCdts(userId: string): Promise<CdtSummary[]> {
       balance: round2(opening + (deltas.get(a.id) ?? 0)),
       liquidatedAt,
       liquidation,
-      renewedTo: c.renewedToId && names.has(c.renewedToId) ? { id: c.renewedToId, name: names.get(c.renewedToId)! } : null,
+      renewedTo:
+        c.renewedToId && names.has(c.renewedToId) ? { id: c.renewedToId, name: names.get(c.renewedToId)! } : null,
     };
   });
 

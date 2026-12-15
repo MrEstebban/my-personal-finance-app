@@ -5,7 +5,14 @@ import { CheckCircle2, Copy, KeyRound, Loader2, ShieldCheck, ShieldOff } from "l
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Field } from "@/components/forms/field";
@@ -29,10 +36,12 @@ export function TwoFactorSettings({ enabled, recoveryCodesLeft }: { enabled: boo
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <Badge className="bg-income/10 text-income border-transparent">
+        <Badge className="border-transparent bg-income/10 text-income">
           <ShieldCheck /> Activa
         </Badge>
-        <span className="text-muted-foreground text-sm">Códigos de recuperación disponibles: {recoveryCodesLeft} de 10</span>
+        <span className="text-sm text-muted-foreground">
+          Códigos de recuperación disponibles: {recoveryCodesLeft} de 10
+        </span>
       </div>
       <div className="flex flex-wrap gap-2">
         <PasswordAndCodeDialog
@@ -69,17 +78,21 @@ function EnableTwoFactor({ onEnabled }: { onEnabled: (recoveryCodes: string[]) =
   if (step === "scan" && setup) {
     return (
       <div className="grid max-w-lg gap-4">
-        <ol className="text-muted-foreground list-decimal space-y-1 pl-5 text-sm">
+        <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
           <li>Abre Google Authenticator (o Authy, 1Password…) y toca “+” → “Escanear código QR”.</li>
           <li>Escanea este código. Si no puedes, ingresa la clave manualmente.</li>
           <li>Escribe el código de 6 dígitos que aparece en la app.</li>
         </ol>
         <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-start">
           {/* eslint-disable-next-line @next/next/no-img-element -- data URL generada en el servidor */}
-          <img src={setup.qr} alt="Código QR para Google Authenticator" className="size-44 rounded-lg border bg-white p-1" />
+          <img
+            src={setup.qr}
+            alt="Código QR para Google Authenticator"
+            className="size-44 rounded-lg border bg-white p-1"
+          />
           <div className="grid gap-2 text-sm">
             <span className="text-muted-foreground">Clave manual:</span>
-            <code className="bg-muted rounded px-2 py-1 font-mono text-xs break-all">{setup.secret}</code>
+            <code className="rounded bg-muted px-2 py-1 font-mono text-xs break-all">{setup.secret}</code>
           </div>
         </div>
         <InputOTP maxLength={6} value={code} onChange={setCode} inputMode="numeric" aria-label="Código de verificación">
@@ -118,9 +131,9 @@ function EnableTwoFactor({ onEnabled }: { onEnabled: (recoveryCodes: string[]) =
 
   return (
     <div className="grid gap-3">
-      <p className="text-muted-foreground max-w-xl text-sm">
-        Además de tu contraseña, te pediremos un código que cambia cada 30 segundos en tu celular. Si alguien descubre tu
-        contraseña, igual no podrá entrar.
+      <p className="max-w-xl text-sm text-muted-foreground">
+        Además de tu contraseña, te pediremos un código que cambia cada 30 segundos en tu celular. Si alguien descubre
+        tu contraseña, igual no podrá entrar.
       </p>
       <Button
         className="w-fit"
@@ -145,13 +158,13 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
   return (
     <div className="grid max-w-lg gap-3">
       <p className="flex items-center gap-2 font-medium">
-        <CheckCircle2 className="text-income size-5" /> Guarda tus códigos de recuperación
+        <CheckCircle2 className="size-5 text-income" /> Guarda tus códigos de recuperación
       </p>
-      <p className="text-muted-foreground text-sm">
-        Si pierdes el celular, cada código te deja entrar una vez. Guárdalos en un lugar seguro (gestor de contraseñas). No
-        se volverán a mostrar.
+      <p className="text-sm text-muted-foreground">
+        Si pierdes el celular, cada código te deja entrar una vez. Guárdalos en un lugar seguro (gestor de contraseñas).
+        No se volverán a mostrar.
       </p>
-      <div className="bg-muted grid grid-cols-2 gap-2 rounded-lg p-4 font-mono text-sm">
+      <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted p-4 font-mono text-sm">
         {codes.map((c) => (
           <span key={c}>{c}</span>
         ))}

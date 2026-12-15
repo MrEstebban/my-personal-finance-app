@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  buildCashflow,
-  rankCategoryExpenses,
-  savingsRate,
-  type FlowRow,
-} from "./cashflow";
+import { buildCashflow, rankCategoryExpenses, savingsRate, type FlowRow } from "./cashflow";
 
 describe("tasa de ahorro", () => {
   it("porcentaje del ingreso que no se gastó, con un decimal", () => {
@@ -57,25 +52,14 @@ describe("flujo de caja mensual", () => {
       { month: "2026-10", type: "EXPENSE", currency: "USD", total: 50 },
       { month: "2026-10", type: "EXPENSE", currency: "COP", total: 200_000 },
     ];
-    const r = buildCashflow(
-      rows,
-      months,
-      [{ date: "2026-11-01", rate: 4_000 }],
-      "2026-12-14",
-    );
+    const r = buildCashflow(rows, months, [{ date: "2026-11-01", rate: 4_000 }], "2026-12-14");
     expect(r.missingRate).toBe(true);
     expect(r.months[0].expense).toBe(200_000);
   });
 
   it("ignora filas fuera del rango pedido", () => {
-    const rows: FlowRow[] = [
-      { month: "2026-01", type: "INCOME", currency: "COP", total: 5 },
-    ];
-    expect(
-      buildCashflow(rows, months, [], "2026-12-14").months.every(
-        (m) => m.income === 0,
-      ),
-    ).toBe(true);
+    const rows: FlowRow[] = [{ month: "2026-01", type: "INCOME", currency: "COP", total: 5 }];
+    expect(buildCashflow(rows, months, [], "2026-12-14").months.every((m) => m.income === 0)).toBe(true);
   });
 });
 

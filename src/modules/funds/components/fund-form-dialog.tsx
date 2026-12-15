@@ -3,7 +3,14 @@
 import { useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -48,7 +55,8 @@ export function FundFormDialog({
         <DialogHeader>
           <DialogTitle>{initial ? "Editar fondo" : "Nuevo fondo de inversión"}</DialogTitle>
           <DialogDescription>
-            Los datos están en el extracto o en la ficha técnica del fondo (perfil de riesgo y comisión de administración).
+            Los datos están en el extracto o en la ficha técnica del fondo (perfil de riesgo y comisión de
+            administración).
           </DialogDescription>
         </DialogHeader>
         {open ? (

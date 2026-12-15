@@ -31,7 +31,7 @@ export function QuickAdd({
         type="button"
         aria-label="Registrar movimiento"
         onClick={() => setOpen(true)}
-        className="bg-primary text-primary-foreground fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] z-40 grid size-14 place-items-center rounded-full shadow-lg shadow-primary/30 lg:hidden"
+        className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] z-40 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 lg:hidden"
       >
         <Plus className="size-6" />
       </button>
@@ -49,7 +49,7 @@ export function QuickAdd({
               onDone={() => setOpen(false)}
             />
           ) : (
-            <p className="text-muted-foreground text-sm">
+            <p className="text-sm text-muted-foreground">
               Primero crea una cuenta en la sección <strong>Cuentas</strong>.
             </p>
           )}

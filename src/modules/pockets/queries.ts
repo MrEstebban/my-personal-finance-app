@@ -53,7 +53,14 @@ async function loadPockets(userId: string, where: Prisma.AccountWhereInput, toda
   const ids = accounts.map((a) => a.id);
   const txs = await db.transaction.findMany({
     where: { userId, OR: [{ accountId: { in: ids } }, { counterpartAccountId: { in: ids } }] },
-    select: { date: true, type: true, amount: true, accountId: true, counterpartAccountId: true, counterpartAmount: true },
+    select: {
+      date: true,
+      type: true,
+      amount: true,
+      accountId: true,
+      counterpartAccountId: true,
+      counterpartAmount: true,
+    },
     orderBy: { date: "asc" },
   });
 
@@ -110,7 +117,10 @@ async function loadPockets(userId: string, where: Prisma.AccountWhereInput, toda
   });
 }
 
-export async function listPockets(userId: string, options: { includeArchived?: boolean } = {}): Promise<PocketSummary[]> {
+export async function listPockets(
+  userId: string,
+  options: { includeArchived?: boolean } = {},
+): Promise<PocketSummary[]> {
   const rows = await loadPockets(userId, options.includeArchived ? {} : { archived: false }, todayIso());
   return rows.map((r) => r.summary);
 }

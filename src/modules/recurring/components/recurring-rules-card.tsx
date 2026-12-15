@@ -2,25 +2,17 @@ import { CalendarClock, Pencil, Plus, Repeat } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Amount } from "@/components/amount";
-import type {
-  AccountChoice,
-  CategoryChoice,
-} from "@/components/forms/entity-selects";
+import type { AccountChoice, CategoryChoice } from "@/components/forms/entity-selects";
 import { formatDate } from "@/lib/dates";
 import { FREQUENCY_LABELS } from "../domain/schedule";
 import type { RecurringRuleSummary } from "../queries";
-import {
-  DeleteRecurringButton,
-  RunRecurringNowButton,
-  ToggleRecurringButton,
-} from "./recurring-actions";
+import { DeleteRecurringButton, RunRecurringNowButton, ToggleRecurringButton } from "./recurring-actions";
 import { RecurringRuleDialog } from "./recurring-rule-dialog";
 
 function StatusBadge({ rule }: { rule: RecurringRuleSummary }) {
   if (rule.active) return null;
   if (rule.finished) return <Badge variant="secondary">Terminado</Badge>;
-  if (rule.account.archived)
-    return <Badge variant="secondary">En pausa · cuenta archivada</Badge>;
+  if (rule.account.archived) return <Badge variant="secondary">En pausa · cuenta archivada</Badge>;
   return <Badge variant="secondary">En pausa</Badge>;
 }
 
@@ -51,7 +43,7 @@ export function RecurringRulesCard({
         />
         {rules.some((r) => r.active) ? <RunRecurringNowButton /> : null}
         {!accounts.length ? (
-          <p className="text-muted-foreground text-xs">
+          <p className="text-xs text-muted-foreground">
             Crea primero una cuenta de banco, billetera, efectivo o una cajita.
           </p>
         ) : null}
@@ -60,12 +52,9 @@ export function RecurringRulesCard({
       {rules.length ? (
         <ul className="divide-y">
           {rules.map((r) => (
-            <li
-              key={r.id}
-              className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center"
-            >
+            <li key={r.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center">
               <div className="flex min-w-0 flex-1 items-start gap-3">
-                <span className="bg-accent text-accent-foreground mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg">
+                <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
                   <Repeat className="size-4" aria-hidden />
                 </span>
                 <div className="min-w-0">
@@ -73,27 +62,20 @@ export function RecurringRulesCard({
                     <span className="truncate">{r.name}</span>
                     <StatusBadge rule={r} />
                   </p>
-                  <p className="text-muted-foreground text-xs">
-                    {r.type === "INCOME" ? "Ingreso" : "Gasto"} ·{" "}
-                    {FREQUENCY_LABELS[r.frequency]} · {r.account.name}
+                  <p className="text-xs text-muted-foreground">
+                    {r.type === "INCOME" ? "Ingreso" : "Gasto"} · {FREQUENCY_LABELS[r.frequency]} · {r.account.name}
                     {r.category ? ` · ${r.category.name}` : ""}
                     {r.endDate ? ` · hasta el ${formatDate(r.endDate)}` : ""}
                   </p>
                   {r.upcoming.length ? (
-                    <p className="text-muted-foreground flex items-center gap-1 text-xs">
-                      <CalendarClock className="size-3" aria-hidden /> Próximas:{" "}
-                      {r.upcoming.map(formatDate).join(", ")}
+                    <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <CalendarClock className="size-3" aria-hidden /> Próximas: {r.upcoming.map(formatDate).join(", ")}
                     </p>
                   ) : null}
                   {r.generatedCount ? (
-                    <p className="text-muted-foreground text-xs">
-                      {r.generatedCount}{" "}
-                      {r.generatedCount === 1
-                        ? "movimiento creado"
-                        : "movimientos creados"}
-                      {r.lastGenerated
-                        ? ` · el último el ${formatDate(r.lastGenerated)}`
-                        : ""}
+                    <p className="text-xs text-muted-foreground">
+                      {r.generatedCount} {r.generatedCount === 1 ? "movimiento creado" : "movimientos creados"}
+                      {r.lastGenerated ? ` · el último el ${formatDate(r.lastGenerated)}` : ""}
                     </p>
                   ) : null}
                 </div>
@@ -120,32 +102,21 @@ export function RecurringRulesCard({
                     endDate: r.endDate,
                   }}
                   trigger={
-                    <Button
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label={`Editar ${r.name}`}
-                      title="Editar"
-                    >
+                    <Button size="icon-sm" variant="ghost" aria-label={`Editar ${r.name}`} title="Editar">
                       <Pencil />
                     </Button>
                   }
                 />
-                {r.finished ? null : (
-                  <ToggleRecurringButton
-                    id={r.id}
-                    name={r.name}
-                    active={r.active}
-                  />
-                )}
+                {r.finished ? null : <ToggleRecurringButton id={r.id} name={r.name} active={r.active} />}
                 <DeleteRecurringButton id={r.id} name={r.name} />
               </div>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-muted-foreground text-sm">
-          Aún no tienes recurrentes. Crea tu salario, el arriendo o tus
-          suscripciones para no tener que registrarlos cada mes.
+        <p className="text-sm text-muted-foreground">
+          Aún no tienes recurrentes. Crea tu salario, el arriendo o tus suscripciones para no tener que registrarlos
+          cada mes.
         </p>
       )}
     </div>

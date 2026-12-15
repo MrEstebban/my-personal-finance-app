@@ -51,10 +51,7 @@ describe("CDT", () => {
     expect(p?.periods).toBe(6);
     expect(p?.periodDays).toBe(30);
     // 12.000.000 × (1,12^(30/365) − 1) ≈ 93.611
-    expect(p?.grossPerPeriod).toBeCloseTo(
-      12_000_000 * (Math.pow(1.12, 30 / 365) - 1),
-      1,
-    );
+    expect(p?.grossPerPeriod).toBeCloseTo(12_000_000 * (Math.pow(1.12, 30 / 365) - 1), 1);
     expect(p?.netPerPeriod).toBeCloseTo(p!.grossPerPeriod * 0.96, 1);
     expect(periodicInterest(1, 1, 360, "QUARTERLY")?.periods).toBe(4);
     expect(periodicInterest(1, 1, 360, "SEMIANNUAL")?.periods).toBe(2);
@@ -73,16 +70,15 @@ describe("CDT", () => {
   });
 
   it("interés causado y avance del plazo", () => {
-    expect(
-      accruedInterestToDate(10_000_000, 12, "2026-01-01", 90, "2025-12-01"),
-    ).toBe(0);
-    expect(
-      accruedInterestToDate(10_000_000, 12, "2026-01-01", 90, "2026-01-31"),
-    ).toBeCloseTo(10_000_000 * (Math.pow(1.12, 30 / 365) - 1), 1);
+    expect(accruedInterestToDate(10_000_000, 12, "2026-01-01", 90, "2025-12-01")).toBe(0);
+    expect(accruedInterestToDate(10_000_000, 12, "2026-01-01", 90, "2026-01-31")).toBeCloseTo(
+      10_000_000 * (Math.pow(1.12, 30 / 365) - 1),
+      1,
+    );
     // con tope en el vencimiento
-    expect(
-      accruedInterestToDate(10_000_000, 12, "2026-01-01", 90, "2027-01-01"),
-    ).toBe(grossInterest(10_000_000, 12, 90));
+    expect(accruedInterestToDate(10_000_000, 12, "2026-01-01", 90, "2027-01-01")).toBe(
+      grossInterest(10_000_000, 12, 90),
+    );
     expect(elapsedPct("2026-01-01", 90, "2026-01-31")).toBeCloseTo(33.3, 1);
     expect(elapsedPct("2026-01-01", 90, "2027-01-01")).toBe(100);
   });
@@ -91,15 +87,11 @@ describe("CDT", () => {
     expect(cdtStatus("2026-03-01", "2026-03-02", "ACTIVE")).toBe("ACTIVE");
     expect(cdtStatus("2026-03-02", "2026-03-02", "ACTIVE")).toBe("MATURED");
     expect(cdtStatus("2026-04-01", "2026-03-02", "ACTIVE")).toBe("MATURED");
-    expect(cdtStatus("2026-04-01", "2026-03-02", "LIQUIDATED")).toBe(
-      "LIQUIDATED",
-    );
+    expect(cdtStatus("2026-04-01", "2026-03-02", "LIQUIDATED")).toBe("LIQUIDATED");
   });
 
   it("nombre por defecto", () => {
-    expect(defaultCdtName("Bancolombia", 180)).toBe(
-      "CDT Bancolombia · 180 días",
-    );
+    expect(defaultCdtName("Bancolombia", 180)).toBe("CDT Bancolombia · 180 días");
     expect(defaultCdtName(null, 90)).toBe("CDT · 90 días");
   });
 
@@ -122,11 +114,7 @@ describe("CDT", () => {
       withholding: 11_335,
     });
     const early = suggestedLiquidation(terms, "2026-02-15");
-    expect(early.gross).toBe(
-      Math.round(
-        accruedInterestToDate(10_000_000, 12, "2026-01-01", 90, "2026-02-15"),
-      ),
-    );
+    expect(early.gross).toBe(Math.round(accruedInterestToDate(10_000_000, 12, "2026-01-01", 90, "2026-02-15")));
     expect(early.gross).toBeLessThan(283_382);
     expect(suggestedLiquidation(terms, "2025-12-31")).toEqual({
       gross: 0,

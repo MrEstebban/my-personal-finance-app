@@ -20,7 +20,7 @@ export function MobileNav() {
   return (
     <nav
       aria-label="Principal"
-      className="bg-card/95 fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
     >
       <div className="grid grid-cols-4">
         {primary.map((item) => {
@@ -32,7 +32,7 @@ export function MobileNav() {
               aria-current={active ? "page" : undefined}
               className={cn(
                 "flex flex-col items-center gap-1 py-2.5 text-[11px]",
-                active ? "text-primary font-medium" : "text-muted-foreground",
+                active ? "font-medium text-primary" : "text-muted-foreground",
               )}
             >
               <item.icon className="size-5" />
@@ -41,7 +41,7 @@ export function MobileNav() {
           );
         })}
         <Sheet open={open} onOpenChange={setOpen}>
-          <SheetTrigger className="text-muted-foreground flex flex-col items-center gap-1 py-2.5 text-[11px]">
+          <SheetTrigger className="flex flex-col items-center gap-1 py-2.5 text-[11px] text-muted-foreground">
             <Menu className="size-5" />
             Más
           </SheetTrigger>
@@ -58,7 +58,7 @@ export function MobileNav() {
                   aria-current={isActive(pathname, item.href) ? "page" : undefined}
                   className={cn(
                     "flex flex-col items-center gap-1.5 rounded-xl border p-3 text-xs",
-                    isActive(pathname, item.href) && "border-primary text-accent-foreground bg-accent",
+                    isActive(pathname, item.href) && "border-primary bg-accent text-accent-foreground",
                   )}
                 >
                   <item.icon className="size-5" />

@@ -13,10 +13,7 @@ import {
   getProductYields,
   hasDashboardData,
 } from "@/modules/dashboard/queries";
-import {
-  parseMonthRange,
-  rangePresets,
-} from "@/modules/dashboard/domain/cashflow-range";
+import { parseMonthRange, rangePresets } from "@/modules/dashboard/domain/cashflow-range";
 import {
   CashflowSection,
   RangeFilter,
@@ -47,14 +44,11 @@ const SECTIONS = [
  * por categoría entre períodos y rentabilidad de cajitas, CDTs y fondos. Todos
  * los filtros viven en la URL y cada sección conserva los de las demás.
  */
-export default async function DashboardsPage({
-  searchParams,
-}: PageProps<"/tableros">) {
+export default async function DashboardsPage({ searchParams }: PageProps<"/tableros">) {
   const user = await requireUser();
   const today = todayIso();
   const raw = await searchParams;
-  const one = (key: string) =>
-    typeof raw[key] === "string" ? (raw[key] as string) : undefined;
+  const one = (key: string) => (typeof raw[key] === "string" ? (raw[key] as string) : undefined);
   const params = parseComparisonParams(raw, today);
   const range = parseMonthRange(one("desde"), one("hasta"), monthKey(today));
 
@@ -110,18 +104,9 @@ export default async function DashboardsPage({
     <>
       {header}
 
-      <nav
-        aria-label="Secciones de la página"
-        className="-mt-2 mb-5 flex gap-2 overflow-x-auto pb-1"
-      >
+      <nav aria-label="Secciones de la página" className="-mt-2 mb-5 flex gap-2 overflow-x-auto pb-1">
         {SECTIONS.map((s) => (
-          <Button
-            key={s.id}
-            asChild
-            size="sm"
-            variant="ghost"
-            className="shrink-0"
-          >
+          <Button key={s.id} asChild size="sm" variant="ghost" className="shrink-0">
             <a href={`#${s.id}`}>{s.label}</a>
           </Button>
         ))}

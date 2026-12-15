@@ -10,7 +10,10 @@ export const RISK_PROFILE_LABELS: Record<RiskProfileValue, string> = {
   AGGRESSIVE: "Agresivo",
 };
 
-const feePct = z.coerce.number({ error: "Comisión inválida" }).min(0, "No puede ser negativa").max(20, "Revisa la comisión");
+const feePct = z.coerce
+  .number({ error: "Comisión inválida" })
+  .min(0, "No puede ser negativa")
+  .max(20, "Revisa la comisión");
 
 const fundFields = {
   name: z.string().trim().min(1, "Ponle un nombre").max(80),
@@ -37,7 +40,8 @@ export const fundInput = z
   })
   .superRefine((v, ctx) => {
     if (v.openingMode !== "transfer") return;
-    if (!v.fundingAccountId) ctx.addIssue({ code: "custom", path: ["fundingAccountId"], message: "Elige la cuenta de origen" });
+    if (!v.fundingAccountId)
+      ctx.addIssue({ code: "custom", path: ["fundingAccountId"], message: "Elige la cuenta de origen" });
     if (!v.fundingAmount) ctx.addIssue({ code: "custom", path: ["fundingAmount"], message: "Escribe el monto" });
   });
 export type FundInput = z.input<typeof fundInput>;

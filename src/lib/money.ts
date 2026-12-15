@@ -65,7 +65,10 @@ export function formatNumber(value: number, maxDigits = 2): string {
  * Devuelve null si no es un monto válido.
  */
 export function parseAmountText(input: string): number | null {
-  let text = input.trim().toLowerCase().replace(/\$|cop|usd|\s+/g, "");
+  let text = input
+    .trim()
+    .toLowerCase()
+    .replace(/\$|cop|usd|\s+/g, "");
   if (!text) return null;
 
   let multiplier = 1;

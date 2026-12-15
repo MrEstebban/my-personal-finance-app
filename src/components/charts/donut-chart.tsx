@@ -54,7 +54,7 @@ export function DonutChart({
         </ResponsiveContainer>
         {centerValue ? (
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-            {centerLabel ? <span className="text-muted-foreground text-xs">{centerLabel}</span> : null}
+            {centerLabel ? <span className="text-xs text-muted-foreground">{centerLabel}</span> : null}
             <span className="text-base font-semibold">{centerValue}</span>
           </div>
         ) : null}
@@ -65,7 +65,7 @@ export function DonutChart({
             <span className="size-2.5 shrink-0 rounded-sm" style={{ backgroundColor: d.color }} />
             <span className="min-w-0 flex-1 truncate">{d.name}</span>
             <span className="tabular font-medium">{formatMoney(d.value)}</span>
-            <span className="tabular text-muted-foreground w-14 text-right text-xs">
+            <span className="tabular w-14 text-right text-xs text-muted-foreground">
               {total ? formatPct((d.value / total) * 100, 1) : "—"}
             </span>
           </li>

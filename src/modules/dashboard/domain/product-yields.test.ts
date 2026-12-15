@@ -1,13 +1,7 @@
 import { describe, expect, it } from "vitest";
-import {
-  summarizeProductYields,
-  weightedRate,
-  type ProductYield,
-} from "./product-yields";
+import { summarizeProductYields, weightedRate, type ProductYield } from "./product-yields";
 
-const p = (
-  over: Partial<ProductYield> & Pick<ProductYield, "id" | "kind">,
-): ProductYield => ({
+const p = (over: Partial<ProductYield> & Pick<ProductYield, "id" | "kind">): ProductYield => ({
   name: over.id,
   institution: null,
   active: true,
@@ -81,13 +75,7 @@ describe("rentabilidad por producto", () => {
   const r = summarizeProductYields(products);
 
   it("activos de mayor a menor E.A. (sin tasa al final) y cerrados aparte", () => {
-    expect(r.active.map((x) => x.id)).toEqual([
-      "cdt1",
-      "viaje",
-      "emerg",
-      "fic",
-      "fic-nuevo",
-    ]);
+    expect(r.active.map((x) => x.id)).toEqual(["cdt1", "viaje", "emerg", "fic", "fic-nuevo"]);
     expect(r.closed.map((x) => x.id)).toEqual(["cdt-viejo"]);
   });
 

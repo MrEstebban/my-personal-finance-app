@@ -8,14 +8,7 @@ import { fail, UserError, type ActionResult } from "@/lib/action-result";
 import { hashPassword, verifyPassword } from "./password";
 import { changePasswordInput, passwordAndCodeInput, totpCodeInput } from "./schemas";
 import { isLoginBlocked, recordLoginAttempt } from "./rate-limit";
-import {
-  clearPreAuth,
-  clientIp,
-  createSession,
-  destroyCurrentSession,
-  getPreAuthUserId,
-  setPreAuth,
-} from "./session";
+import { clearPreAuth, clientIp, createSession, destroyCurrentSession, getPreAuthUserId, setPreAuth } from "./session";
 import { generateRecoveryCodes, hashRecoveryCode, newTotpSecret, totpQrDataUrl, verifyTotp } from "./totp";
 
 const BLOCKED_MSG = "Demasiados intentos fallidos. Espera 15 minutos e intenta de nuevo.";
@@ -106,21 +99,18 @@ export async function logoutAction(): Promise<void> {
 
 // ───────────── Contraseña ─────────────
 
-export const changePasswordAction = authedAction(
-  changePasswordInput,
-  async (input, user) => {
-    const record = await db.user.findUniqueOrThrow({ where: { id: user.id } });
-    if (!(await verifyPassword(input.currentPassword, record.passwordHash))) {
-      throw new UserError("La contraseña actual no es correcta");
-    }
-    await db.user.update({
-      where: { id: user.id },
-      data: { passwordHash: await hashPassword(input.newPassword) },
-    });
-    // Cierra las demás sesiones por seguridad.
-    await db.session.deleteMany({ where: { userId: user.id, id: { not: user.sessionId } } });
-  },
-);
+export const changePasswordAction = authedAction(changePasswordInput, async (input, user) => {
+  const record = await db.user.findUniqueOrThrow({ where: { id: user.id } });
+  if (!(await verifyPassword(input.currentPassword, record.passwordHash))) {
+    throw new UserError("La contraseña actual no es correcta");
+  }
+  await db.user.update({
+    where: { id: user.id },
+    data: { passwordHash: await hashPassword(input.newPassword) },
+  });
+  // Cierra las demás sesiones por seguridad.
+  await db.session.deleteMany({ where: { userId: user.id, id: { not: user.sessionId } } });
+});
 
 // ───────────── 2FA (TOTP) ─────────────
 
@@ -131,23 +121,20 @@ export const startTotpSetupAction = authedAction(z.object({}), async (_input, us
   return { secret, qr: await totpQrDataUrl(secret, user.username) };
 });
 
-export const confirmTotpSetupAction = authedAction(
-  totpCodeInput,
-  async ({ code }, user) => {
-    const record = await db.user.findUniqueOrThrow({ where: { id: user.id } });
-    if (!record.totpSecretEnc) throw new UserError("Primero genera el código QR");
-    const step = await verifyTotp(record.totpSecretEnc, code, null);
-    if (step === null) throw new UserError("Código inválido. Revisa la hora de tu celular e intenta de nuevo.");
+export const confirmTotpSetupAction = authedAction(totpCodeInput, async ({ code }, user) => {
+  const record = await db.user.findUniqueOrThrow({ where: { id: user.id } });
+  if (!record.totpSecretEnc) throw new UserError("Primero genera el código QR");
+  const step = await verifyTotp(record.totpSecretEnc, code, null);
+  if (step === null) throw new UserError("Código inválido. Revisa la hora de tu celular e intenta de nuevo.");
 
-    const { plain, hashes } = generateRecoveryCodes();
-    await db.$transaction([
-      db.user.update({ where: { id: user.id }, data: { totpEnabled: true, totpLastStep: step } }),
-      db.recoveryCode.deleteMany({ where: { userId: user.id } }),
-      db.recoveryCode.createMany({ data: hashes.map((codeHash) => ({ userId: user.id, codeHash })) }),
-    ]);
-    return { recoveryCodes: plain };
-  },
-);
+  const { plain, hashes } = generateRecoveryCodes();
+  await db.$transaction([
+    db.user.update({ where: { id: user.id }, data: { totpEnabled: true, totpLastStep: step } }),
+    db.recoveryCode.deleteMany({ where: { userId: user.id } }),
+    db.recoveryCode.createMany({ data: hashes.map((codeHash) => ({ userId: user.id, codeHash })) }),
+  ]);
+  return { recoveryCodes: plain };
+});
 
 async function assertPasswordAndCode(userId: string, password: string, code: string) {
   const record = await db.user.findUniqueOrThrow({ where: { id: userId } });

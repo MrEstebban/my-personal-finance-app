@@ -38,7 +38,10 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/mov
 
   return (
     <>
-      <PageHeader title="Movimientos" description="Historial general de todas tus cuentas, cajitas, CDTs, fondos e inversiones." />
+      <PageHeader
+        title="Movimientos"
+        description="Historial general de todas tus cuentas, cajitas, CDTs, fondos e inversiones."
+      />
 
       <Card className="mb-4">
         <CardContent>
@@ -54,15 +57,21 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/mov
         <Summary label="Movimientos" value={<span className="tabular">{result.total.toLocaleString("es-CO")}</span>} />
         <Summary label="Ingresos" value={<Amount value={result.totals.income} signed />} />
         <Summary label="Gastos" value={<Amount value={-result.totals.expense} signed />} />
-        <Summary label="Neto (ingresos − gastos)" value={<Amount value={result.totals.income - result.totals.expense} signed />} />
+        <Summary
+          label="Neto (ingresos − gastos)"
+          value={<Amount value={result.totals.income - result.totals.expense} signed />}
+        />
       </div>
       {result.totals.missingRate ? (
-        <p role="status" className="bg-accent text-accent-foreground -mt-2 mb-4 flex items-start gap-2 rounded-lg px-3 py-2 text-xs">
+        <p
+          role="status"
+          className="-mt-2 mb-4 flex items-start gap-2 rounded-lg bg-accent px-3 py-2 text-xs text-accent-foreground"
+        >
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           Hay movimientos en USD de meses sin TRM registrada: no se incluyen en los totales.
         </p>
       ) : result.totals.convertedUsd ? (
-        <p className="text-muted-foreground -mt-2 mb-4 text-xs">
+        <p className="-mt-2 mb-4 text-xs text-muted-foreground">
           Totales en pesos: los montos en USD se convierten con la TRM al cierre de cada mes.
         </p>
       ) : null}
@@ -86,7 +95,7 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/mov
           <PageLink href={filters.page > 1 ? pageHref(filters.page - 1) : null}>
             <ChevronLeft /> Anterior
           </PageLink>
-          <span className="text-muted-foreground text-sm">
+          <span className="text-sm text-muted-foreground">
             Página {Math.min(filters.page, result.pageCount)} de {result.pageCount}
           </span>
           <PageLink href={filters.page < result.pageCount ? pageHref(filters.page + 1) : null}>
@@ -117,7 +126,7 @@ function PageLink({ href, children }: { href: string | null; children: React.Rea
 function Summary({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <Card size="sm" className="gap-1 px-4 py-3">
-      <p className="text-muted-foreground text-xs">{label}</p>
+      <p className="text-xs text-muted-foreground">{label}</p>
       <p className="font-semibold">{value}</p>
     </Card>
   );

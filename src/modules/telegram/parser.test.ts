@@ -24,7 +24,13 @@ describe("parseEntry", () => {
 
   it("abreviatura, k, categoría y cuenta", () => {
     const e = entry("g 25k almuerzo #comida @nequi");
-    expect(e).toMatchObject({ type: "EXPENSE", amount: 25000, categoryHint: "comida", accountHint: "nequi", note: "almuerzo" });
+    expect(e).toMatchObject({
+      type: "EXPENSE",
+      amount: 25000,
+      categoryHint: "comida",
+      accountHint: "nequi",
+      note: "almuerzo",
+    });
   });
 
   it("ingreso con puntos de miles", () => {

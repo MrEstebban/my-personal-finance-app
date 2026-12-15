@@ -1,19 +1,6 @@
-import {
-  addMonths,
-  lastMonths,
-  minDate,
-  monthKey,
-  monthRange,
-  type IsoDate,
-  type MonthKey,
-} from "@/lib/dates";
+import { addMonths, lastMonths, minDate, monthKey, monthRange, type IsoDate, type MonthKey } from "@/lib/dates";
 import { round2, type CurrencyCode } from "@/lib/money";
-import {
-  conversionDate,
-  rateAsOf,
-  toCop,
-  type Rate,
-} from "@/modules/fx/domain/convert";
+import { conversionDate, rateAsOf, toCop, type Rate } from "@/modules/fx/domain/convert";
 import { savingsRate, type MonthlyFlow } from "./cashflow";
 
 /** Rango de meses de los tableros de flujo de caja y top de gastos. */
@@ -70,8 +57,7 @@ export function parseMonthRange(
   hasta: string | undefined,
   currentMonth: MonthKey,
 ): { from: MonthKey; to: MonthKey; months: MonthKey[] } {
-  const valid = (m: string | undefined) =>
-    m && MONTH_RE.test(m) && m >= "2000-01" ? m : undefined;
+  const valid = (m: string | undefined) => (m && MONTH_RE.test(m) && m >= "2000-01" ? m : undefined);
   let from = valid(desde) ?? addMonths(currentMonth, -11);
   let to = valid(hasta) ?? currentMonth;
   if (from > to) [from, to] = [to, from];
@@ -89,11 +75,7 @@ export function monthsBetween(from: MonthKey, to: MonthKey): number {
 }
 
 /** Primer y último día del rango (el último, sin pasar de hoy). */
-export function rangeDates(
-  from: MonthKey,
-  to: MonthKey,
-  today: IsoDate,
-): { from: IsoDate; to: IsoDate } {
+export function rangeDates(from: MonthKey, to: MonthKey, today: IsoDate): { from: IsoDate; to: IsoDate } {
   return { from: `${from}-01`, to: minDate(monthRange(to).to, today) };
 }
 
@@ -165,11 +147,7 @@ export function rankTopExpenses(
   let missingRate = false;
   const converted: TopExpense[] = [];
   for (const r of rows) {
-    const cop = toCop(
-      r.amount,
-      r.currency,
-      rateAsOf(rates, conversionDate(monthKey(r.date), today)),
-    );
+    const cop = toCop(r.amount, r.currency, rateAsOf(rates, conversionDate(monthKey(r.date), today)));
     if (cop === null) {
       missingRate = true;
       continue;
@@ -177,12 +155,9 @@ export function rankTopExpenses(
     converted.push({
       ...r,
       amountCop: cop,
-      share:
-        totalExpense > 0 ? Math.round((cop / totalExpense) * 1000) / 10 : null,
+      share: totalExpense > 0 ? Math.round((cop / totalExpense) * 1000) / 10 : null,
     });
   }
-  converted.sort(
-    (a, b) => b.amountCop - a.amountCop || (a.date < b.date ? 1 : -1),
-  );
+  converted.sort((a, b) => b.amountCop - a.amountCop || (a.date < b.date ? 1 : -1));
   return { items: converted.slice(0, limit), missingRate };
 }

@@ -12,13 +12,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Field } from "@/components/forms/field";
 import { MoneyInput } from "@/components/forms/money-input";
@@ -30,21 +24,9 @@ import {
 } from "@/components/forms/entity-selects";
 import { useFormAction } from "@/hooks/use-form-action";
 import { formatDate, isIsoDate, todayIso, type IsoDate } from "@/lib/dates";
-import {
-  createRecurringRuleAction,
-  updateRecurringRuleAction,
-} from "../actions";
-import {
-  dueOccurrences,
-  FREQUENCY_LABELS,
-  upcomingDates,
-  type Frequency,
-} from "../domain/schedule";
-import {
-  RECURRING_FREQUENCIES,
-  recurringRuleInput,
-  updateRecurringRuleInput,
-} from "../schemas";
+import { createRecurringRuleAction, updateRecurringRuleAction } from "../actions";
+import { dueOccurrences, FREQUENCY_LABELS, upcomingDates, type Frequency } from "../domain/schedule";
+import { RECURRING_FREQUENCIES, recurringRuleInput, updateRecurringRuleInput } from "../schemas";
 
 export type RecurringRuleValues = {
   id: string;
@@ -79,22 +61,15 @@ export function RecurringRuleDialog({
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>
-            {initial ? "Editar recurrente" : "Nuevo recurrente"}
-          </DialogTitle>
+          <DialogTitle>{initial ? "Editar recurrente" : "Nuevo recurrente"}</DialogTitle>
           <DialogDescription>
-            Un ingreso o gasto que se repite (salario, arriendo, suscripciones).
-            La app crea el movimiento cada vez que llega la fecha.
+            Un ingreso o gasto que se repite (salario, arriendo, suscripciones). La app crea el movimiento cada vez que
+            llega la fecha.
           </DialogDescription>
         </DialogHeader>
         {open ? (
           initial ? (
-            <EditForm
-              accounts={accounts}
-              categories={categories}
-              initial={initial}
-              onDone={() => setOpen(false)}
-            />
+            <EditForm accounts={accounts} categories={categories} initial={initial} onDone={() => setOpen(false)} />
           ) : (
             <CreateForm
               accounts={accounts}
@@ -161,12 +136,7 @@ function RuleFields({
       </ToggleGroup>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field
-          label="Nombre"
-          htmlFor="rec-name"
-          error={errors.name}
-          hint="Será la nota de cada movimiento."
-        >
+        <Field label="Nombre" htmlFor="rec-name" error={errors.name} hint="Será la nota de cada movimiento.">
           <Input
             id="rec-name"
             placeholder={type === "INCOME" ? "Ej. Salario" : "Ej. Arriendo"}
@@ -204,15 +174,8 @@ function RuleFields({
       </Field>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field
-          label="Se repite"
-          htmlFor="rec-frequency"
-          error={errors.frequency}
-        >
-          <Select
-            value={v.frequency ?? "MONTHLY"}
-            onValueChange={(f) => set("frequency", f)}
-          >
+        <Field label="Se repite" htmlFor="rec-frequency" error={errors.frequency}>
+          <Select value={v.frequency ?? "MONTHLY"} onValueChange={(f) => set("frequency", f)}>
             <SelectTrigger id="rec-frequency" className="w-full">
               <SelectValue />
             </SelectTrigger>
@@ -235,20 +198,10 @@ function RuleFields({
               : undefined
           }
         >
-          <Input
-            id="rec-next"
-            type="date"
-            value={v.nextDate ?? ""}
-            onChange={(e) => set("nextDate", e.target.value)}
-          />
+          <Input id="rec-next" type="date" value={v.nextDate ?? ""} onChange={(e) => set("nextDate", e.target.value)} />
         </Field>
       </div>
-      <Field
-        label="Hasta (opcional)"
-        htmlFor="rec-end"
-        error={errors.endDate}
-        hint="Déjalo vacío si no tiene fin."
-      >
+      <Field label="Hasta (opcional)" htmlFor="rec-end" error={errors.endDate} hint="Déjalo vacío si no tiene fin.">
         <Input
           id="rec-end"
           type="date"
@@ -263,13 +216,7 @@ function RuleFields({
 }
 
 /** Próximas fechas y, si la primera ya pasó, cuántos movimientos se crearán al guardar. */
-function SchedulePreview({
-  values: v,
-  editing,
-}: {
-  values: Values;
-  editing: boolean;
-}) {
+function SchedulePreview({ values: v, editing }: { values: Values; editing: boolean }) {
   const nextDate = v.nextDate && isIsoDate(v.nextDate) ? v.nextDate : null;
   if (!nextDate) return null;
   const rule = {
@@ -280,24 +227,18 @@ function SchedulePreview({
   const pending = dueOccurrences(rule, todayIso());
   const upcoming = upcomingDates({ ...rule, nextDate: pending.nextDate }, 3);
   return (
-    <div
-      aria-live="polite"
-      className="bg-accent/40 grid gap-1 rounded-lg border p-3 text-sm"
-    >
+    <div aria-live="polite" className="grid gap-1 rounded-lg border bg-accent/40 p-3 text-sm">
       {pending.dates.length ? (
         editing ? (
           <p>
-            Al guardar se pondrán al día las fechas pendientes desde el{" "}
-            {formatDate(pending.dates[0])} (las que ya tienen movimiento no se
-            repiten).
+            Al guardar se pondrán al día las fechas pendientes desde el {formatDate(pending.dates[0])} (las que ya
+            tienen movimiento no se repiten).
           </p>
         ) : (
           <p>
             Al guardar se crearán <strong>{pending.dates.length}</strong>{" "}
-            {pending.dates.length === 1
-              ? "movimiento pendiente"
-              : "movimientos pendientes"}{" "}
-            (desde el {formatDate(pending.dates[0])}).
+            {pending.dates.length === 1 ? "movimiento pendiente" : "movimientos pendientes"} (desde el{" "}
+            {formatDate(pending.dates[0])}).
           </p>
         )
       ) : null}
@@ -320,9 +261,7 @@ function SubmitButton({ pending, label }: { pending: boolean; label: string }) {
 }
 
 const createdMessage = (base: string, created: number) =>
-  created
-    ? `${base} · ${created} ${created === 1 ? "movimiento creado" : "movimientos creados"}`
-    : base;
+  created ? `${base} · ${created} ${created === 1 ? "movimiento creado" : "movimientos creados"}` : base;
 
 function CreateForm({
   accounts,
@@ -339,9 +278,7 @@ function CreateForm({
     initial: {
       name: "",
       type: "EXPENSE",
-      accountId:
-        (accounts.find((a) => a.id === defaultAccountId) ?? accounts[0])?.id ??
-        "",
+      accountId: (accounts.find((a) => a.id === defaultAccountId) ?? accounts[0])?.id ?? "",
       categoryId: null,
       frequency: "MONTHLY",
       nextDate: todayIso(),
@@ -376,16 +313,11 @@ function EditForm({
   initial: RecurringRuleValues;
   onDone: () => void;
 }) {
-  const form = useFormAction(
-    updateRecurringRuleInput,
-    updateRecurringRuleAction,
-    {
-      initial,
-      successMessage: (r) =>
-        createdMessage("Recurrente actualizado", r.created),
-      onSuccess: onDone,
-    },
-  );
+  const form = useFormAction(updateRecurringRuleInput, updateRecurringRuleAction, {
+    initial,
+    successMessage: (r) => createdMessage("Recurrente actualizado", r.created),
+    onSuccess: onDone,
+  });
   return (
     <form onSubmit={form.submit} className="grid gap-4">
       <RuleFields
@@ -396,9 +328,8 @@ function EditForm({
         categories={categories}
         editing
       />
-      <p className="text-muted-foreground -mt-1 text-xs">
-        Los movimientos que ya se crearon no cambian; los cambios aplican desde
-        la próxima fecha.
+      <p className="-mt-1 text-xs text-muted-foreground">
+        Los movimientos que ya se crearon no cambian; los cambios aplican desde la próxima fecha.
       </p>
       <SubmitButton pending={form.pending} label="Guardar cambios" />
     </form>

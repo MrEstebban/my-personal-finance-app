@@ -1,11 +1,4 @@
-import {
-  ArrowDownToLine,
-  ArrowUpFromLine,
-  LineChart,
-  Pencil,
-  Plus,
-  Tag,
-} from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, LineChart, Pencil, Plus, Tag } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,12 +6,7 @@ import { Amount } from "@/components/amount";
 import type { AccountChoice } from "@/components/forms/entity-selects";
 import type { InstitutionChoice } from "@/components/forms/institution-select";
 import { formatDate } from "@/lib/dates";
-import {
-  formatMoney,
-  formatNumber,
-  formatPct,
-  type CurrencyCode,
-} from "@/lib/money";
+import { formatMoney, formatNumber, formatPct, type CurrencyCode } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { MoveMoneyDialog } from "@/modules/transactions/components/move-money-dialog";
 import type { PositionDetail } from "../domain/portfolio";
@@ -55,7 +43,7 @@ export function PortfolioAccountCard({
               <span className="truncate">{a.name}</span>
               {a.archived ? <Badge variant="secondary">Archivada</Badge> : null}
             </CardTitle>
-            <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <span
                 className="size-2.5 shrink-0 rounded-full"
                 style={{ backgroundColor: a.institution?.color ?? "#a29aa8" }}
@@ -64,18 +52,10 @@ export function PortfolioAccountCard({
             </p>
           </div>
           <div className="text-right">
-            <Amount
-              value={a.totalValue}
-              currency={a.currency}
-              className="text-xl font-semibold tracking-tight"
-            />
+            <Amount value={a.totalValue} currency={a.currency} className="text-xl font-semibold tracking-tight" />
             {a.currency !== "COP" ? (
-              <p className="text-muted-foreground text-xs">
-                {a.totalValueCop !== null ? (
-                  <>≈ {formatMoney(a.totalValueCop)}</>
-                ) : (
-                  "Sin TRM para pasar a pesos"
-                )}
+              <p className="text-xs text-muted-foreground">
+                {a.totalValueCop !== null ? <>≈ {formatMoney(a.totalValueCop)}</> : "Sin TRM para pasar a pesos"}
               </p>
             ) : null}
           </div>
@@ -127,49 +107,31 @@ export function PortfolioAccountCard({
               notes: a.notes,
             }}
             trigger={
-              <Button
-                size="sm"
-                variant="ghost"
-                className="text-muted-foreground"
-              >
+              <Button size="sm" variant="ghost" className="text-muted-foreground">
                 <Pencil /> Editar
               </Button>
             }
           />
-          <BrokerageAccountActions
-            id={a.id}
-            name={a.name}
-            archived={a.archived}
-            hasPositions={a.open.length > 0}
-          />
+          <BrokerageAccountActions id={a.id} name={a.name} archived={a.archived} hasPositions={a.open.length > 0} />
         </div>
       </CardHeader>
 
       <CardContent className="grid gap-4">
         <div className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm">
           <span className="text-muted-foreground">Efectivo disponible</span>
-          <Amount
-            value={a.cash}
-            currency={a.currency}
-            className={cn("font-medium", a.cash < 0 && "text-expense")}
-          />
+          <Amount value={a.cash} currency={a.currency} className={cn("font-medium", a.cash < 0 && "text-expense")} />
         </div>
 
         {a.open.length ? (
-          <PositionsTable
-            account={a}
-            brokers={brokers}
-            instruments={instruments}
-          />
+          <PositionsTable account={a} brokers={brokers} instruments={instruments} />
         ) : (
-          <p className="text-muted-foreground flex items-center gap-2 text-sm">
-            <LineChart className="size-4" aria-hidden /> Sin posiciones
-            abiertas. Registra una compra para empezar.
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <LineChart className="size-4" aria-hidden /> Sin posiciones abiertas. Registra una compra para empezar.
           </p>
         )}
 
         {a.open.length || a.closed.length ? (
-          <dl className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs">
+          <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
             <div className="flex gap-1">
               <dt>Costo:</dt>
               <dd>{formatMoney(a.totals.costBasis, a.currency)}</dd>
@@ -177,21 +139,13 @@ export function PortfolioAccountCard({
             <div className="flex gap-1">
               <dt>G/P no realizada:</dt>
               <dd>
-                <Amount
-                  value={a.totals.unrealizedPnl}
-                  currency={a.currency}
-                  signed
-                />
+                <Amount value={a.totals.unrealizedPnl} currency={a.currency} signed />
               </dd>
             </div>
             <div className="flex gap-1">
               <dt>Realizada:</dt>
               <dd>
-                <Amount
-                  value={a.totals.realizedPnl}
-                  currency={a.currency}
-                  signed
-                />
+                <Amount value={a.totals.realizedPnl} currency={a.currency} signed />
               </dd>
             </div>
             <div className="flex gap-1">
@@ -203,31 +157,19 @@ export function PortfolioAccountCard({
 
         {a.closed.length ? (
           <details className="rounded-lg border">
-            <summary className="hover:bg-muted cursor-pointer rounded-lg px-3 py-2 text-sm font-medium">
+            <summary className="cursor-pointer rounded-lg px-3 py-2 text-sm font-medium hover:bg-muted">
               Posiciones cerradas ({a.closed.length})
             </summary>
             <ul className="divide-y border-t px-3 text-sm">
               {a.closed.map((p) => (
-                <li
-                  key={p.instrumentId}
-                  className="flex flex-wrap items-center justify-between gap-2 py-2"
-                >
+                <li key={p.instrumentId} className="flex flex-wrap items-center justify-between gap-2 py-2">
                   <span>
                     <span className="font-medium">{p.ticker}</span>{" "}
-                    <span className="text-muted-foreground text-xs">
-                      {p.name}
-                    </span>
+                    <span className="text-xs text-muted-foreground">{p.name}</span>
                   </span>
                   <span className="text-xs">
-                    Ganancia realizada{" "}
-                    <Amount
-                      value={p.realizedPnl}
-                      currency={a.currency}
-                      signed
-                    />
-                    {p.dividends ? (
-                      <> · dividendos {formatMoney(p.dividends, a.currency)}</>
-                    ) : null}
+                    Ganancia realizada <Amount value={p.realizedPnl} currency={a.currency} signed />
+                    {p.dividends ? <> · dividendos {formatMoney(p.dividends, a.currency)}</> : null}
                   </span>
                 </li>
               ))}
@@ -239,38 +181,24 @@ export function PortfolioAccountCard({
   );
 }
 
-function PriceCell({
-  p,
-  currency,
-}: {
-  p: PositionDetail;
-  currency: CurrencyCode;
-}) {
+function PriceCell({ p, currency }: { p: PositionDetail; currency: CurrencyCode }) {
   if (p.price === null) return <span className="text-muted-foreground">—</span>;
   return (
     <span className="grid">
       <span className="tabular">{formatMoney(p.price, currency)}</span>
-      <span className="text-muted-foreground text-xs">
-        {p.priceSource === "TRADE"
-          ? "de la última operación"
-          : `al ${formatDate(p.priceDate!)}`}
+      <span className="text-xs text-muted-foreground">
+        {p.priceSource === "TRADE" ? "de la última operación" : `al ${formatDate(p.priceDate!)}`}
       </span>
     </span>
   );
 }
 
-function PnlCell({
-  p,
-  currency,
-}: {
-  p: PositionDetail;
-  currency: CurrencyCode;
-}) {
+function PnlCell({ p, currency }: { p: PositionDetail; currency: CurrencyCode }) {
   return (
     <span className="grid justify-items-end">
       <Amount value={p.unrealizedPnl} currency={currency} signed />
       {p.unrealizedPct !== null ? (
-        <span className="text-muted-foreground text-xs">
+        <span className="text-xs text-muted-foreground">
           {p.unrealizedPct > 0 ? "+" : p.unrealizedPct < 0 ? "−" : ""}
           {formatPct(Math.abs(p.unrealizedPct), 1)}
         </span>
@@ -279,11 +207,7 @@ function PnlCell({
   );
 }
 
-function RowActions({
-  p,
-  account,
-  ...shared
-}: Shared & { p: PositionDetail; account: PortfolioAccount }) {
+function RowActions({ p, account, ...shared }: Shared & { p: PositionDetail; account: PortfolioAccount }) {
   return (
     <span className="flex justify-end gap-1">
       <PriceDialog
@@ -320,20 +244,15 @@ function RowActions({
   );
 }
 
-function PositionsTable({
-  account,
-  ...shared
-}: Shared & { account: PortfolioAccount }) {
+function PositionsTable({ account, ...shared }: Shared & { account: PortfolioAccount }) {
   const c = account.currency;
   return (
     <>
       {/* Escritorio: tabla. */}
       <div className="hidden md:block">
         <table className="w-full text-sm">
-          <caption className="sr-only">
-            Posiciones abiertas de {account.name}
-          </caption>
-          <thead className="text-muted-foreground text-xs">
+          <caption className="sr-only">Posiciones abiertas de {account.name}</caption>
+          <thead className="text-xs text-muted-foreground">
             <tr className="border-b">
               <th scope="col" className="py-2 text-left font-medium">
                 Instrumento
@@ -363,16 +282,10 @@ function PositionsTable({
               <tr key={p.instrumentId} className="align-top">
                 <td className="py-2 pr-2">
                   <span className="font-medium">{p.ticker}</span>
-                  <span className="text-muted-foreground block max-w-48 truncate text-xs">
-                    {p.name}
-                  </span>
+                  <span className="block max-w-48 truncate text-xs text-muted-foreground">{p.name}</span>
                 </td>
-                <td className="tabular py-2 text-right">
-                  {formatNumber(p.quantity, 8)}
-                </td>
-                <td className="tabular py-2 text-right">
-                  {formatMoney(p.avgCost, c)}
-                </td>
+                <td className="tabular py-2 text-right">{formatNumber(p.quantity, 8)}</td>
+                <td className="tabular py-2 text-right">{formatMoney(p.avgCost, c)}</td>
                 <td className="py-2 text-right">
                   <PriceCell p={p} currency={c} />
                 </td>
@@ -394,27 +307,17 @@ function PositionsTable({
       {/* Celular: lista compacta. */}
       <ul className="divide-y md:hidden">
         {account.open.map((p) => (
-          <li
-            key={p.instrumentId}
-            className="grid gap-1 py-3 first:pt-0 last:pb-0"
-          >
+          <li key={p.instrumentId} className="grid gap-1 py-3 first:pt-0 last:pb-0">
             <div className="flex items-start justify-between gap-3">
               <span className="min-w-0">
                 <span className="font-medium">{p.ticker}</span>
-                <span className="text-muted-foreground block truncate text-xs">
-                  {p.name}
-                </span>
+                <span className="block truncate text-xs text-muted-foreground">{p.name}</span>
               </span>
-              <Amount
-                value={p.marketValue}
-                currency={c}
-                className="font-medium"
-              />
+              <Amount value={p.marketValue} currency={c} className="font-medium" />
             </div>
-            <div className="text-muted-foreground flex items-center justify-between gap-3 text-xs">
+            <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
               <span>
-                {formatNumber(p.quantity, 8)} ×{" "}
-                {p.price !== null ? formatMoney(p.price, c) : "—"} · costo prom.{" "}
+                {formatNumber(p.quantity, 8)} × {p.price !== null ? formatMoney(p.price, c) : "—"} · costo prom.{" "}
                 {formatMoney(p.avgCost, c)}
               </span>
               <PnlCell p={p} currency={c} />

@@ -26,7 +26,8 @@ export function totalsInCop(rows: TotalsRow[], rates: Rate[], today: IsoDate): T
   let convertedUsd = false;
   let missingRate = false;
   for (const row of rows) {
-    const key = row.type === "INCOME" ? "income" : row.type === "EXPENSE" ? "expense" : row.type === "YIELD" ? "yield" : null;
+    const key =
+      row.type === "INCOME" ? "income" : row.type === "EXPENSE" ? "expense" : row.type === "YIELD" ? "yield" : null;
     if (!key) continue;
     const cop = toCop(row.amount, row.currency, rateAsOf(rates, conversionDate(monthKey(row.date), today)));
     if (cop === null) {

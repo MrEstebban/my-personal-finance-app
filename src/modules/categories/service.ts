@@ -16,7 +16,13 @@ export async function listCategories(userId: string, options: { kind?: CategoryK
   });
 }
 
-export type CategoryOption = { id: string; name: string; kind: CategoryKind; color: string | null; icon: string | null };
+export type CategoryOption = {
+  id: string;
+  name: string;
+  kind: CategoryKind;
+  color: string | null;
+  icon: string | null;
+};
 
 export async function listCategoryOptions(userId: string): Promise<CategoryOption[]> {
   return db.category.findMany({

@@ -19,7 +19,9 @@ export const updateBrokerageAccountAction = authedAction(updateBrokerageAccountI
   service.updateBrokerageAccount(user.id, input),
 );
 
-export const saveInstrumentAction = authedAction(instrumentInput, (input, user) => service.saveInstrument(user.id, input));
+export const saveInstrumentAction = authedAction(instrumentInput, (input, user) =>
+  service.saveInstrument(user.id, input),
+);
 
 export const deleteInstrumentAction = authedAction(z.object({ id: z.string() }), ({ id }, user) =>
   service.deleteInstrument(user.id, id),

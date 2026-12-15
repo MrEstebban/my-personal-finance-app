@@ -12,13 +12,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Amount } from "@/components/amount";
 import { ConfirmAction } from "@/components/confirm-action";
@@ -79,12 +73,9 @@ export function TradeDialog({
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>
-            {initial ? "Editar operación" : "Registrar operación"}
-          </DialogTitle>
+          <DialogTitle>{initial ? "Editar operación" : "Registrar operación"}</DialogTitle>
           <DialogDescription>
-            Copia los datos de la confirmación de tu broker. El efectivo de la
-            cuenta se ajusta solo.
+            Copia los datos de la confirmación de tu broker. El efectivo de la cuenta se ajusta solo.
           </DialogDescription>
         </DialogHeader>
         {open ? (
@@ -115,8 +106,7 @@ function TradeForm({
   onDone: () => void;
 }) {
   const editing = Boolean(initial);
-  const firstAccount =
-    accounts.find((a) => a.id === defaults?.accountId) ?? accounts[0];
+  const firstAccount = accounts.find((a) => a.id === defaults?.accountId) ?? accounts[0];
   const form = useFormAction(tradeInput, saveTradeAction, {
     initial: initial
       ? {
@@ -129,11 +119,7 @@ function TradeForm({
           price: initial.price,
           fees: initial.fees,
           // Si la nota es la automática, se deja vacía para que se regenere con los datos nuevos.
-          note:
-            initial.note ===
-            defaultTradeNote(initial.type, initial.quantity, initial.ticker)
-              ? null
-              : initial.note,
+          note: initial.note === defaultTradeNote(initial.type, initial.quantity, initial.ticker) ? null : initial.note,
         }
       : {
           type: defaults?.type ?? "BUY",
@@ -152,8 +138,7 @@ function TradeForm({
   const currency = account?.currency ?? "USD";
   const available = instruments.filter((i) => i.currency === currency);
   const instrument = instruments.find((i) => i.id === v.instrumentId);
-  const held =
-    account && v.instrumentId ? (account.holdings[v.instrumentId] ?? 0) : 0;
+  const held = account && v.instrumentId ? (account.holdings[v.instrumentId] ?? 0) : 0;
 
   const quantity = typeof v.quantity === "number" ? v.quantity : null;
   const price = typeof v.price === "number" ? v.price : null;
@@ -162,15 +147,13 @@ function TradeForm({
     price !== null && (type === "DIVIDEND" || quantity !== null)
       ? tradeCashAmount({ type, quantity: quantity ?? 0, price, fees })
       : null;
-  const cashAfter =
-    account && cash !== null ? round2(account.cash + cash) : null;
+  const cashAfter = account && cash !== null ? round2(account.cash + cash) : null;
 
   const chooseInstrument = (id: string) => {
     set("instrumentId", id);
     const quote = instruments.find((i) => i.id === id)?.lastQuote;
     // Sugerencia: el último precio registrado (solo si aún no escribió uno).
-    if (type !== "DIVIDEND" && quote && v.price === undefined)
-      set("price", quote.price);
+    if (type !== "DIVIDEND" && quote && v.price === undefined) set("price", quote.price);
   };
 
   return (
@@ -190,18 +173,13 @@ function TradeForm({
         ))}
       </ToggleGroup>
 
-      <Field
-        label="Cuenta de inversión"
-        htmlFor="trd-account"
-        error={form.errors.accountId}
-      >
+      <Field label="Cuenta de inversión" htmlFor="trd-account" error={form.errors.accountId}>
         <Select
           value={v.accountId ?? ""}
           onValueChange={(id) => {
             set("accountId", id);
             const next = accounts.find((a) => a.id === id);
-            if (next && instrument && instrument.currency !== next.currency)
-              set("instrumentId", "");
+            if (next && instrument && instrument.currency !== next.currency) set("instrumentId", "");
           }}
         >
           <SelectTrigger
@@ -214,8 +192,7 @@ function TradeForm({
           <SelectContent>
             {accounts.map((a) => (
               <SelectItem key={a.id} value={a.id}>
-                {a.name}{" "}
-                <span className="text-muted-foreground">({a.currency})</span>
+                {a.name} <span className="text-muted-foreground">({a.currency})</span>
               </SelectItem>
             ))}
           </SelectContent>
@@ -245,8 +222,7 @@ function TradeForm({
           <SelectContent>
             {available.map((i) => (
               <SelectItem key={i.id} value={i.id}>
-                {i.ticker}{" "}
-                <span className="text-muted-foreground">· {i.name}</span>
+                {i.ticker} <span className="text-muted-foreground">· {i.name}</span>
               </SelectItem>
             ))}
           </SelectContent>
@@ -265,17 +241,8 @@ function TradeForm({
 
       {type === "DIVIDEND" ? (
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field
-            label="Dividendo bruto"
-            htmlFor="trd-price"
-            error={form.errors.price}
-          >
-            <MoneyInput
-              id="trd-price"
-              currency={currency}
-              value={price}
-              onChange={(n) => set("price", n)}
-            />
+          <Field label="Dividendo bruto" htmlFor="trd-price" error={form.errors.price}>
+            <MoneyInput id="trd-price" currency={currency} value={price} onChange={(n) => set("price", n)} />
           </Field>
           <Field
             label="Retención (opcional)"
@@ -283,22 +250,12 @@ function TradeForm({
             error={form.errors.fees}
             hint="Impuesto que descuenta el broker."
           >
-            <MoneyInput
-              id="trd-fees"
-              currency={currency}
-              value={fees}
-              onChange={(n) => set("fees", n ?? 0)}
-            />
+            <MoneyInput id="trd-fees" currency={currency} value={fees} onChange={(n) => set("fees", n ?? 0)} />
           </Field>
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field
-            label="Cantidad"
-            htmlFor="trd-quantity"
-            error={form.errors.quantity}
-            hint="Admite fracciones (0,5)."
-          >
+          <Field label="Cantidad" htmlFor="trd-quantity" error={form.errors.quantity} hint="Admite fracciones (0,5).">
             <DecimalInput
               id="trd-quantity"
               maxDecimals={8}
@@ -318,11 +275,7 @@ function TradeForm({
               </Button>
             ) : null}
           </Field>
-          <Field
-            label="Precio por unidad"
-            htmlFor="trd-price"
-            error={form.errors.price}
-          >
+          <Field label="Precio por unidad" htmlFor="trd-price" error={form.errors.price}>
             <DecimalInput
               id="trd-price"
               maxDecimals={6}
@@ -332,42 +285,24 @@ function TradeForm({
               onChange={(n) => set("price", n ?? undefined)}
             />
           </Field>
-          <Field
-            label="Comisión (opcional)"
-            htmlFor="trd-fees"
-            error={form.errors.fees}
-          >
-            <MoneyInput
-              id="trd-fees"
-              currency={currency}
-              value={fees}
-              onChange={(n) => set("fees", n ?? 0)}
-            />
+          <Field label="Comisión (opcional)" htmlFor="trd-fees" error={form.errors.fees}>
+            <MoneyInput id="trd-fees" currency={currency} value={fees} onChange={(n) => set("fees", n ?? 0)} />
           </Field>
         </div>
       )}
 
-      <Field
-        label="Nota (opcional)"
-        htmlFor="trd-note"
-        error={form.errors.note}
-      >
+      <Field label="Nota (opcional)" htmlFor="trd-note" error={form.errors.note}>
         <Input
           id="trd-note"
           placeholder={
-            instrument
-              ? defaultTradeNote(type, quantity ?? 0, instrument.ticker)
-              : "Se genera sola si la dejas vacía"
+            instrument ? defaultTradeNote(type, quantity ?? 0, instrument.ticker) : "Se genera sola si la dejas vacía"
           }
           value={v.note ?? ""}
           onChange={(e) => set("note", e.target.value)}
         />
       </Field>
 
-      <div
-        aria-live="polite"
-        className="bg-accent/40 grid gap-1 rounded-lg border p-3 text-sm"
-      >
+      <div aria-live="polite" className="grid gap-1 rounded-lg border bg-accent/40 p-3 text-sm">
         {cash === null ? (
           <p className="text-muted-foreground">
             {type === "DIVIDEND"
@@ -377,15 +312,8 @@ function TradeForm({
         ) : (
           <>
             <p className="flex justify-between gap-3">
-              <span className="text-muted-foreground">
-                {cash < 0 ? "Sale de la cuenta" : "Entra a la cuenta"}
-              </span>
-              <Amount
-                value={cash}
-                currency={currency}
-                signed
-                className="font-semibold"
-              />
+              <span className="text-muted-foreground">{cash < 0 ? "Sale de la cuenta" : "Entra a la cuenta"}</span>
+              <Amount value={cash} currency={currency} signed className="font-semibold" />
             </p>
             {!editing && account && cashAfter !== null ? (
               <p className="flex justify-between gap-3 text-xs">
@@ -394,18 +322,13 @@ function TradeForm({
               </p>
             ) : null}
             {!editing && cashAfter !== null && cashAfter < 0 ? (
-              <p className="text-expense text-xs">
-                La cuenta quedaría en negativo. Si el dinero ya llegó al broker,
-                registra primero ese depósito con &quot;Agregar dinero&quot;.
+              <p className="text-xs text-expense">
+                La cuenta quedaría en negativo. Si el dinero ya llegó al broker, registra primero ese depósito con
+                &quot;Agregar dinero&quot;.
               </p>
             ) : null}
-            {!editing &&
-            type === "SELL" &&
-            quantity !== null &&
-            quantity > held ? (
-              <p className="text-expense text-xs">
-                Solo tienes {formatNumber(held, 8)} unidades.
-              </p>
+            {!editing && type === "SELL" && quantity !== null && quantity > held ? (
+              <p className="text-xs text-expense">Solo tienes {formatNumber(held, 8)} unidades.</p>
             ) : null}
           </>
         )}
@@ -413,22 +336,14 @@ function TradeForm({
 
       <Button type="submit" disabled={form.pending || !accounts.length}>
         {form.pending ? <Loader2 className="animate-spin" /> : null}
-        {editing
-          ? "Guardar cambios"
-          : `Registrar ${TRADE_TYPE_LABELS[type].toLowerCase()}`}
+        {editing ? "Guardar cambios" : `Registrar ${TRADE_TYPE_LABELS[type].toLowerCase()}`}
       </Button>
     </form>
   );
 }
 
 /** Borrar una operación (y su movimiento). Falla si deja una venta posterior sin unidades. */
-export function DeleteTradeButton({
-  id,
-  label,
-}: {
-  id: string;
-  label: string;
-}) {
+export function DeleteTradeButton({ id, label }: { id: string; label: string }) {
   return (
     <ConfirmAction
       title={`¿Eliminar "${label}"?`}
@@ -437,12 +352,7 @@ export function DeleteTradeButton({
       successMessage="Operación eliminada"
       onConfirm={() => deleteTradeAction({ id })}
       trigger={
-        <Button
-          size="sm"
-          variant="ghost"
-          className="text-muted-foreground"
-          aria-label={`Eliminar ${label}`}
-        >
+        <Button size="sm" variant="ghost" className="text-muted-foreground" aria-label={`Eliminar ${label}`}>
           <Trash2 />
         </Button>
       }

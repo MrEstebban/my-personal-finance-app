@@ -18,14 +18,14 @@ export function ErrorFallback({ error, retry }: { error: unknown; retry: () => v
 
   return (
     <div role="alert" className="mx-auto grid max-w-md justify-items-center gap-4 py-16 text-center">
-      <span className="bg-destructive/10 text-destructive grid size-12 place-items-center rounded-2xl">
+      <span className="grid size-12 place-items-center rounded-2xl bg-destructive/10 text-destructive">
         <TriangleAlert className="size-6" aria-hidden />
       </span>
       <div className="space-y-1">
         <h1 className="text-xl font-semibold">Algo salió mal</h1>
-        <p className="text-muted-foreground text-sm">
-          No pudimos cargar esta página. Suele ser algo temporal (por ejemplo, la conexión con la base de datos): intenta
-          de nuevo en unos segundos.
+        <p className="text-sm text-muted-foreground">
+          No pudimos cargar esta página. Suele ser algo temporal (por ejemplo, la conexión con la base de datos):
+          intenta de nuevo en unos segundos.
         </p>
       </div>
       <div className="flex flex-wrap justify-center gap-2">
@@ -36,7 +36,7 @@ export function ErrorFallback({ error, retry }: { error: unknown; retry: () => v
           <Link href="/resumen">Ir al resumen</Link>
         </Button>
       </div>
-      {digest ? <p className="text-muted-foreground text-xs">Código del error: {digest}</p> : null}
+      {digest ? <p className="text-xs text-muted-foreground">Código del error: {digest}</p> : null}
     </div>
   );
 }

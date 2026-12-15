@@ -52,7 +52,9 @@ export function TimeSeriesChart({
   const colored = series.map((s, i) => ({ ...s, color: s.color ?? CHART_COLORS[i % CHART_COLORS.length] }));
   const formatValue = unit === "percent" ? (v: number) => formatPct(v) : (v: number) => formatMoney(v, currency);
   const formatTick =
-    unit === "percent" ? (v: number) => `${v.toLocaleString("es-CO")} %` : (v: number) => formatMoneyCompact(v, currency);
+    unit === "percent"
+      ? (v: number) => `${v.toLocaleString("es-CO")} %`
+      : (v: number) => formatMoneyCompact(v, currency);
 
   const common = {
     data,
@@ -73,7 +75,11 @@ export function TimeSeriesChart({
       <YAxis tickLine={false} axisLine={false} tick={AXIS_TICK} tickFormatter={formatTick} width={64} />
       {zeroLine ? <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeWidth={1} /> : null}
       <Tooltip
-        cursor={kind === "bar" ? { fill: "var(--muted)", opacity: 0.6 } : { stroke: "var(--muted-foreground)", strokeWidth: 1 }}
+        cursor={
+          kind === "bar"
+            ? { fill: "var(--muted)", opacity: 0.6 }
+            : { stroke: "var(--muted-foreground)", strokeWidth: 1 }
+        }
         content={(props) => (
           <ChartTooltip
             active={props.active}
@@ -90,7 +96,9 @@ export function TimeSeriesChart({
   return (
     <div className="grid gap-3">
       {colored.length > 1 ? (
-        <ChartLegend items={colored.map((s) => ({ name: s.name, color: s.color, shape: kind === "line" ? "line" : "rect" }))} />
+        <ChartLegend
+          items={colored.map((s) => ({ name: s.name, color: s.color, shape: kind === "line" ? "line" : "rect" }))}
+        />
       ) : null}
       <div style={{ height }}>
         <ResponsiveContainer width="100%" height="100%">

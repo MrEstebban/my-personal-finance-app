@@ -74,7 +74,11 @@ export default async function PocketDetailPage({ params }: PageProps<"/cajitas/[
       ) : null}
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Saldo registrado" value={<Amount value={pocket.balance} currency={pocket.currency} />} icon={Wallet} />
+        <StatCard
+          label="Saldo registrado"
+          value={<Amount value={pocket.balance} currency={pocket.currency} />}
+          icon={Wallet}
+        />
         <StatCard
           label="Estimado hoy"
           value={<Amount value={pocket.estimatedBalance} currency={pocket.currency} />}
@@ -123,7 +127,7 @@ export default async function PocketDetailPage({ params }: PageProps<"/cajitas/[
                 />
               </>
             ) : (
-              <p className="text-muted-foreground text-sm">Aún no hay movimientos para graficar.</p>
+              <p className="text-sm text-muted-foreground">Aún no hay movimientos para graficar.</p>
             )}
           </CardContent>
         </Card>
@@ -137,7 +141,7 @@ export default async function PocketDetailPage({ params }: PageProps<"/cajitas/[
             {pocket.goal && pocket.goalAmount ? (
               <GoalBar goal={pocket.goal} goalAmount={pocket.goalAmount} goalDate={pocket.goalDate} />
             ) : (
-              <p className="text-muted-foreground text-sm">
+              <p className="text-sm text-muted-foreground">
                 Esta cajita no tiene meta. Edítala para ponerle un monto y una fecha y ver cuánto te falta.
               </p>
             )}

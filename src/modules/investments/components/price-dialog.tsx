@@ -12,13 +12,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DecimalInput } from "@/components/forms/decimal-input";
 import { Field } from "@/components/forms/field";
 import { useFormAction } from "@/hooks/use-form-action";
@@ -57,16 +51,11 @@ export function PriceDialog({
         <DialogHeader>
           <DialogTitle>Actualizar precio</DialogTitle>
           <DialogDescription>
-            El precio de hoy (o del último cierre) lo ves en tu app de inversión
-            o en Google Finance.
+            El precio de hoy (o del último cierre) lo ves en tu app de inversión o en Google Finance.
           </DialogDescription>
         </DialogHeader>
         {open ? (
-          <PriceForm
-            instruments={instruments}
-            instrumentId={instrumentId}
-            onDone={() => setOpen(false)}
-          />
+          <PriceForm instruments={instruments} instrumentId={instrumentId} onDone={() => setOpen(false)} />
         ) : null}
       </DialogContent>
     </Dialog>
@@ -96,26 +85,15 @@ function PriceForm({
 
   return (
     <form onSubmit={form.submit} className="grid gap-4">
-      <Field
-        label="Instrumento"
-        htmlFor="price-instrument"
-        error={form.errors.instrumentId}
-      >
-        <Select
-          value={v.instrumentId ?? ""}
-          onValueChange={(id) => set("instrumentId", id)}
-        >
-          <SelectTrigger
-            id="price-instrument"
-            className="w-full min-w-0 overflow-hidden"
-          >
+      <Field label="Instrumento" htmlFor="price-instrument" error={form.errors.instrumentId}>
+        <Select value={v.instrumentId ?? ""} onValueChange={(id) => set("instrumentId", id)}>
+          <SelectTrigger id="price-instrument" className="w-full min-w-0 overflow-hidden">
             <SelectValue placeholder="Elige el instrumento" />
           </SelectTrigger>
           <SelectContent>
             {instruments.map((i) => (
               <SelectItem key={i.id} value={i.id}>
-                {i.ticker}{" "}
-                <span className="text-muted-foreground">· {i.name}</span>
+                {i.ticker} <span className="text-muted-foreground">· {i.name}</span>
               </SelectItem>
             ))}
           </SelectContent>

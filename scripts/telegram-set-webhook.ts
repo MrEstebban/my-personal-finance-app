@@ -21,10 +21,7 @@ const ALLOWED_UPDATES = ["message", "callback_query"] as const;
 
 async function printInfo(api: Api) {
   const info = await api.getWebhookInfo();
-  console.log(
-    "Webhook actual:",
-    info.url || "(ninguno: el bot no recibe mensajes por webhook)",
-  );
+  console.log("Webhook actual:", info.url || "(ninguno: el bot no recibe mensajes por webhook)");
   console.log("Mensajes pendientes:", info.pending_update_count);
   if (info.last_error_date) {
     console.log(
@@ -44,10 +41,7 @@ async function main() {
   });
 
   const token = process.env.TELEGRAM_BOT_TOKEN;
-  if (!token)
-    throw new Error(
-      "Falta TELEGRAM_BOT_TOKEN (el token que te da @BotFather).",
-    );
+  if (!token) throw new Error("Falta TELEGRAM_BOT_TOKEN (el token que te da @BotFather).");
   const api = new Api(token);
   const me = await api.getMe();
   console.log(`Bot: @${me.username} (${me.first_name})`);
@@ -65,10 +59,7 @@ async function main() {
   }
 
   const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
-  if (!secret)
-    throw new Error(
-      "Falta TELEGRAM_WEBHOOK_SECRET. Genera uno con: openssl rand -hex 32",
-    );
+  if (!secret) throw new Error("Falta TELEGRAM_WEBHOOK_SECRET. Genera uno con: openssl rand -hex 32");
   if (!isValidWebhookSecret(secret)) {
     throw new Error(
       "TELEGRAM_WEBHOOK_SECRET solo puede tener letras, números, _ y - (máximo 256). Genera uno con: openssl rand -hex 32",
@@ -89,9 +80,7 @@ async function main() {
       description: c.description,
     })),
   );
-  console.log(
-    `✓ ${BOT_COMMANDS.length} comandos publicados (el menú "/" del chat).`,
-  );
+  console.log(`✓ ${BOT_COMMANDS.length} comandos publicados (el menú "/" del chat).`);
   await printInfo(api);
 }
 

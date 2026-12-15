@@ -162,7 +162,8 @@ export async function recordFromText(
     const category = categoryMatch.category;
 
     const warnings: string[] = [];
-    if (accountMatch.hintUnmatched) warnings.push(`No encontré la cuenta “@${entry.accountHint}”; usé ${account.name}.`);
+    if (accountMatch.hintUnmatched)
+      warnings.push(`No encontré la cuenta “@${entry.accountHint}”; usé ${account.name}.`);
     if (categoryMatch.hintUnmatched) {
       warnings.push(
         `No encontré la categoría “#${entry.categoryHint}”; usé ${category ? category.name : "sin categoría"}.`,
@@ -210,7 +211,8 @@ export async function recordFromText(
 
   const { entry } = ai;
   const account =
-    ctx.accounts.find((a) => a.name === entry.account) ?? matchAccount(ctx.accounts, null, ctx.defaultAccountId).account!;
+    ctx.accounts.find((a) => a.name === entry.account) ??
+    matchAccount(ctx.accounts, null, ctx.defaultAccountId).account!;
   const category =
     ctx.categories.find((c) => c.kind === entry.type && c.name === entry.category) ??
     matchCategory(ctx.categories, entry.type, null, entry.note).category;
@@ -251,9 +253,7 @@ async function createDraft(userId: string, chatId: string, payload: DraftPayload
   return db.telegramDraft.create({ data: { userId, chatId, payload } });
 }
 
-export type DraftOutcome =
-  | { kind: "recorded"; transactionId: string; summary: EntrySummary }
-  | { kind: "expired" };
+export type DraftOutcome = { kind: "recorded"; transactionId: string; summary: EntrySummary } | { kind: "expired" };
 
 /** Guarda el borrador. Se borra primero para que un doble toque no duplique el movimiento. */
 export async function confirmDraft(userId: string, chatId: string, draftId: string): Promise<DraftOutcome> {
@@ -345,7 +345,9 @@ export async function changeTelegramTransactionCategory(
 ): Promise<EntrySummary | null> {
   const t = await db.transaction.findFirst({ where: telegramTxWhere(userId, transactionId), select: { type: true } });
   if (!t) return null;
-  const category = await db.category.findFirst({ where: { id: categoryId, userId, kind: t.type === "INCOME" ? "INCOME" : "EXPENSE" } });
+  const category = await db.category.findFirst({
+    where: { id: categoryId, userId, kind: t.type === "INCOME" ? "INCOME" : "EXPENSE" },
+  });
   if (!category) throw new UserError("Esa categoría ya no existe");
   await db.transaction.updateMany({ where: telegramTxWhere(userId, transactionId), data: { categoryId } });
   return getTelegramTransactionSummary(userId, transactionId);

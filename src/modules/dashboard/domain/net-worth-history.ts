@@ -1,12 +1,7 @@
 import type { AccountType } from "@/generated/prisma/enums";
 import type { IsoDate, MonthKey } from "@/lib/dates";
 import { round2, type CurrencyCode } from "@/lib/money";
-import {
-  conversionDate,
-  rateAsOf,
-  toCop,
-  type Rate,
-} from "@/modules/fx/domain/convert";
+import { conversionDate, rateAsOf, toCop, type Rate } from "@/modules/fx/domain/convert";
 
 /**
  * Patrimonio al cierre de cada mes (en COP). Saldo de cada cuenta = saldo
@@ -56,13 +51,8 @@ export function buildNetWorthHistory({
   const base = new Map<string, number>();
   const byMonth = new Map<string, number>(); // "cuenta|mes" → delta
   for (const d of monthlyDeltas) {
-    if (d.month < first)
-      base.set(d.accountId, (base.get(d.accountId) ?? 0) + d.delta);
-    else
-      byMonth.set(
-        `${d.accountId}|${d.month}`,
-        (byMonth.get(`${d.accountId}|${d.month}`) ?? 0) + d.delta,
-      );
+    if (d.month < first) base.set(d.accountId, (base.get(d.accountId) ?? 0) + d.delta);
+    else byMonth.set(`${d.accountId}|${d.month}`, (byMonth.get(`${d.accountId}|${d.month}`) ?? 0) + d.delta);
   }
 
   const running = new Map(accounts.map((a) => [a.id, base.get(a.id) ?? 0]));
@@ -74,14 +64,10 @@ export function buildNetWorthHistory({
     let total = 0;
     let missingRate = false;
     for (const a of accounts) {
-      const cumulative =
-        (running.get(a.id) ?? 0) + (byMonth.get(`${a.id}|${month}`) ?? 0);
+      const cumulative = (running.get(a.id) ?? 0) + (byMonth.get(`${a.id}|${month}`) ?? 0);
       running.set(a.id, cumulative);
       const opening = a.openingDate <= date ? a.openingBalance : 0;
-      const value =
-        opening +
-        cumulative +
-        (a.type === "BROKERAGE" ? (values?.get(a.id) ?? 0) : 0);
+      const value = opening + cumulative + (a.type === "BROKERAGE" ? (values?.get(a.id) ?? 0) : 0);
       if (Math.abs(value) < 0.005) continue;
       const cop = toCop(value, a.currency, usdRate);
       if (cop === null) {
@@ -91,8 +77,7 @@ export function buildNetWorthHistory({
       total += cop;
       byType[a.type] = (byType[a.type] ?? 0) + cop;
     }
-    for (const type of Object.keys(byType) as AccountType[])
-      byType[type] = round2(byType[type]!);
+    for (const type of Object.keys(byType) as AccountType[]) byType[type] = round2(byType[type]!);
     return { month, date, total: round2(total), byType, missingRate };
   });
 }

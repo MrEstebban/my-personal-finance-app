@@ -3,7 +3,14 @@
 import { useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/forms/field";
@@ -43,13 +50,7 @@ export function RegisterYieldDialog({
   );
 }
 
-function RegisterYieldForm({
-  pocket,
-  onDone,
-}: {
-  pocket: { id: string; accruedYield: number };
-  onDone: () => void;
-}) {
+function RegisterYieldForm({ pocket, onDone }: { pocket: { id: string; accruedYield: number }; onDone: () => void }) {
   const form = useFormAction(registerPocketYieldInput, registerPocketYieldAction, {
     initial: { pocketId: pocket.id, date: todayIso(), amount: Math.round(pocket.accruedYield) || undefined },
     successMessage: "Rendimientos registrados",

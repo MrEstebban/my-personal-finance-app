@@ -30,10 +30,7 @@ export function authedAction<S extends z.ZodType, O>(
         const key = issue.path.join(".") || "_";
         fieldErrors[key] ??= issue.message;
       }
-      return fail(
-        Object.values(fieldErrors)[0] ?? "Datos inválidos",
-        fieldErrors,
-      );
+      return fail(Object.values(fieldErrors)[0] ?? "Datos inválidos", fieldErrors);
     }
     try {
       const data = await handler(parsed.data, user);
@@ -42,10 +39,7 @@ export function authedAction<S extends z.ZodType, O>(
     } catch (error) {
       unstable_rethrow(error);
       if (error instanceof UserError)
-        return fail(
-          error.message,
-          error.field ? { [error.field]: error.message } : undefined,
-        );
+        return fail(error.message, error.field ? { [error.field]: error.message } : undefined);
       console.error("[action]", error);
       return fail("Ocurrió un error inesperado. Intenta de nuevo.");
     }

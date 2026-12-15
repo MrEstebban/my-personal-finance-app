@@ -50,9 +50,7 @@ describe("patrimonio mes a mes", () => {
       months,
       today,
     });
-    expect(
-      points.map((p) => [p.month, p.date, p.total, p.missingRate]),
-    ).toEqual([
+    expect(points.map((p) => [p.month, p.date, p.total, p.missingRate])).toEqual([
       ["2026-09", "2026-09-30", 1_000_100, false],
       ["2026-10", "2026-10-31", 1_000_100, false],
       ["2026-11", "2026-11-30", 4_240_100, false],

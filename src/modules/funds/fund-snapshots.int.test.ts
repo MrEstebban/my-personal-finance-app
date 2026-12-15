@@ -70,7 +70,9 @@ describe("Fondos: extractos y rendimientos", () => {
   it("cambiar la fecha de un extracto mueve su rendimiento", async () => {
     await saveFundSnapshot(ctx.userId, snapshot(fundId, "2026-03-30", 1_500_000, "2026-03-31"));
     expect(await snapshotYields(fundId)).toEqual({ "2026-01-31": 15_000, "2026-02-28": 7_000, "2026-03-30": -22_000 });
-    const moved = await db.transaction.findFirstOrThrow({ where: { accountId: fundId, type: "YIELD", amount: -22_000 } });
+    const moved = await db.transaction.findFirstOrThrow({
+      where: { accountId: fundId, type: "YIELD", amount: -22_000 },
+    });
     expect(fromDbDate(moved.date)).toBe("2026-03-30");
   });
 
@@ -98,7 +100,9 @@ describe("Fondos: extractos y rendimientos", () => {
     await expect(saveFundSnapshot(ctx.userId, snapshot(fundId, "2025-12-31", 1))).rejects.toThrow(
       "anterior a la apertura",
     );
-    await expect(saveFundSnapshot(ctx.userId, snapshot(fundId, "2999-01-31", 1))).rejects.toThrow("no puede ser futura");
+    await expect(saveFundSnapshot(ctx.userId, snapshot(fundId, "2999-01-31", 1))).rejects.toThrow(
+      "no puede ser futura",
+    );
     await expect(deleteFund(ctx.userId, fundId)).rejects.toThrow("Archívalo");
   });
 

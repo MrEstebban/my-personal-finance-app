@@ -1,15 +1,6 @@
 "use client";
 
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartLegend, ChartTooltip } from "@/components/charts/chart-tooltip";
 import { CHART_COLORS, CHART_GRID } from "@/components/charts/palette";
 import { formatPct } from "@/lib/money";
@@ -30,9 +21,7 @@ export function ProductRatesChart({
 }: {
   rows: { name: string; kind: keyof typeof KIND_COLOR; rateEa: number }[];
 }) {
-  const kinds = (Object.keys(KIND_COLOR) as (keyof typeof KIND_COLOR)[]).filter(
-    (k) => rows.some((r) => r.kind === k),
-  );
+  const kinds = (Object.keys(KIND_COLOR) as (keyof typeof KIND_COLOR)[]).filter((k) => rows.some((r) => r.kind === k));
   return (
     <div className="grid gap-3">
       {kinds.length > 1 ? (
@@ -51,11 +40,7 @@ export function ProductRatesChart({
             margin={{ top: 0, right: 8, bottom: 0, left: 0 }}
             barCategoryGap="28%"
           >
-            <CartesianGrid
-              horizontal={false}
-              stroke={CHART_GRID}
-              strokeWidth={1}
-            />
+            <CartesianGrid horizontal={false} stroke={CHART_GRID} strokeWidth={1} />
             <XAxis
               type="number"
               tickLine={false}
@@ -70,9 +55,7 @@ export function ProductRatesChart({
               axisLine={{ stroke: CHART_GRID }}
               tick={AXIS_TICK}
               width={128}
-              tickFormatter={(v: string) =>
-                v.length > 18 ? `${v.slice(0, 17)}…` : v
-              }
+              tickFormatter={(v: string) => (v.length > 18 ? `${v.slice(0, 17)}…` : v)}
             />
             <Tooltip
               cursor={{ fill: "var(--muted)", opacity: 0.6 }}
@@ -82,13 +65,8 @@ export function ProductRatesChart({
                   label={props.label as string}
                   payload={props.payload?.map((p) => ({
                     ...p,
-                    name: KIND_LABEL[
-                      (p.payload as { kind: keyof typeof KIND_COLOR }).kind
-                    ],
-                    color:
-                      KIND_COLOR[
-                        (p.payload as { kind: keyof typeof KIND_COLOR }).kind
-                      ],
+                    name: KIND_LABEL[(p.payload as { kind: keyof typeof KIND_COLOR }).kind],
+                    color: KIND_COLOR[(p.payload as { kind: keyof typeof KIND_COLOR }).kind],
                   }))}
                   formatValue={(v) => `${formatPct(v)} E.A.`}
                 />

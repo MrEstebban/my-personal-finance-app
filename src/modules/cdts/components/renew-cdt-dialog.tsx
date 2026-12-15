@@ -52,8 +52,8 @@ export function RenewCdtDialog({
         <DialogHeader>
           <DialogTitle>Renovar {cdt.name}</DialogTitle>
           <DialogDescription>
-            El CDT anterior ya está liquidado. El nuevo se abre con el dinero
-            recibido; ajusta el monto, el plazo o la tasa si cambiaron.
+            El CDT anterior ya está liquidado. El nuevo se abre con el dinero recibido; ajusta el monto, el plazo o la
+            tasa si cambiaron.
           </DialogDescription>
         </DialogHeader>
         {open ? (

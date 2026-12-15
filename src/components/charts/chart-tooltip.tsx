@@ -23,16 +23,16 @@ export function ChartTooltip({
 }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-popover text-popover-foreground min-w-36 rounded-lg border px-3 py-2 text-xs shadow-md">
+    <div className="min-w-36 rounded-lg border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md">
       {label !== undefined && label !== "" ? (
-        <p className="text-muted-foreground mb-1.5">{formatLabel ? formatLabel(String(label)) : label}</p>
+        <p className="mb-1.5 text-muted-foreground">{formatLabel ? formatLabel(String(label)) : label}</p>
       ) : null}
       <div className="grid gap-1">
         {payload.map((row, i) => (
           <div key={i} className="flex items-center gap-2">
             <span className="h-0.5 w-3 rounded-full" style={{ backgroundColor: row.color }} />
             <span className="tabular font-semibold">{formatValue(Number(row.value ?? 0))}</span>
-            <span className="text-muted-foreground truncate">{row.name}</span>
+            <span className="truncate text-muted-foreground">{row.name}</span>
           </div>
         ))}
       </div>
@@ -43,7 +43,7 @@ export function ChartTooltip({
 /** Leyenda (siempre presente con 2+ series): clave + texto en color de texto, no de serie. */
 export function ChartLegend({ items }: { items: { name: string; color: string; shape?: "line" | "rect" }[] }) {
   return (
-    <ul className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
       {items.map((item) => (
         <li key={item.name} className="flex items-center gap-1.5">
           <span

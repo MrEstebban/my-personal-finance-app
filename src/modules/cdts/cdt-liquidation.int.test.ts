@@ -143,12 +143,12 @@ describe("CDT: apertura, liquidación, reversión y renovación", () => {
     const usdId = await createBankAccount(ctx.userId, { name: "Dólares", currency: "USD" });
     const base = { cdtId: otherId, destinationAccountId: bankId, grossInterest: 0, withholding: 0 };
 
-    await expect(
-      liquidateCdt(ctx.userId, liquidateCdtInput.parse({ ...base, date: "2026-01-01" })),
-    ).rejects.toThrow("anterior a la apertura");
-    await expect(
-      liquidateCdt(ctx.userId, liquidateCdtInput.parse({ ...base, date: "2999-01-01" })),
-    ).rejects.toThrow("no puede ser futura");
+    await expect(liquidateCdt(ctx.userId, liquidateCdtInput.parse({ ...base, date: "2026-01-01" }))).rejects.toThrow(
+      "anterior a la apertura",
+    );
+    await expect(liquidateCdt(ctx.userId, liquidateCdtInput.parse({ ...base, date: "2999-01-01" }))).rejects.toThrow(
+      "no puede ser futura",
+    );
     await expect(
       liquidateCdt(ctx.userId, liquidateCdtInput.parse({ ...base, destinationAccountId: usdId, date: "2026-07-14" })),
     ).rejects.toThrow("debe estar en pesos");

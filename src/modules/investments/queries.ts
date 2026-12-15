@@ -37,7 +37,12 @@ async function loadInvestments(userId: string) {
     fees: toNumber(t.fees),
   }));
   const prices = buildPriceHistory(
-    quoteRows.map((q) => ({ instrumentId: q.instrumentId, date: fromDbDate(q.date), price: toNumber(q.price), source: q.source })),
+    quoteRows.map((q) => ({
+      instrumentId: q.instrumentId,
+      date: fromDbDate(q.date),
+      price: toNumber(q.price),
+      source: q.source,
+    })),
     trades,
   );
   const instruments = new Map<string, InstrumentInfo>(
@@ -62,7 +67,10 @@ function valuesAt(byAccount: Map<string, AccountTrade[]>, prices: Map<string, Pr
  * Valor de mercado de las posiciones por cuenta a `asOf` (sin el efectivo), en
  * la moneda de la cuenta. Solo trae cuentas con operaciones. Para el patrimonio (9.2).
  */
-export async function getPositionsValueByAccount(userId: string, asOf: IsoDate = todayIso()): Promise<Map<string, number>> {
+export async function getPositionsValueByAccount(
+  userId: string,
+  asOf: IsoDate = todayIso(),
+): Promise<Map<string, number>> {
   const { byAccount, prices } = await loadInvestments(userId);
   return valuesAt(byAccount, prices, asOf);
 }
@@ -112,7 +120,14 @@ export type RecentTrade = {
 export type Portfolio = {
   accounts: PortfolioAccount[];
   /** Totales en COP de las cuentas que se pueden convertir. */
-  totalsCop: { value: number; cash: number; positions: number; unrealizedPnl: number; realizedPnl: number; dividends: number };
+  totalsCop: {
+    value: number;
+    cash: number;
+    positions: number;
+    unrealizedPnl: number;
+    realizedPnl: number;
+    dividends: number;
+  };
   usdRate: { rate: number; date: IsoDate } | null;
   /** Hay cuentas en USD sin TRM registrada: no entran en `totalsCop`. */
   missingRate: boolean;

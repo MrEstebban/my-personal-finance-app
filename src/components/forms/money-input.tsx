@@ -35,7 +35,7 @@ export function MoneyInput({
   }
   return (
     <div className={cn("relative", className)}>
-      <span className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm">
+      <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-muted-foreground">
         {currency === "COP" ? "$" : "US$"}
       </span>
       <input
@@ -44,7 +44,7 @@ export function MoneyInput({
         autoComplete="off"
         placeholder={placeholder}
         className={cn(
-          "border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive tabular h-9 w-full rounded-lg border py-1 pr-3 text-sm outline-none focus-visible:ring-3 dark:bg-input/30",
+          "tabular h-9 w-full rounded-lg border border-input bg-background py-1 pr-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive dark:bg-input/30",
           currency === "COP" ? "pl-7" : "pl-11",
         )}
         value={text}

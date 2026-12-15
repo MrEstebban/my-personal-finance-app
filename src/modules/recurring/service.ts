@@ -2,13 +2,7 @@ import "server-only";
 import type { z } from "zod";
 import { db } from "@/lib/db";
 import { UserError } from "@/lib/action-result";
-import {
-  addDays,
-  fromDbDate,
-  todayIso,
-  toDbDate,
-  type IsoDate,
-} from "@/lib/dates";
+import { addDays, fromDbDate, todayIso, toDbDate, type IsoDate } from "@/lib/dates";
 import { toNumber } from "@/lib/money";
 import { assertOwnedAccount } from "@/modules/accounts/service";
 import { BASIC_ACCOUNT_TYPES } from "@/modules/transactions/domain/ledger";
@@ -21,14 +15,8 @@ type RuleData = z.output<typeof recurringRuleInput>;
 const RULE_ACCOUNT_TYPES = [...BASIC_ACCOUNT_TYPES, "POCKET" as const];
 
 async function validateRule(userId: string, input: RuleData) {
-  const account = await assertOwnedAccount(
-    db,
-    userId,
-    input.accountId,
-    RULE_ACCOUNT_TYPES,
-  );
-  if (account.archived)
-    throw new UserError("La cuenta está archivada", "accountId");
+  const account = await assertOwnedAccount(db, userId, input.accountId, RULE_ACCOUNT_TYPES);
+  if (account.archived) throw new UserError("La cuenta está archivada", "accountId");
   if (input.categoryId) {
     const category = await db.category.findFirst({
       where: { id: input.categoryId, userId },
@@ -36,9 +24,7 @@ async function validateRule(userId: string, input: RuleData) {
     if (!category) throw new UserError("La categoría no existe", "categoryId");
     if (category.kind !== input.type) {
       throw new UserError(
-        input.type === "INCOME"
-          ? "Elige una categoría de ingreso"
-          : "Elige una categoría de gasto",
+        input.type === "INCOME" ? "Elige una categoría de ingreso" : "Elige una categoría de gasto",
         "categoryId",
       );
     }
@@ -75,18 +61,12 @@ export async function createRecurringRule(userId: string, input: RuleData) {
 }
 
 /** Edita la regla (los movimientos ya creados no cambian) y pone al día lo pendiente. */
-export async function updateRecurringRule(
-  userId: string,
-  input: z.output<typeof updateRecurringRuleInput>,
-) {
+export async function updateRecurringRule(userId: string, input: z.output<typeof updateRecurringRuleInput>) {
   const current = await assertOwnedRule(userId, input.id);
   await validateRule(userId, input);
   // Una regla que terminó por su fecha final se reactiva al editarla (el esquema ya garantiza
   // fin ≥ próxima fecha). Una pausada a mano sigue pausada.
-  const finished =
-    !current.active &&
-    current.endDate !== null &&
-    current.nextDate > current.endDate;
+  const finished = !current.active && current.endDate !== null && current.nextDate > current.endDate;
   await db.recurringRule.update({
     where: { id: input.id },
     data: { ...ruleData(input), ...(finished ? { active: true } : {}) },
@@ -99,11 +79,7 @@ export async function updateRecurringRule(
  * Pausar / reanudar. Al reanudar, la próxima fecha salta a la primera ocurrencia
  * desde hoy: no se generan de golpe los movimientos del tiempo en pausa.
  */
-export async function setRecurringRuleActive(
-  userId: string,
-  id: string,
-  active: boolean,
-) {
+export async function setRecurringRuleActive(userId: string, id: string, active: boolean) {
   const rule = await assertOwnedRule(userId, id);
   if (!active) {
     await db.recurringRule.update({ where: { id }, data: { active: false } });
@@ -120,10 +96,7 @@ export async function setRecurringRuleActive(
     });
     const anchorDay =
       rule.frequency === "MONTHLY"
-        ? resolveAnchorDay(
-            nextDate,
-            first ? Number(fromDbDate(first.date).slice(8, 10)) : null,
-          )
+        ? resolveAnchorDay(nextDate, first ? Number(fromDbDate(first.date).slice(8, 10)) : null)
         : undefined;
     // Primera ocurrencia ≥ hoy (las anteriores se saltan, sin límite de recuperación).
     nextDate = dueOccurrences(
@@ -132,10 +105,7 @@ export async function setRecurringRuleActive(
       Infinity,
     ).nextDate;
   }
-  if (endDate && nextDate > endDate)
-    throw new UserError(
-      "La regla ya terminó: cambia la fecha final para reanudarla",
-    );
+  if (endDate && nextDate > endDate) throw new UserError("La regla ya terminó: cambia la fecha final para reanudarla");
   await db.recurringRule.update({
     where: { id },
     data: { active: true, nextDate: toDbDate(nextDate) },

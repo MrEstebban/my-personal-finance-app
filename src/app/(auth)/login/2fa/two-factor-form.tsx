@@ -65,7 +65,7 @@ export function TwoFactorForm() {
         </InputOTP>
       )}
       {error ? (
-        <p role="alert" className="text-destructive text-center text-sm">
+        <p role="alert" className="text-center text-sm text-destructive">
           {error}
         </p>
       ) : null}

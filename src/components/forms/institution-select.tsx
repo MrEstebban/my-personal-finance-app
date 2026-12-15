@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export type InstitutionChoice = {
   id: string;
@@ -33,27 +27,15 @@ export function InstitutionSelect({
   invalid?: boolean;
 }) {
   return (
-    <Select
-      value={value ?? (allowNone ? NONE : "")}
-      onValueChange={(v) => onChange(v === NONE ? null : v)}
-    >
-      <SelectTrigger
-        id={id}
-        className="w-full min-w-0 overflow-hidden"
-        aria-invalid={invalid || undefined}
-      >
-        <SelectValue
-          placeholder={allowNone ? "Sin entidad" : "Elige la entidad"}
-        />
+    <Select value={value ?? (allowNone ? NONE : "")} onValueChange={(v) => onChange(v === NONE ? null : v)}>
+      <SelectTrigger id={id} className="w-full min-w-0 overflow-hidden" aria-invalid={invalid || undefined}>
+        <SelectValue placeholder={allowNone ? "Sin entidad" : "Elige la entidad"} />
       </SelectTrigger>
       <SelectContent>
         {allowNone ? <SelectItem value={NONE}>Sin entidad</SelectItem> : null}
         {institutions.map((i) => (
           <SelectItem key={i.id} value={i.id}>
-            <span
-              className="size-2.5 rounded-full"
-              style={{ backgroundColor: i.color ?? "#a29aa8" }}
-            />
+            <span className="size-2.5 rounded-full" style={{ backgroundColor: i.color ?? "#a29aa8" }} />
             {i.name}
           </SelectItem>
         ))}

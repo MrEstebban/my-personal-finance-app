@@ -47,7 +47,7 @@ export function SnapshotTable({
               <Amount value={s.yieldAmount} signed />
             </TableCell>
             <TableCell className="tabular text-right">{s.rateEa === null ? "—" : formatPct(s.rateEa)}</TableCell>
-            <TableCell className="tabular text-muted-foreground text-right">
+            <TableCell className="tabular text-right text-muted-foreground">
               {s.impliedEa === null ? "—" : formatPct(s.impliedEa)}
             </TableCell>
             <TableCell>

@@ -3,7 +3,14 @@
 import { useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/forms/field";
 import { MoneyInput } from "@/components/forms/money-input";
@@ -49,7 +56,12 @@ function ExchangeRateForm({ currentRate, onDone }: { currentRate: number | null;
         />
       </Field>
       <Field label="Fecha" htmlFor="fx-date" error={form.errors.date}>
-        <Input id="fx-date" type="date" value={form.values.date ?? ""} onChange={(e) => form.set("date", e.target.value)} />
+        <Input
+          id="fx-date"
+          type="date"
+          value={form.values.date ?? ""}
+          onChange={(e) => form.set("date", e.target.value)}
+        />
       </Field>
       <Button type="submit" disabled={form.pending}>
         {form.pending ? <Loader2 className="animate-spin" /> : null}

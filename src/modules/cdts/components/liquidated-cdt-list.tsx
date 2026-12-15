@@ -27,11 +27,7 @@ export function LiquidatedCdtList({
     <Card>
       <CardContent className="divide-y">
         {cdts.map((cdt) => {
-          const netInterest = cdt.liquidation
-            ? round2(
-                cdt.liquidation.grossInterest - cdt.liquidation.withholding,
-              )
-            : 0;
+          const netInterest = cdt.liquidation ? round2(cdt.liquidation.grossInterest - cdt.liquidation.withholding) : 0;
           return (
             <div
               key={cdt.id}
@@ -40,21 +36,13 @@ export function LiquidatedCdtList({
               <div className="min-w-0 space-y-0.5">
                 <p className="truncate font-medium">
                   {cdt.name}
-                  <span className="text-muted-foreground font-normal">
-                    {" "}
-                    · {cdt.institution?.name ?? "Sin entidad"}
-                  </span>
+                  <span className="font-normal text-muted-foreground"> · {cdt.institution?.name ?? "Sin entidad"}</span>
                 </p>
-                <p className="text-muted-foreground flex flex-wrap items-center gap-x-1 text-xs">
-                  {cdt.liquidatedAt ? (
-                    <>Liquidado el {formatDate(cdt.liquidatedAt)}</>
-                  ) : (
-                    "Liquidado"
-                  )}
+                <p className="flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
+                  {cdt.liquidatedAt ? <>Liquidado el {formatDate(cdt.liquidatedAt)}</> : "Liquidado"}
                   {cdt.liquidation?.destination ? (
                     <>
-                      <ArrowRight className="size-3" aria-label="hacia" />{" "}
-                      {cdt.liquidation.destination.name}
+                      <ArrowRight className="size-3" aria-label="hacia" /> {cdt.liquidation.destination.name}
                     </>
                   ) : null}
                   <span>
@@ -62,19 +50,15 @@ export function LiquidatedCdtList({
                   </span>
                 </p>
                 {cdt.renewedTo ? (
-                  <p className="text-muted-foreground flex items-center gap-1 text-xs">
-                    <RefreshCw className="size-3" aria-hidden /> Renovado en{" "}
-                    {cdt.renewedTo.name}
+                  <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <RefreshCw className="size-3" aria-hidden /> Renovado en {cdt.renewedTo.name}
                   </p>
                 ) : null}
               </div>
               <div className="flex items-center justify-between gap-3 sm:justify-end">
                 <div className="text-left sm:text-right">
-                  <Amount
-                    value={cdt.liquidation?.received ?? 0}
-                    className="font-medium"
-                  />
-                  <p className="text-muted-foreground text-xs">
+                  <Amount value={cdt.liquidation?.received ?? 0} className="font-medium" />
+                  <p className="text-xs text-muted-foreground">
                     Intereses netos <Amount value={netInterest} signed />
                   </p>
                 </div>

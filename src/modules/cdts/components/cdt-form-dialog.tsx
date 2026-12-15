@@ -13,13 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -27,14 +21,8 @@ import { Amount } from "@/components/amount";
 import { Field } from "@/components/forms/field";
 import { MoneyInput } from "@/components/forms/money-input";
 import { DecimalInput } from "@/components/forms/decimal-input";
-import {
-  AccountSelect,
-  type AccountChoice,
-} from "@/components/forms/entity-selects";
-import {
-  InstitutionSelect,
-  type InstitutionChoice,
-} from "@/components/forms/institution-select";
+import { AccountSelect, type AccountChoice } from "@/components/forms/entity-selects";
+import { InstitutionSelect, type InstitutionChoice } from "@/components/forms/institution-select";
 import type { InterestPayment } from "@/generated/prisma/enums";
 import { useFormAction } from "@/hooks/use-form-action";
 import { formatDateLong, todayIso, type IsoDate } from "@/lib/dates";
@@ -65,16 +53,12 @@ export type CdtFormValues = {
 };
 
 const TERM_PRESETS = [90, 180, 360, 540];
-const INTEREST_PAYMENTS = Object.keys(
-  INTEREST_PAYMENT_LABELS,
-) as InterestPayment[];
+const INTEREST_PAYMENTS = Object.keys(INTEREST_PAYMENT_LABELS) as InterestPayment[];
 const FUNDING_TYPES = new Set(["BANK", "WALLET", "CASH", "POCKET"]);
 
 /** Cuentas en pesos desde/hacia las que se mueve el dinero de un CDT. */
 export function cdtMoneyAccounts(accounts: AccountChoice[]) {
-  return accounts.filter(
-    (a) => a.currency === "COP" && FUNDING_TYPES.has(a.type),
-  );
+  return accounts.filter((a) => a.currency === "COP" && FUNDING_TYPES.has(a.type));
 }
 
 /** Crear o editar un CDT, con vista previa en vivo del vencimiento y los intereses. */
@@ -98,23 +82,14 @@ export function CdtFormDialog({
         <DialogHeader>
           <DialogTitle>{initial ? "Editar CDT" : "Nuevo CDT"}</DialogTitle>
           <DialogDescription>
-            Copia los datos del certificado: monto, fecha de apertura, plazo en
-            días y tasa efectiva anual.
+            Copia los datos del certificado: monto, fecha de apertura, plazo en días y tasa efectiva anual.
           </DialogDescription>
         </DialogHeader>
         {open ? (
           initial ? (
-            <EditCdtForm
-              institutions={institutions}
-              initial={initial}
-              onDone={() => setOpen(false)}
-            />
+            <EditCdtForm institutions={institutions} initial={initial} onDone={() => setOpen(false)} />
           ) : (
-            <CreateCdtForm
-              institutions={institutions}
-              accounts={accounts ?? []}
-              onDone={() => setOpen(false)}
-            />
+            <CreateCdtForm institutions={institutions} accounts={accounts ?? []} onDone={() => setOpen(false)} />
           )
         ) : null}
       </DialogContent>
@@ -152,11 +127,7 @@ function TermsFields({
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field
-          label="Banco o entidad"
-          htmlFor="cdt-institution"
-          error={errors.institutionId}
-        >
+        <Field label="Banco o entidad" htmlFor="cdt-institution" error={errors.institutionId}>
           <InstitutionSelect
             id="cdt-institution"
             institutions={institutions}
@@ -166,11 +137,7 @@ function TermsFields({
             onChange={(id) => set("institutionId", id)}
           />
         </Field>
-        <Field
-          label="Monto invertido"
-          htmlFor="cdt-principal"
-          error={errors.principal}
-        >
+        <Field label="Monto invertido" htmlFor="cdt-principal" error={errors.principal}>
           <MoneyInput
             id="cdt-principal"
             value={v.principal as number | undefined}
@@ -179,11 +146,7 @@ function TermsFields({
         </Field>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field
-          label="Fecha de apertura"
-          htmlFor="cdt-start"
-          error={errors.startDate}
-        >
+        <Field label="Fecha de apertura" htmlFor="cdt-start" error={errors.startDate}>
           <Input
             id="cdt-start"
             type="date"
@@ -197,11 +160,7 @@ function TermsFields({
             inputMode="numeric"
             autoComplete="off"
             className="tabular"
-            value={
-              v.termDays === undefined || v.termDays === null
-                ? ""
-                : String(v.termDays)
-            }
+            value={v.termDays === undefined || v.termDays === null ? "" : String(v.termDays)}
             onChange={(e) => {
               const digits = e.target.value.replace(/\D/g, "").slice(0, 4);
               set("termDays", digits ? Number(digits) : undefined);
@@ -217,11 +176,7 @@ function TermsFields({
             onValueChange={(d) => d && set("termDays", Number(d))}
           >
             {TERM_PRESETS.map((d) => (
-              <ToggleGroupItem
-                key={d}
-                value={String(d)}
-                className="flex-1 text-xs"
-              >
+              <ToggleGroupItem key={d} value={String(d)} className="flex-1 text-xs">
                 {d} d
               </ToggleGroupItem>
             ))}
@@ -240,10 +195,7 @@ function TermsFields({
           />
         </Field>
         <Field label="Pago de intereses" htmlFor="cdt-payment">
-          <Select
-            value={v.interestPayment ?? "AT_MATURITY"}
-            onValueChange={(p) => set("interestPayment", p)}
-          >
+          <Select value={v.interestPayment ?? "AT_MATURITY"} onValueChange={(p) => set("interestPayment", p)}>
             <SelectTrigger id="cdt-payment" className="w-full">
               <SelectValue />
             </SelectTrigger>
@@ -272,43 +224,26 @@ function DetailFields({
   errors: Record<string, string>;
   institutions: InstitutionChoice[];
 }) {
-  const institution =
-    institutions.find((i) => i.id === v.institutionId)?.name ?? null;
+  const institution = institutions.find((i) => i.id === v.institutionId)?.name ?? null;
   const term = Number(v.termDays);
-  const hasErrors = Boolean(
-    errors.name || errors.certificateNumber || errors.withholdingPct,
-  );
+  const hasErrors = Boolean(errors.name || errors.certificateNumber || errors.withholdingPct);
   return (
     // Se abre solo si hay errores aquí, para que no queden ocultos.
     <details className="rounded-lg border" open={hasErrors || undefined}>
-      <summary className="hover:bg-muted cursor-pointer rounded-lg px-3 py-2 text-sm font-medium">
-        Más detalles{" "}
-        <span className="text-muted-foreground font-normal">
-          (nombre, certificado, retención…)
-        </span>
+      <summary className="cursor-pointer rounded-lg px-3 py-2 text-sm font-medium hover:bg-muted">
+        Más detalles <span className="font-normal text-muted-foreground">(nombre, certificado, retención…)</span>
       </summary>
       <div className="grid gap-4 border-t p-3">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field
-            label="Nombre (opcional)"
-            htmlFor="cdt-name"
-            error={errors.name}
-          >
+          <Field label="Nombre (opcional)" htmlFor="cdt-name" error={errors.name}>
             <Input
               id="cdt-name"
-              placeholder={defaultCdtName(
-                institution,
-                Number.isInteger(term) && term > 0 ? term : 180,
-              )}
+              placeholder={defaultCdtName(institution, Number.isInteger(term) && term > 0 ? term : 180)}
               value={v.name ?? ""}
               onChange={(e) => set("name", e.target.value)}
             />
           </Field>
-          <Field
-            label="N.º de certificado (opcional)"
-            htmlFor="cdt-certificate"
-            error={errors.certificateNumber}
-          >
+          <Field label="N.º de certificado (opcional)" htmlFor="cdt-certificate" error={errors.certificateNumber}>
             <Input
               id="cdt-certificate"
               value={v.certificateNumber ?? ""}
@@ -332,21 +267,12 @@ function DetailFields({
             />
           </Field>
           <div className="flex items-center gap-3 sm:pt-7">
-            <Switch
-              id="cdt-renew"
-              checked={v.autoRenew ?? false}
-              onCheckedChange={(c) => set("autoRenew", c)}
-            />
+            <Switch id="cdt-renew" checked={v.autoRenew ?? false} onCheckedChange={(c) => set("autoRenew", c)} />
             <Label htmlFor="cdt-renew">Renovación automática</Label>
           </div>
         </div>
         <Field label="Notas (opcional)" htmlFor="cdt-notes">
-          <Textarea
-            id="cdt-notes"
-            rows={2}
-            value={v.notes ?? ""}
-            onChange={(e) => set("notes", e.target.value)}
-          />
+          <Textarea id="cdt-notes" rows={2} value={v.notes ?? ""} onChange={(e) => set("notes", e.target.value)} />
         </Field>
       </div>
     </details>
@@ -367,12 +293,8 @@ export function CdtPreview({ values }: { values: Values }) {
   const parsed = previewInput.safeParse(values);
   if (!parsed.success) {
     return (
-      <div
-        aria-live="polite"
-        className="text-muted-foreground rounded-lg border border-dashed p-3 text-sm"
-      >
-        Completa el monto, la fecha, el plazo y la tasa para ver cuánto vas a
-        recibir.
+      <div aria-live="polite" className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
+        Completa el monto, la fecha, el plazo y la tasa para ver cuánto vas a recibir.
       </div>
     );
   }
@@ -382,28 +304,17 @@ export function CdtPreview({ values }: { values: Values }) {
   const matured = maturity <= todayIso();
 
   return (
-    <div
-      aria-live="polite"
-      className="bg-accent/40 grid gap-3 rounded-lg border p-3 text-sm"
-    >
+    <div aria-live="polite" className="grid gap-3 rounded-lg border bg-accent/40 p-3 text-sm">
       <p>
-        {matured ? "Venció el" : "Vence el"}{" "}
-        <strong>{formatDateLong(maturity)}</strong>
-        {matured ? (
-          <span className="text-muted-foreground">
-            {" "}
-            — quedará pendiente por liquidar
-          </span>
-        ) : null}
+        {matured ? "Venció el" : "Vence el"} <strong>{formatDateLong(maturity)}</strong>
+        {matured ? <span className="text-muted-foreground"> — quedará pendiente por liquidar</span> : null}
       </p>
       <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
         <dt className="text-muted-foreground">Intereses brutos</dt>
         <dd className="text-right">
           <Amount value={p.gross} />
         </dd>
-        <dt className="text-muted-foreground">
-          Retención ({formatPct(terms.withholdingPct, 0)})
-        </dt>
+        <dt className="text-muted-foreground">Retención ({formatPct(terms.withholdingPct, 0)})</dt>
         <dd className="text-right">
           <Amount value={-p.withholding} signed />
         </dd>
@@ -417,28 +328,20 @@ export function CdtPreview({ values }: { values: Values }) {
         </dd>
       </dl>
       {p.periodic ? (
-        <p className="text-muted-foreground text-xs">
+        <p className="text-xs text-muted-foreground">
           {p.periodic.periods} {p.periodic.periods === 1 ? "pago" : "pagos"} de{" "}
-          <Amount value={p.periodic.netPerPeriod} /> netos cada{" "}
-          {p.periodic.periodDays} días. Los intereses no se reinvierten, por eso
-          el total es algo menor que con pago al vencimiento.
+          <Amount value={p.periodic.netPerPeriod} /> netos cada {p.periodic.periodDays} días. Los intereses no se
+          reinvierten, por eso el total es algo menor que con pago al vencimiento.
         </p>
       ) : null}
-      <p className="text-muted-foreground text-xs">
-        Estimado sobre 365 días; el valor exacto lo confirma el banco al
-        liquidar.
+      <p className="text-xs text-muted-foreground">
+        Estimado sobre 365 días; el valor exacto lo confirma el banco al liquidar.
       </p>
     </div>
   );
 }
 
-function SubmitButton({
-  pending,
-  children,
-}: {
-  pending: boolean;
-  children: ReactNode;
-}) {
+function SubmitButton({ pending, children }: { pending: boolean; children: ReactNode }) {
   return (
     <Button type="submit" disabled={pending}>
       {pending ? <Loader2 className="animate-spin" /> : null}
@@ -475,12 +378,7 @@ function CreateCdtForm({
 
   return (
     <form onSubmit={form.submit} className="grid gap-4">
-      <TermsFields
-        values={v}
-        set={set}
-        errors={form.errors}
-        institutions={institutions}
-      />
+      <TermsFields values={v} set={set} errors={form.errors} institutions={institutions} />
       <CdtPreview values={v} />
 
       <div className="grid gap-3 rounded-lg border p-3">
@@ -493,20 +391,13 @@ function CreateCdtForm({
           onValueChange={(m) => {
             if (!m) return;
             setMode(m as typeof mode);
-            set(
-              "fundingAccountId",
-              m === "transfer" ? (funding[0]?.id ?? null) : null,
-            );
+            set("fundingAccountId", m === "transfer" ? (funding[0]?.id ?? null) : null);
           }}
         >
           <ToggleGroupItem value="existing" className="flex-1">
             Ya tengo el CDT
           </ToggleGroupItem>
-          <ToggleGroupItem
-            value="transfer"
-            className="flex-1"
-            disabled={!funding.length}
-          >
+          <ToggleGroupItem value="transfer" className="flex-1" disabled={!funding.length}>
             Sale de una cuenta
           </ToggleGroupItem>
         </ToggleGroup>
@@ -525,19 +416,13 @@ function CreateCdtForm({
             />
           </Field>
         ) : (
-          <p className="text-muted-foreground text-xs">
-            Solo se registra el CDT con su saldo; no se descuenta de ninguna
-            cuenta.
+          <p className="text-xs text-muted-foreground">
+            Solo se registra el CDT con su saldo; no se descuenta de ninguna cuenta.
           </p>
         )}
       </div>
 
-      <DetailFields
-        values={v}
-        set={set}
-        errors={form.errors}
-        institutions={institutions}
-      />
+      <DetailFields values={v} set={set} errors={form.errors} institutions={institutions} />
       <SubmitButton pending={form.pending}>Crear CDT</SubmitButton>
     </form>
   );
@@ -553,10 +438,8 @@ function EditCdtForm({
   onDone: () => void;
 }) {
   // Si el nombre es el automático, se deja vacío para que se regenere al cambiar plazo o entidad.
-  const institution =
-    institutions.find((i) => i.id === initial.institutionId)?.name ?? null;
-  const autoName =
-    initial.name === defaultCdtName(institution, initial.termDays);
+  const institution = institutions.find((i) => i.id === initial.institutionId)?.name ?? null;
+  const autoName = initial.name === defaultCdtName(institution, initial.termDays);
   const form = useFormAction(updateCdtInput, updateCdtAction, {
     initial: { ...initial, name: autoName ? "" : initial.name },
     successMessage: "CDT actualizado",
@@ -567,23 +450,12 @@ function EditCdtForm({
 
   return (
     <form onSubmit={form.submit} className="grid gap-4">
-      <TermsFields
-        values={v}
-        set={set}
-        errors={form.errors}
-        institutions={institutions}
-      />
-      <p className="text-muted-foreground -mt-2 text-xs">
-        Si cambias el monto o la fecha, también se ajusta el traslado de
-        apertura (si lo hubo).
+      <TermsFields values={v} set={set} errors={form.errors} institutions={institutions} />
+      <p className="-mt-2 text-xs text-muted-foreground">
+        Si cambias el monto o la fecha, también se ajusta el traslado de apertura (si lo hubo).
       </p>
       <CdtPreview values={v} />
-      <DetailFields
-        values={v}
-        set={set}
-        errors={form.errors}
-        institutions={institutions}
-      />
+      <DetailFields values={v} set={set} errors={form.errors} institutions={institutions} />
       <SubmitButton pending={form.pending}>Guardar cambios</SubmitButton>
     </form>
   );
@@ -631,13 +503,8 @@ export function RenewCdtForm({
 
   return (
     <form onSubmit={form.submit} className="grid gap-4">
-      <TermsFields
-        values={v}
-        set={set}
-        errors={form.errors}
-        institutions={institutions}
-      />
-      <p className="text-muted-foreground -mt-2 text-xs">
+      <TermsFields values={v} set={set} errors={form.errors} institutions={institutions} />
+      <p className="-mt-2 text-xs text-muted-foreground">
         Confirma con el banco la tasa de la renovación: suele cambiar.
       </p>
       <CdtPreview values={v} />
@@ -654,12 +521,7 @@ export function RenewCdtForm({
           onChange={(id) => set("fundingAccountId", id)}
         />
       </Field>
-      <DetailFields
-        values={v}
-        set={set}
-        errors={form.errors}
-        institutions={institutions}
-      />
+      <DetailFields values={v} set={set} errors={form.errors} institutions={institutions} />
       <SubmitButton pending={form.pending}>Renovar CDT</SubmitButton>
     </form>
   );

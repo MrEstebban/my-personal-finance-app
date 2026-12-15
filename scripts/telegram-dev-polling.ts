@@ -21,9 +21,7 @@ async function main() {
     },
   });
   if (!process.env.TELEGRAM_BOT_TOKEN) {
-    throw new Error(
-      "Falta TELEGRAM_BOT_TOKEN en .env (el token que te da @BotFather).",
-    );
+    throw new Error("Falta TELEGRAM_BOT_TOKEN en .env (el token que te da @BotFather).");
   }
   const bot = getBot();
 
@@ -37,9 +35,7 @@ async function main() {
       );
     }
     await bot.api.deleteWebhook();
-    console.log(
-      `⚠ Webhook eliminado (${info.url}). Recuerda volver a registrarlo con npm run telegram:set-webhook.`,
-    );
+    console.log(`⚠ Webhook eliminado (${info.url}). Recuerda volver a registrarlo con npm run telegram:set-webhook.`);
   }
 
   await bot.api.setMyCommands(
@@ -60,12 +56,8 @@ async function main() {
     allowed_updates: ["message", "callback_query"],
     drop_pending_updates: values["drop-pending"],
     onStart: (me) => {
-      console.log(
-        `✓ @${me.username} escuchando (long polling). Escríbele en Telegram; Ctrl+C para detenerlo.`,
-      );
-      console.log(
-        "  Para vincular el chat: genera un código en Configuración → Telegram y envía /vincular CODIGO.",
-      );
+      console.log(`✓ @${me.username} escuchando (long polling). Escríbele en Telegram; Ctrl+C para detenerlo.`);
+      console.log("  Para vincular el chat: genera un código en Configuración → Telegram y envía /vincular CODIGO.");
     },
   });
 }

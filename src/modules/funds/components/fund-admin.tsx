@@ -19,13 +19,13 @@ export function FundSyncAlert({ fundId, dates }: { fundId: string; dates: IsoDat
   return (
     <div
       role="status"
-      className="bg-accent text-accent-foreground mb-6 flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center"
+      className="mb-6 flex flex-col gap-3 rounded-xl border bg-accent p-4 text-accent-foreground sm:flex-row sm:items-center"
     >
       <TriangleAlert className="size-5 shrink-0" aria-hidden />
       <p className="flex-1 text-sm">
         <strong>El saldo de la app no cuadra con {dates.length === 1 ? "el extracto" : "los extractos"} del </strong>
-        {dates.map(formatDate).join(", ")}. Suele pasar al registrar un aporte o retiro con fecha anterior a un
-        extracto ya guardado. Recalcula para ajustar los rendimientos.
+        {dates.map(formatDate).join(", ")}. Suele pasar al registrar un aporte o retiro con fecha anterior a un extracto
+        ya guardado. Recalcula para ajustar los rendimientos.
       </p>
       <Button
         size="sm"
@@ -62,7 +62,12 @@ export function FundManageActions({ fund }: { fund: { id: string; name: string; 
         successMessage={fund.archived ? "Fondo restaurado" : "Fondo archivado"}
         onConfirm={() => archiveFundAction({ id: fund.id, archived: !fund.archived })}
         trigger={
-          <Button variant="ghost" size="icon" aria-label={fund.archived ? "Restaurar fondo" : "Archivar fondo"} title={fund.archived ? "Restaurar" : "Archivar"}>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={fund.archived ? "Restaurar fondo" : "Archivar fondo"}
+            title={fund.archived ? "Restaurar" : "Archivar"}
+          >
             {fund.archived ? <ArchiveRestore /> : <Archive />}
           </Button>
         }

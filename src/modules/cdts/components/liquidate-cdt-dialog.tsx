@@ -18,10 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { Amount } from "@/components/amount";
 import { Field } from "@/components/forms/field";
 import { MoneyInput } from "@/components/forms/money-input";
-import {
-  AccountSelect,
-  type AccountChoice,
-} from "@/components/forms/entity-selects";
+import { AccountSelect, type AccountChoice } from "@/components/forms/entity-selects";
 import { useFormAction } from "@/hooks/use-form-action";
 import { formatDate, minDate, todayIso, type IsoDate } from "@/lib/dates";
 import { formatMoney, formatPct, round2 } from "@/lib/money";
@@ -69,8 +66,8 @@ export function LiquidateCdtDialog({
         <DialogHeader>
           <DialogTitle>Liquidar {cdt.name}</DialogTitle>
           <DialogDescription>
-            Registra lo que pagó el banco. Los valores vienen calculados;
-            corrígelos con los del extracto si son distintos.
+            Registra lo que pagó el banco. Los valores vienen calculados; corrígelos con los del extracto si son
+            distintos.
           </DialogDescription>
         </DialogHeader>
         {open ? (
@@ -109,9 +106,7 @@ function LiquidateForm({
   const form = useFormAction(liquidateCdtInput, liquidateCdtAction, {
     initial: {
       cdtId: cdt.id,
-      destinationAccountId:
-        (destinations.find((a) => a.id === defaultAccountId) ?? destinations[0])
-          ?.id ?? "",
+      destinationAccountId: (destinations.find((a) => a.id === defaultAccountId) ?? destinations[0])?.id ?? "",
       date: initialDate,
       grossInterest: initial.gross,
       withholding: initial.withholding,
@@ -128,18 +123,13 @@ function LiquidateForm({
 
   const gross = typeof v.grossInterest === "number" ? v.grossInterest : null;
   const tax = typeof v.withholding === "number" ? v.withholding : null;
-  const total =
-    gross !== null && tax !== null ? round2(cdt.principal + gross - tax) : null;
+  const total = gross !== null && tax !== null ? round2(cdt.principal + gross - tax) : null;
   const early = typeof v.date === "string" && v.date < cdt.maturityDate;
 
   return (
     <form onSubmit={form.submit} className="grid gap-4">
       <div className="grid gap-4">
-        <Field
-          label="El dinero llega a"
-          htmlFor="liq-destination"
-          error={form.errors.destinationAccountId}
-        >
+        <Field label="El dinero llega a" htmlFor="liq-destination" error={form.errors.destinationAccountId}>
           <AccountSelect
             id="liq-destination"
             accounts={destinations}
@@ -174,27 +164,21 @@ function LiquidateForm({
       </div>
 
       {early ? (
-        <p className="bg-accent text-accent-foreground rounded-lg px-3 py-2 text-xs">
-          Liquidas antes del vencimiento: los intereses sugeridos son los
-          causados hasta esa fecha. Muchos bancos no permiten redimir un CDT
-          antes de tiempo; confirma el valor con tu banco.
+        <p className="rounded-lg bg-accent px-3 py-2 text-xs text-accent-foreground">
+          Liquidas antes del vencimiento: los intereses sugeridos son los causados hasta esa fecha. Muchos bancos no
+          permiten redimir un CDT antes de tiempo; confirma el valor con tu banco.
         </p>
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field
-          label="Intereses brutos"
-          htmlFor="liq-gross"
-          error={form.errors.grossInterest}
-        >
+        <Field label="Intereses brutos" htmlFor="liq-gross" error={form.errors.grossInterest}>
           <MoneyInput
             id="liq-gross"
             value={v.grossInterest as number | undefined}
             onChange={(n) => {
               setTouched((t) => ({ ...t, gross: true }));
               set("grossInterest", n);
-              if (!touched.withholding)
-                set("withholding", withholdingFor(n ?? null));
+              if (!touched.withholding) set("withholding", withholdingFor(n ?? null));
             }}
           />
         </Field>
@@ -216,7 +200,7 @@ function LiquidateForm({
 
       <dl
         aria-live="polite"
-        className="bg-accent/40 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 rounded-lg border p-3 text-sm"
+        className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 rounded-lg border bg-accent/40 p-3 text-sm"
       >
         <dt className="text-muted-foreground">Capital</dt>
         <dd className="text-right">
@@ -224,30 +208,19 @@ function LiquidateForm({
         </dd>
         <dt className="text-muted-foreground">Intereses netos</dt>
         <dd className="text-right">
-          {gross !== null && tax !== null ? (
-            <Amount value={round2(gross - tax)} signed />
-          ) : (
-            "—"
-          )}
+          {gross !== null && tax !== null ? <Amount value={round2(gross - tax)} signed /> : "—"}
         </dd>
         <dt className="border-t pt-1 font-medium">Total a recibir</dt>
-        <dd className="border-t pt-1 text-right font-semibold">
-          {total !== null ? <Amount value={total} /> : "—"}
-        </dd>
+        <dd className="border-t pt-1 text-right font-semibold">{total !== null ? <Amount value={total} /> : "—"}</dd>
       </dl>
 
       <div className="flex items-start gap-3 rounded-lg border p-3">
-        <Switch
-          id="liq-renew"
-          checked={renew}
-          onCheckedChange={setRenew}
-          className="mt-0.5"
-        />
+        <Switch id="liq-renew" checked={renew} onCheckedChange={setRenew} className="mt-0.5" />
         <div className="grid gap-0.5">
           <Label htmlFor="liq-renew">Renovar al liquidar</Label>
-          <p className="text-muted-foreground text-xs">
-            Después de liquidar te pedimos los datos del nuevo CDT (monto, plazo
-            y tasa), fondeado desde la cuenta destino.
+          <p className="text-xs text-muted-foreground">
+            Después de liquidar te pedimos los datos del nuevo CDT (monto, plazo y tasa), fondeado desde la cuenta
+            destino.
           </p>
         </div>
       </div>
@@ -257,16 +230,12 @@ function LiquidateForm({
         {renew ? "Liquidar y continuar con la renovación" : "Liquidar CDT"}
       </Button>
       {!destinations.length ? (
-        <p className="text-muted-foreground text-xs">
-          Necesitas una cuenta en pesos activa para recibir el dinero.
-        </p>
+        <p className="text-xs text-muted-foreground">Necesitas una cuenta en pesos activa para recibir el dinero.</p>
       ) : null}
     </form>
   );
 
   function withholdingFor(amount: number | null) {
-    return amount === null
-      ? undefined
-      : Math.round((amount * cdt.withholdingPct) / 100);
+    return amount === null ? undefined : Math.round((amount * cdt.withholdingPct) / 100);
   }
 }

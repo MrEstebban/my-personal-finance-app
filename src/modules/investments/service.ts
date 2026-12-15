@@ -142,7 +142,8 @@ export async function saveTrade(userId: string, input: TradeData) {
 
     const cash = tradeCashAmount(input);
     const amount = Math.abs(cash);
-    if (input.type === "SELL" && cash <= 0) throw new UserError("La comisión no puede ser mayor que el valor de la venta");
+    if (input.type === "SELL" && cash <= 0)
+      throw new UserError("La comisión no puede ser mayor que el valor de la venta");
     if (input.type === "DIVIDEND" && cash <= 0) throw new UserError("La retención no puede ser mayor que el dividendo");
 
     // Valida la serie con la operación nueva/editada (y la serie anterior si cambió de cuenta o instrumento).
@@ -150,7 +151,9 @@ export async function saveTrade(userId: string, input: TradeData) {
     const series = (await loadTrades(tx, input.accountId, input.instrumentId)).filter((t) => t.id !== candidate.id);
     assertNoOversell([...series, candidate], instrument.ticker);
     if (existing && (existing.accountId !== input.accountId || existing.instrumentId !== input.instrumentId)) {
-      const previous = (await loadTrades(tx, existing.accountId, existing.instrumentId)).filter((t) => t.id !== existing.id);
+      const previous = (await loadTrades(tx, existing.accountId, existing.instrumentId)).filter(
+        (t) => t.id !== existing.id,
+      );
       assertNoOversell(previous, existing.instrument.ticker);
     }
 
@@ -184,7 +187,10 @@ export async function saveTrade(userId: string, input: TradeData) {
 
 export async function deleteTrade(userId: string, tradeId: string) {
   await db.$transaction(async (tx) => {
-    const trade = await tx.trade.findFirst({ where: { id: tradeId, account: { userId } }, include: { instrument: true } });
+    const trade = await tx.trade.findFirst({
+      where: { id: tradeId, account: { userId } },
+      include: { instrument: true },
+    });
     if (!trade) throw new UserError("La operación no existe");
     const remaining = (await loadTrades(tx, trade.accountId, trade.instrumentId)).filter((t) => t.id !== trade.id);
     assertNoOversell(remaining, trade.instrument.ticker);

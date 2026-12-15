@@ -1,7 +1,14 @@
 import type { InstrumentKind } from "@/generated/prisma/enums";
 import type { IsoDate } from "@/lib/dates";
 import { round2, type CurrencyCode } from "@/lib/money";
-import { computePositions, latestPrice, valuePosition, type PricePoint, type Position, type TradeLike } from "./positions";
+import {
+  computePositions,
+  latestPrice,
+  valuePosition,
+  type PricePoint,
+  type Position,
+  type TradeLike,
+} from "./positions";
 
 /** Detalle de las posiciones de UNA cuenta de inversión (todo en la moneda de la cuenta). */
 

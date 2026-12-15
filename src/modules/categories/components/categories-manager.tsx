@@ -4,7 +4,14 @@ import { useState, type ReactNode } from "react";
 import { Archive, ArchiveRestore, Loader2, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CATEGORY_ICON_LABELS, CATEGORY_ICONS, CategoryIcon } from "@/components/category-icon";
@@ -49,12 +56,15 @@ export function CategoriesManager({ categories }: { categories: Category[] }) {
             {categories
               .filter((c) => c.kind === kind)
               .map((c) => (
-                <li key={c.id} className={cn("flex items-center gap-3 rounded-lg border px-3 py-2", c.archived && "opacity-50")}>
+                <li
+                  key={c.id}
+                  className={cn("flex items-center gap-3 rounded-lg border px-3 py-2", c.archived && "opacity-50")}
+                >
                   <CategoryIcon icon={c.icon} color={c.color} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{c.name}</p>
                     {c.keywords.length ? (
-                      <p className="text-muted-foreground truncate text-xs">{c.keywords.join(", ")}</p>
+                      <p className="truncate text-xs text-muted-foreground">{c.keywords.join(", ")}</p>
                     ) : null}
                   </div>
                   <CategoryDialog
@@ -87,7 +97,15 @@ export function CategoriesManager({ categories }: { categories: Category[] }) {
   );
 }
 
-function CategoryDialog({ kind, trigger, initial }: { kind: "INCOME" | "EXPENSE"; trigger: ReactNode; initial?: Category }) {
+function CategoryDialog({
+  kind,
+  trigger,
+  initial,
+}: {
+  kind: "INCOME" | "EXPENSE";
+  trigger: ReactNode;
+  initial?: Category;
+}) {
   const [open, setOpen] = useState(false);
   const form = useFormAction(categoryInput, saveCategoryAction, {
     initial: {
@@ -109,8 +127,12 @@ function CategoryDialog({ kind, trigger, initial }: { kind: "INCOME" | "EXPENSE"
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{initial ? "Editar categoría" : `Nueva categoría de ${kind === "INCOME" ? "ingreso" : "gasto"}`}</DialogTitle>
-          <DialogDescription>Las palabras clave ayudan al bot de Telegram a elegir la categoría solo.</DialogDescription>
+          <DialogTitle>
+            {initial ? "Editar categoría" : `Nueva categoría de ${kind === "INCOME" ? "ingreso" : "gasto"}`}
+          </DialogTitle>
+          <DialogDescription>
+            Las palabras clave ayudan al bot de Telegram a elegir la categoría solo.
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={form.submit} className="grid gap-4">
           <div className="grid grid-cols-[1fr_auto] gap-3">
@@ -137,14 +159,18 @@ function CategoryDialog({ kind, trigger, initial }: { kind: "INCOME" | "EXPENSE"
                   title={CATEGORY_ICON_LABELS[name] ?? name}
                   aria-pressed={v.icon === name}
                   onClick={() => form.set("icon", name)}
-                  className={cn("rounded-lg p-0.5 ring-offset-2", v.icon === name && "ring-primary ring-2")}
+                  className={cn("rounded-lg p-0.5 ring-offset-2", v.icon === name && "ring-2 ring-primary")}
                 >
                   <CategoryIcon icon={name} color={v.color} />
                 </button>
               ))}
             </div>
           </Field>
-          <Field label="Palabras clave (separadas por coma)" htmlFor="cat-keywords" hint="Ej. almuerzo, rappi, restaurante">
+          <Field
+            label="Palabras clave (separadas por coma)"
+            htmlFor="cat-keywords"
+            hint="Ej. almuerzo, rappi, restaurante"
+          >
             <Input
               id="cat-keywords"
               value={(v.keywords as string | undefined) ?? ""}

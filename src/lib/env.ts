@@ -28,9 +28,7 @@ let cached: Env | undefined;
 
 export function env(): Env {
   if (!cached) {
-    const raw = Object.fromEntries(
-      Object.entries(process.env).map(([k, v]) => [k, v === "" ? undefined : v]),
-    );
+    const raw = Object.fromEntries(Object.entries(process.env).map(([k, v]) => [k, v === "" ? undefined : v]));
     const parsed = schema.safeParse(raw);
     if (!parsed.success) {
       const issues = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);

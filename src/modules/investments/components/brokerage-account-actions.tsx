@@ -3,10 +3,7 @@
 import { Archive, ArchiveRestore, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmAction } from "@/components/confirm-action";
-import {
-  archiveAccountAction,
-  deleteAccountAction,
-} from "@/modules/accounts/actions";
+import { archiveAccountAction, deleteAccountAction } from "@/modules/accounts/actions";
 
 /** Archivar/restaurar y eliminar una cuenta de inversión (mismas reglas que cualquier cuenta). */
 export function BrokerageAccountActions({
@@ -49,12 +46,7 @@ export function BrokerageAccountActions({
         successMessage="Cuenta eliminada"
         onConfirm={() => deleteAccountAction({ id })}
         trigger={
-          <Button
-            size="sm"
-            variant="ghost"
-            className="text-muted-foreground"
-            aria-label={`Eliminar ${name}`}
-          >
+          <Button size="sm" variant="ghost" className="text-muted-foreground" aria-label={`Eliminar ${name}`}>
             <Trash2 />
           </Button>
         }

@@ -130,7 +130,7 @@ export function TransactionFilters({
             value={from}
             onChange={(e) => update({ from: e.target.value })}
           />
-          <span className="text-muted-foreground text-xs">a</span>
+          <span className="text-xs text-muted-foreground">a</span>
           <Input
             type="date"
             aria-label="Hasta"
@@ -144,7 +144,7 @@ export function TransactionFilters({
       {/* Fila 2: dimensiones. */}
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative w-full sm:w-56">
-          <Search className="text-muted-foreground absolute top-1/2 left-2.5 size-4 -translate-y-1/2" aria-hidden />
+          <Search className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input
             type="search"
             aria-label="Buscar movimientos"
@@ -174,12 +174,19 @@ export function TransactionFilters({
           label="Categoría"
           selected={selectedCategories}
           options={[
-            ...categories.filter((c) => c.kind === "EXPENSE").map((c) => ({ value: c.id, label: c.name, group: "Gastos" })),
-            ...categories.filter((c) => c.kind === "INCOME").map((c) => ({ value: c.id, label: c.name, group: "Ingresos" })),
+            ...categories
+              .filter((c) => c.kind === "EXPENSE")
+              .map((c) => ({ value: c.id, label: c.name, group: "Gastos" })),
+            ...categories
+              .filter((c) => c.kind === "INCOME")
+              .map((c) => ({ value: c.id, label: c.name, group: "Ingresos" })),
           ]}
           onToggle={(v) => toggle("categories", v)}
         />
-        <Select value={params.get("institution") ?? ALL} onValueChange={(v) => update({ institution: v === ALL ? null : v })}>
+        <Select
+          value={params.get("institution") ?? ALL}
+          onValueChange={(v) => update({ institution: v === ALL ? null : v })}
+        >
           <SelectTrigger size="sm" className="w-auto min-w-32" aria-label="Entidad">
             <SelectValue />
           </SelectTrigger>
@@ -261,7 +268,9 @@ function MultiSelect({
       <DropdownMenuTrigger asChild>
         <Button variant={selected.length ? "secondary" : "outline"} size="sm">
           {label}
-          {selected.length ? <span className="bg-primary text-primary-foreground rounded px-1 text-[10px]">{selected.length}</span> : null}
+          {selected.length ? (
+            <span className="rounded bg-primary px-1 text-[10px] text-primary-foreground">{selected.length}</span>
+          ) : null}
           <ChevronDown className="opacity-60" />
         </Button>
       </DropdownMenuTrigger>

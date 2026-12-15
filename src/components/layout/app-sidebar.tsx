@@ -13,9 +13,9 @@ export function AppSidebar({ displayName }: { displayName: string }) {
   const { resolvedTheme, setTheme } = useTheme();
 
   return (
-    <aside className="bg-sidebar text-sidebar-foreground [--ring:var(--sidebar-ring)] sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-sidebar-border lg:flex">
+    <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground [--ring:var(--sidebar-ring)] lg:flex">
       <div className="flex items-center gap-2.5 px-5 py-6">
-        <span className="bg-sidebar-primary text-sidebar-primary-foreground grid size-9 place-items-center rounded-xl">
+        <span className="grid size-9 place-items-center rounded-xl bg-sidebar-primary text-sidebar-primary-foreground">
           <Wallet className="size-5" />
         </span>
         <div className="leading-tight">
@@ -35,7 +35,7 @@ export function AppSidebar({ displayName }: { displayName: string }) {
               className={cn(
                 "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
                 active
-                  ? "bg-sidebar-primary text-sidebar-primary-foreground font-medium"
+                  ? "bg-sidebar-primary font-medium text-sidebar-primary-foreground"
                   : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
               )}
             >
@@ -50,7 +50,7 @@ export function AppSidebar({ displayName }: { displayName: string }) {
         <button
           type="button"
           onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-          className="text-sidebar-foreground/75 hover:bg-sidebar-accent flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm"
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-sidebar-foreground/75 hover:bg-sidebar-accent"
         >
           {resolvedTheme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
           {resolvedTheme === "dark" ? "Modo claro" : "Modo oscuro"}
@@ -58,7 +58,7 @@ export function AppSidebar({ displayName }: { displayName: string }) {
         <form action={logoutAction}>
           <button
             type="submit"
-            className="text-sidebar-foreground/75 hover:bg-sidebar-accent flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm"
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-sidebar-foreground/75 hover:bg-sidebar-accent"
           >
             <LogOut className="size-4" />
             Cerrar sesión

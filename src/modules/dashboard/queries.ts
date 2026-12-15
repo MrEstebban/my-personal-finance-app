@@ -15,17 +15,11 @@ import { listAccounts, monthlyLedgerDeltas } from "@/modules/accounts/queries";
 import { getCdtsOverview, listCdts } from "@/modules/cdts/queries";
 import { listFunds } from "@/modules/funds/queries";
 import { listRates } from "@/modules/fx/queries";
-import {
-  getPositionsValueByAccount,
-  getPositionsValueSeries,
-} from "@/modules/investments/queries";
+import { getPositionsValueByAccount, getPositionsValueSeries } from "@/modules/investments/queries";
 import { listPockets } from "@/modules/pockets/queries";
 import { ACCOUNT_TYPE_LABELS } from "@/modules/transactions/domain/ledger";
 import { conversionDate, rateAsOf } from "@/modules/fx/domain/convert";
-import {
-  buildNetWorthHistory,
-  type NetWorthPoint,
-} from "./domain/net-worth-history";
+import { buildNetWorthHistory, type NetWorthPoint } from "./domain/net-worth-history";
 import {
   buildCashflow,
   rankCategoryExpenses,
@@ -34,11 +28,7 @@ import {
   type FlowRow,
   type MonthlyFlow,
 } from "./domain/cashflow";
-import {
-  buildNetWorth,
-  type NetWorth,
-  type NetWorthItem,
-} from "./domain/net-worth";
+import { buildNetWorth, type NetWorth, type NetWorthItem } from "./domain/net-worth";
 import {
   categoryTotalsInCop,
   compareCategories,
@@ -55,17 +45,10 @@ import {
   summarizeCashflow,
   type ExpenseRow,
 } from "./domain/cashflow-range";
-import {
-  summarizeProductYields,
-  type ProductYield,
-} from "./domain/product-yields";
+import { summarizeProductYields, type ProductYield } from "./domain/product-yields";
 
 /** Ingresos y gastos por mes y moneda (la moneda es la de la cuenta). */
-async function flowRows(
-  userId: string,
-  from: MonthKey,
-  to: MonthKey,
-): Promise<FlowRow[]> {
+async function flowRows(userId: string, from: MonthKey, to: MonthKey): Promise<FlowRow[]> {
   return db.$queryRaw<FlowRow[]>`
     SELECT to_char(t.date, 'YYYY-MM') AS month, t.type::text AS type, a.currency::text AS currency,
            SUM(t.amount)::float8 AS total
@@ -83,10 +66,7 @@ async function flowRows(
  */
 export async function getMonthlyCashflow(
   userId: string,
-  {
-    end = monthKey(todayIso()),
-    count = 12,
-  }: { end?: MonthKey; count?: number } = {},
+  { end = monthKey(todayIso()), count = 12 }: { end?: MonthKey; count?: number } = {},
 ): Promise<{ months: MonthlyFlow[]; missingRate: boolean }> {
   const months = lastMonths(end, count);
   const [rows, rates] = await Promise.all([
@@ -134,17 +114,8 @@ export async function getExpensesByCategory(
     }),
     listRates(userId, "USD"),
   ]);
-  const info = new Map(
-    categories.map((c) => [
-      c.id,
-      { name: c.name, color: c.color, icon: c.icon },
-    ]),
-  );
-  return rankCategoryExpenses(
-    rows,
-    info,
-    rateAsOf(rates, conversionDate(month, todayIso())),
-  );
+  const info = new Map(categories.map((c) => [c.id, { name: c.name, color: c.color, icon: c.icon }]));
+  return rankCategoryExpenses(rows, info, rateAsOf(rates, conversionDate(month, todayIso())));
 }
 
 /**
@@ -195,10 +166,7 @@ export async function getNetWorth(userId: string): Promise<
  */
 export async function getNetWorthHistory(
   userId: string,
-  {
-    end = monthKey(todayIso()),
-    count = 12,
-  }: { end?: MonthKey; count?: number } = {},
+  { end = monthKey(todayIso()), count = 12 }: { end?: MonthKey; count?: number } = {},
 ): Promise<{ points: NetWorthPoint[]; missingRate: boolean }> {
   const today = todayIso();
   const current = monthKey(today);
@@ -262,11 +230,7 @@ async function categoryMonthRows(
  */
 export async function getCategoryComparison(
   userId: string,
-  {
-    kind,
-    mode,
-    period,
-  }: { kind: "INCOME" | "EXPENSE"; mode: CompareMode; period: string },
+  { kind, mode, period }: { kind: "INCOME" | "EXPENSE"; mode: CompareMode; period: string },
 ): Promise<{
   current: Period;
   previous: Period;
@@ -292,12 +256,7 @@ export async function getCategoryComparison(
   ]);
   const a = categoryTotalsInCop(currentRows, rates, today);
   const b = categoryTotalsInCop(previousRows, rates, today);
-  const info = new Map(
-    categories.map((c) => [
-      c.id,
-      { name: c.name, color: c.color, icon: c.icon },
-    ]),
-  );
+  const info = new Map(categories.map((c) => [c.id, { name: c.name, color: c.color, icon: c.icon }]));
   return {
     current,
     previous,
@@ -415,13 +374,7 @@ export async function getCashflowReport(
     category: t.category?.name ?? null,
     account: t.account.name,
   }));
-  const top = rankTopExpenses(
-    rows,
-    rates,
-    today,
-    summary.totals.expense,
-    limit,
-  );
+  const top = rankTopExpenses(rows, rates, today, summary.totals.expense, limit);
   return {
     ...summary,
     topExpenses: top.items,
@@ -431,9 +384,7 @@ export async function getCashflowReport(
 
 export type CashflowReport = Awaited<ReturnType<typeof getCashflowReport>>;
 
-export type CategoryComparison = Awaited<
-  ReturnType<typeof getCategoryComparison>
->;
+export type CategoryComparison = Awaited<ReturnType<typeof getCategoryComparison>>;
 
 /**
  * ¿Hay algo que mostrar en los tableros? (algún ingreso o gasto, o alguna

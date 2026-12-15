@@ -3,7 +3,14 @@
 import { useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/forms/field";
@@ -39,7 +46,9 @@ export function MoveMoneyDialog({
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{title ?? (direction === "in" ? `Agregar a ${target.name}` : `Retirar de ${target.name}`)}</DialogTitle>
+          <DialogTitle>
+            {title ?? (direction === "in" ? `Agregar a ${target.name}` : `Retirar de ${target.name}`)}
+          </DialogTitle>
           {description ? <DialogDescription>{description}</DialogDescription> : null}
         </DialogHeader>
         {open ? (
@@ -95,7 +104,11 @@ function MoveMoneyForm({
 
   return (
     <form onSubmit={form.submit} className="grid gap-4">
-      <Field label={direction === "in" ? "Desde" : "Hacia"} htmlFor="mm-other" error={form.errors.accountId ?? form.errors.counterpartAccountId}>
+      <Field
+        label={direction === "in" ? "Desde" : "Hacia"}
+        htmlFor="mm-other"
+        error={form.errors.accountId ?? form.errors.counterpartAccountId}
+      >
         <AccountSelect id="mm-other" accounts={accounts} value={otherId} onChange={syncAccounts} />
       </Field>
       <Field label={`Monto (${source?.currency ?? "COP"})`} htmlFor="mm-amount" error={form.errors.amount}>
@@ -108,12 +121,16 @@ function MoveMoneyForm({
         />
       </Field>
       {crossCurrency && destination ? (
-        <Field label={`Monto recibido (${destination.currency})`} htmlFor="mm-counter" error={form.errors.counterpartAmount}>
+        <Field
+          label={`Monto recibido (${destination.currency})`}
+          htmlFor="mm-counter"
+          error={form.errors.counterpartAmount}
+        >
           <MoneyInput
             id="mm-counter"
             currency={destination.currency}
             value={v.counterpartAmount}
-            onChange={(n) => set("counterpartAmount", (n ?? null))}
+            onChange={(n) => set("counterpartAmount", n ?? null)}
           />
         </Field>
       ) : null}

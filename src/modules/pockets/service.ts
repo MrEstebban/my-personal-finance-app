@@ -100,7 +100,11 @@ export async function updatePocket(userId: string, input: z.output<typeof update
 export async function addPocketRate(userId: string, input: z.output<typeof addPocketRateInput>) {
   await db.$transaction(async (tx) => {
     await assertOwnedPocket(tx, userId, input.pocketId);
-    await tx.pocketDetails.upsert({ where: { accountId: input.pocketId }, create: { accountId: input.pocketId }, update: {} });
+    await tx.pocketDetails.upsert({
+      where: { accountId: input.pocketId },
+      create: { accountId: input.pocketId },
+      update: {},
+    });
     const effectiveFrom = toDbDate(input.effectiveFrom);
     await tx.pocketRate.upsert({
       where: { pocketId_effectiveFrom: { pocketId: input.pocketId, effectiveFrom } },
