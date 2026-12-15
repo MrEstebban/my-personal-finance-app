@@ -1,6 +1,11 @@
 import type { IsoDate, MonthKey } from "@/lib/dates";
 import { round2, type CurrencyCode } from "@/lib/money";
-import { conversionDate, rateAsOf, toCop, type Rate } from "@/modules/fx/domain/convert";
+import {
+  conversionDate,
+  rateAsOf,
+  toCop,
+  type Rate,
+} from "@/modules/fx/domain/convert";
 
 /**
  * Flujo de caja del tablero: solo INCOME y EXPENSE (D-9: rendimientos,
@@ -30,7 +35,6 @@ export function savingsRate(income: number, expense: number): number | null {
   if (income <= 0) return null;
   return Math.round(((income - expense) / income) * 1000) / 10;
 }
-
 
 export function buildCashflow(
   rows: FlowRow[],

@@ -420,7 +420,7 @@ Funciones que otros módulos (sobre todo Resumen/Tableros) deben consumir. **Man
 | investments | `listInstruments(userId)` → `[{id,ticker,name,kind,currency,exchange,lastQuote,tradeCount}]`; `getPositionsValueByAccount(userId, asOf?)` → `Map<accountId, valor>`; `getPositionsValueSeries(userId, monthEnds[])` → `Map<fecha, Map<accountId, valor>>`; `getPortfolio(userId)` → `{accounts[{id,name,currency,cash,open[],closed[],totals,totalValue,totalValueCop}], totalsCop, usdRate, missingRate, recentTrades[]}`. Valores en la moneda de la cuenta (sin efectivo en ByAccount/Series) | ✅ |
 | fx | `getRateAsOf(userId, currency, date?)`, `listRates`, `listRecentRates` | ✅ |
 | telegram | `listTelegramLinks`, `isTelegramBotConfigured`, `getTelegramBotUsername`, `sendCdtReminders`, `handleWebhookUpdate` | ✅ |
-| dashboard | `getMonthlyCashflow(userId, {end?, count?})` → `{months[{month,income,expense,net,savingsRate}], missingRate}`; `getMonthSummary(userId, month?)` → `{current, previous, missingRate}`; `getExpensesByCategory(userId, month?)` → `{items[{categoryId,name,color,icon,total,pct}], total, missingRate}` | ✅ |
+| dashboard | `getMonthlyCashflow(userId, {end?, count?})` → `{months[{month,income,expense,net,savingsRate}], missingRate}`; `getMonthSummary(userId, month?)` → `{current, previous, missingRate}`; `getExpensesByCategory(userId, month?)` → `{items[{categoryId,name,color,icon,total,pct}], total, missingRate}`; `getNetWorth(userId)` → `{total, assets, byType[], byInstitution[], missingRate, usdRate, cdtAccruedInterest}` | ✅ |
 | recurring | `nextOccurrence`, `dueOccurrences`, `upcomingDates` (dominio); `listRecurringRules`, `runDueRecurring` | ✅ dominio / ⬜ resto |
 
 ---
@@ -761,13 +761,26 @@ desde él.
 | Paso | Descripción | Estado |
 |---|---|---|
 | 9.1 | Módulo `modules/dashboard/queries.ts`: resumen del mes (ingresos, gastos, neto, tasa de ahorro), gastos por categoría, ingresos vs gastos últimos 12 meses | ✅ (ver detalle abajo) |
-| 9.2 | Patrimonio: total actual en COP (saldos de todas las cuentas + valor de posiciones × TRM + estimado de cajitas), distribución por tipo y por entidad (7.5 ya está) | ⬜ |
+| 9.2 | Patrimonio: total actual en COP (saldos de todas las cuentas + valor de posiciones × TRM + estimado de cajitas), distribución por tipo y por entidad | ✅ (ver detalle abajo) |
 | 9.3 | Patrimonio histórico mensual (con `monthlyLedgerDeltas` + `getPositionsValueSeries`) (7.5 ya está) | ⬜ |
 | 9.4 | Página `/resumen`: selector de mes, KPIs, dona por categoría, barras ingresos vs gastos, área de patrimonio, distribución, próximos vencimientos de CDT, metas de cajitas, últimos movimientos | ⬜ |
 
 **Dependencias de la Fase 9 (revisado 2026-12-14).** 9.1 y la parte de flujo de caja de 9.4 no dependen de las
 Fases 7 ni 8. 9.2 y 9.3 necesitan el valor de las inversiones (`getPositionsValueByAccount` /
 `getPositionsValueSeries`, paso **7.5**); la Fase 8 no bloquea nada de la Fase 9.
+
+**Resultado de 9.2 (2026-12-14).**
+- Dominio puro `dashboard/domain/net-worth.ts` (4 pruebas): `buildNetWorth(items, usdRate, labels)` → `{ total, assets,
+  byType[], byInstitution[], missingRate }`. Las cuentas en 0 no aparecen; un saldo negativo resta del total pero no
+  entra en la base de los porcentajes (`assets`); "Sin entidad" agrupa las cuentas sin entidad.
+- `getNetWorth(userId)` en `dashboard/queries.ts`: todas las cuentas (también archivadas) con su saldo contable;
+  **cajitas con el estimado de hoy**; **inversiones = efectivo + posiciones** (`getPositionsValueByAccount`); USD con la
+  TRM vigente hoy (sin TRM se omite y `missingRate`). Devuelve además `usdRate` y `cdtAccruedInterest`.
+- Decisión: el interés causado de los CDTs **no** suma al total (se recibe al liquidar y lleva retención); se expone
+  aparte para mostrarlo como dato. Las cajitas sí suman su estimado porque el rendimiento ya está en la cuenta.
+- Prueba de humo contra la BD local (datos temporales borrados): cuenta COP 1.000.000 → traslado 400.000 COP = 100 USD
+  a un broker, compra 1 a 50, precio 60 → sin TRM +600.000 y aviso; con TRM 4.000 +1.040.000 (inversiones 440.000);
+  porcentajes por tipo suman 100.
 
 **Resultado de 9.1 (2026-12-14).**
 - Dominio puro `src/modules/dashboard/domain/cashflow.ts` (con 9 pruebas): `savingsRate` (un decimal, puede ser

@@ -17,7 +17,6 @@ describe("tasa de ahorro", () => {
   });
 });
 
-
 describe("flujo de caja mensual", () => {
   const months = ["2026-10", "2026-11", "2026-12"];
   const rates = [

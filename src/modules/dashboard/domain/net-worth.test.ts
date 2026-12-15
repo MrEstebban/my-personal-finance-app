@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+import { ACCOUNT_TYPE_LABELS } from "@/modules/transactions/domain/ledger";
+import { buildNetWorth, type NetWorthItem } from "./net-worth";
+
+const bancolombia = { id: "bc", name: "Bancolombia", color: "#fdda24" };
+const nu = { id: "nu", name: "Nu", color: "#820ad1" };
+const trii = { id: "trii", name: "Trii", color: null };
+
+const items: NetWorthItem[] = [
+  {
+    accountId: "a",
+    type: "BANK",
+    currency: "COP",
+    institution: bancolombia,
+    value: 5_000_000,
+  },
+  {
+    accountId: "b",
+    type: "POCKET",
+    currency: "COP",
+    institution: nu,
+    value: 2_000_000,
+  },
+  {
+    accountId: "c",
+    type: "CDT",
+    currency: "COP",
+    institution: bancolombia,
+    value: 10_000_000,
+  },
+  {
+    accountId: "d",
+    type: "CASH",
+    currency: "COP",
+    institution: null,
+    value: 200_000,
+  },
+  {
+    accountId: "e",
+    type: "BROKERAGE",
+    currency: "USD",
+    institution: trii,
+    value: 700,
+  },
+  {
+    accountId: "f",
+    type: "WALLET",
+    currency: "COP",
+    institution: null,
+    value: 0,
+  },
+];
+
+describe("patrimonio", () => {
+  it("suma en COP con la TRM y agrupa por tipo y por entidad", () => {
+    const nw = buildNetWorth(items, 4_000, ACCOUNT_TYPE_LABELS);
+    expect(nw.total).toBe(20_000_000);
+    expect(nw.missingRate).toBe(false);
+    expect(nw.byType.map((t) => [t.name, t.value, t.pct])).toEqual([
+      ["CDT", 10_000_000, 50],
+      ["Cuenta bancaria", 5_000_000, 25],
+      ["Inversiones", 2_800_000, 14],
+      ["Cajita", 2_000_000, 10],
+      ["Efectivo", 200_000, 1],
+    ]);
+    expect(nw.byInstitution.map((i) => [i.name, i.value, i.pct])).toEqual([
+      ["Bancolombia", 15_000_000, 75],
+      ["Trii", 2_800_000, 14],
+      ["Nu", 2_000_000, 10],
+      ["Sin entidad", 200_000, 1],
+    ]);
+  });
+
+  it("las cuentas en 0 no aparecen en la distribución", () => {
+    const nw = buildNetWorth(items, 4_000, ACCOUNT_TYPE_LABELS);
+    expect(nw.byType.some((t) => t.type === "WALLET")).toBe(false);
+  });
+
+  it("sin TRM omite lo que está en USD y avisa", () => {
+    const nw = buildNetWorth(items, null, ACCOUNT_TYPE_LABELS);
+    expect(nw.total).toBe(17_200_000);
+    expect(nw.missingRate).toBe(true);
+    expect(nw.byType.some((t) => t.type === "BROKERAGE")).toBe(false);
+  });
+
+  it("un saldo negativo resta del total pero no entra en la base de los porcentajes", () => {
+    const nw = buildNetWorth(
+      [
+        {
+          accountId: "a",
+          type: "BANK",
+          currency: "COP",
+          institution: null,
+          value: 1_000_000,
+        },
+        {
+          accountId: "b",
+          type: "CASH",
+          currency: "COP",
+          institution: null,
+          value: -200_000,
+        },
+      ],
+      null,
+      ACCOUNT_TYPE_LABELS,
+    );
+    expect(nw.total).toBe(800_000);
+    expect(nw.assets).toBe(1_000_000);
+    expect(nw.byType.find((t) => t.type === "BANK")?.pct).toBe(100);
+  });
+});

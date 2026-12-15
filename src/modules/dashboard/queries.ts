@@ -8,7 +8,12 @@ import {
   toDbDate,
   type MonthKey,
 } from "@/lib/dates";
+import { listAccounts } from "@/modules/accounts/queries";
+import { getCdtsOverview } from "@/modules/cdts/queries";
 import { listRates } from "@/modules/fx/queries";
+import { getPositionsValueByAccount } from "@/modules/investments/queries";
+import { listPockets } from "@/modules/pockets/queries";
+import { ACCOUNT_TYPE_LABELS } from "@/modules/transactions/domain/ledger";
 import { conversionDate, rateAsOf } from "@/modules/fx/domain/convert";
 import {
   buildCashflow,
@@ -18,6 +23,11 @@ import {
   type FlowRow,
   type MonthlyFlow,
 } from "./domain/cashflow";
+import {
+  buildNetWorth,
+  type NetWorth,
+  type NetWorthItem,
+} from "./domain/net-worth";
 
 /** Ingresos y gastos por mes y moneda (la moneda es la de la cuenta). */
 async function flowRows(
@@ -104,4 +114,45 @@ export async function getExpensesByCategory(
     info,
     rateAsOf(rates, conversionDate(month, todayIso())),
   );
+}
+
+/**
+ * Patrimonio de hoy en COP: saldo de todas las cuentas (también archivadas, por si
+ * guardan algo), con el estimado de hoy en las cajitas y efectivo + posiciones en
+ * las cuentas de inversión. USD con la TRM vigente hoy.
+ */
+export async function getNetWorth(userId: string): Promise<
+  NetWorth & {
+    usdRate: { rate: number; date: string } | null;
+    /** Interés bruto causado de los CDTs activos: NO está en el total (se recibe al liquidar). */
+    cdtAccruedInterest: number;
+  }
+> {
+  const today = todayIso();
+  const [accounts, pockets, positions, rates, cdts] = await Promise.all([
+    listAccounts(userId, { includeArchived: true }),
+    listPockets(userId, { includeArchived: true }),
+    getPositionsValueByAccount(userId, today),
+    listRates(userId, "USD"),
+    getCdtsOverview(userId),
+  ]);
+  const estimates = new Map(pockets.map((p) => [p.id, p.estimatedBalance]));
+  const items: NetWorthItem[] = accounts.map((a) => ({
+    accountId: a.id,
+    type: a.type,
+    currency: a.currency,
+    institution: a.institution,
+    value:
+      a.type === "POCKET"
+        ? (estimates.get(a.id) ?? a.balance)
+        : a.type === "BROKERAGE"
+          ? a.balance + (positions.get(a.id) ?? 0)
+          : a.balance,
+  }));
+  const usdPoint = rates.filter((r) => r.date <= today).at(-1) ?? null;
+  return {
+    ...buildNetWorth(items, usdPoint?.rate ?? null, ACCOUNT_TYPE_LABELS),
+    usdRate: usdPoint,
+    cdtAccruedInterest: cdts.accruedInterest,
+  };
 }
