@@ -44,3 +44,9 @@ next-env.d.ts
 
 # Permitir la plantilla de variables de entorno
 !.env.example
+
+# playwright (npm run test:e2e)
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/

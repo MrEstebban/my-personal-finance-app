@@ -124,7 +124,7 @@ Decisiones tomadas con el usuario al planear:
 | Auth | Propia: `bcryptjs`, `otplib` 13 (TOTP), `qrcode` | sin NextAuth |
 | Bot | **grammY 1.48** | webhook en producción, long-polling en local |
 | IA opcional | `@anthropic-ai/sdk`, modelo por defecto `claude-haiku-5-5` (`ANTHROPIC_MODEL`) | |
-| Tests | **Vitest 5** | Unitarias (`npm test`, sin BD) e integración contra Postgres local (`npm run test:integration`, paso 15.2). Playwright previsto (no instalado) |
+| Tests | **Vitest 5** | Unitarias (`npm test`, sin BD), integración contra Postgres local (`npm run test:integration`, 15.2) y humo E2E con **Playwright** (`npm run test:e2e`, 15.3) |
 | Calidad | ESLint 10 (`eslint-config-next`), Prettier 3 + plugin Tailwind, TypeScript 5 estricto | |
 | Utilidades | `date-fns` (instalado, casi no se usa), `next-themes` (modo oscuro), `tsx` (scripts), `dotenv` | |
 
@@ -1099,9 +1099,29 @@ glifo del logo de la barra lateral):
 |---|---|---|
 | 15.1 | `npm run build` limpio | ✅ (ver detalle abajo) |
 | 15.2 | Pruebas de integración de servicios contra BD local (liquidación de CDT, snapshots de fondo, trades) | ✅ (ver detalle abajo) |
-| 15.3 | Playwright: humo (login → registrar gasto → aparece en Movimientos y Resumen) | ⬜ |
+| 15.3 | Playwright: humo (login → registrar gasto → aparece en Movimientos y Resumen) | ✅ (ver detalle abajo) |
 | 15.4 | GitHub Actions: typecheck, lint, test, build | ⬜ |
 | 15.5 | Configuración de Prettier y formateo inicial | ⬜ |
+
+**Resultado de 15.3 (2026-12-15).** Prueba de humo en el navegador con **Playwright 1.66** (`npm run test:e2e`):
+- `playwright.config.ts`: Chromium de escritorio, `es-CO` y hora de Bogotá; por defecto **compila y levanta la app con
+  `next start`** en el puerto 3210 (lo mismo que corre en Vercel) contra la base de `.env`; con `E2E_BASE_URL` usa un
+  servidor ya levantado. Traza y captura solo si falla. Salidas (`test-results/`, `playwright-report/`) en `.gitignore`.
+- `e2e/global-setup.ts` + `scripts/e2e-user.ts`: crea con el código de la app un usuario `e2e-…` con contraseña aleatoria,
+  entidades y categorías por defecto y "Ahorros E2E" (1.000.000) como cuenta predeterminada; al terminar lo borra con
+  todo lo registrado. Solo contra una base local (guardia compartida con la integración en `src/test/local-db.ts`).
+- `e2e/smoke.spec.ts` (por pasos): abrir `/movimientos` sin sesión → redirige al login → entrar → "Hola, Prueba E2E";
+  "Registrar" → Gasto por defecto, monto 25.000, cuenta predeterminada, categoría Restaurantes y una nota única →
+  guardar; **Movimientos** tiene la fila (categoría, cuenta, monto); **Resumen**: "Gastos del mes" $ 25.000 y la nota en
+  "Últimos movimientos"; **Cuentas**: Ahorros E2E en 975.000. Navegación con la barra lateral (como un usuario).
+- **Bug encontrado**: la limpieza fallaba siempre con *Server has closed the connection*. La base local de `prisma dev`
+  acepta **10 conexiones en total** y el pool de `pg` abre hasta 10 por proceso: tras la navegación la app las tenía
+  todas. Ahora `db.ts` usa máximo **5 por proceso** (`DATABASE_POOL_MAX`), lo que también evita agotarla con
+  `npm run dev` + `npm run bot:dev` + Prisma Studio, y es más prudente con Neon en Vercel. Documentado en
+  `.env.example` y `DEPLOYMENT.md` § 6.
+- Verificación: 3 corridas seguidas desde un build limpio pasan (~4 s la prueba, ~27 s con el build) y no quedan
+  usuarios `e2e-`; tipos, lint, 253 unitarias y 22 de integración. En esta red hubo que bajar Chromium con
+  `NODE_OPTIONS=--use-system-ca` y borrar `.next` antes de cada build (OneDrive).
 
 **Resultado de 15.2 (2026-12-15).** Pruebas de integración de los servicios contra la BD local
 (`npm run test:integration`, 3 archivos, **22 pruebas**, ~2 s cada archivo):

@@ -225,6 +225,7 @@ JSON con lo que hizo en cada tarea. Sin el encabezado correcto responde 401; sin
 | `npm run user:create -- …` | Crear usuario / `--reset-password` / `--disable-2fa` |
 | `npm run typecheck` · `npm run lint` · `npm test` | Calidad (tipos, lint sin advertencias, pruebas unitarias) |
 | `npm run test:integration` | Pruebas de integración contra la base local (necesita `npm run db:dev`): CDTs, fondos e inversiones. Crean un usuario temporal y lo borran; se niegan a correr contra una base que no sea local |
+| `npm run test:e2e` | Prueba de humo en el navegador (Playwright): compila, levanta la app en el puerto 3210, inicia sesión con un usuario temporal, registra un gasto y revisa Movimientos, Resumen y Cuentas. La primera vez: `npx playwright install chromium`. Necesita `npm run db:dev` |
 | `npm run check` | Todo lo anterior + `npm run build`, en orden (lo mismo que revisará la CI). Antes de hacer push |
 | `npm run build` | Build de producción (lo mismo que hará Vercel) |
 | `npm run bot:dev` | Bot de Telegram en local por long polling (sección 4.3) |
@@ -242,6 +243,8 @@ Después de un `git pull`: `npm install` (si cambió `package.json`) → `npm ru
 |---|---|---|
 | `Cannot find module '@/generated/prisma/...'` | No se generó el cliente de Prisma | `npx prisma generate` |
 | `npm install` falla en `prisma generate` con *self-signed certificate in certificate chain* | Una red (de empresa) que inspecciona HTTPS no deja descargar el motor de Prisma | Repite con `NODE_OPTIONS=--use-system-ca npm install` (usa los certificados del sistema), o instala desde otra red |
+| `Server has closed the connection` con la app, el bot y un script abiertos a la vez | La base local de `prisma dev` acepta 10 conexiones en total | Cada proceso usa máximo 5 (`DATABASE_POOL_MAX`); cierra lo que no uses o baja ese valor en `.env` |
+| `npm run test:e2e` falla con `EPERM … .next` | OneDrive bloquea archivos de `.next` (repo dentro de OneDrive) | Borra `.next` y repite, o mueve el repo fuera de OneDrive |
 | `npm install` muestra advertencias `ERESOLVE overriding peer dependency` de `eslint` | `eslint-config-next` trae plugins (react, import, jsx-a11y) que aún declaran ESLint ≤ 9 | Se pueden ignorar: las reglas funcionan con ESLint 10 (verificado en el paso 15.1) |
 | Error de conexión a la BD (`ECONNREFUSED`) | La base local no está corriendo o cambió el puerto | `npm run db:dev`; revisa la URL con `npx prisma dev ls` y actualiza `.env` |
 | Error que menciona `SESSION_SECRET` o `ENCRYPTION_KEY` | Falta la variable o tiene formato inválido | Genera de nuevo con `openssl rand -base64 32` y reinicia `npm run dev` |
