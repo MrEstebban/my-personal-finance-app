@@ -365,7 +365,7 @@ Página principal (`/resumen`). Con los datos de la sección 2 registrados este 
 
 ## 14. Fase 10 — Tableros
 
-`/tableros` → "Comparar por categoría" (paso 10.1). Para verificar montos, registra en la Cuenta 1: Mercado 100.000 el día 5
+`/tableros` → "Comparar por categoría" (paso 10.1) y "Rentabilidad de tus productos" (paso 10.2). Para verificar montos, registra en la Cuenta 1: Mercado 100.000 el día 5
 de este mes, Mercado 80.000 el día 10 del mes anterior, Mercado 50.000 el día 20 del mes anterior y Restaurantes 30.000 el
 día 3 del mes anterior (los ejemplos suponen que hoy es día 15 o después; si no, ajusta las fechas).
 
@@ -378,6 +378,11 @@ día 3 del mes anterior (los ejemplos suponen que hoy es día 15 o después; si 
 | TAB-05 | [ ] | "Ingresos". | La misma comparación con categorías de ingreso (Salario, etc.). Sin datos: "No hay ingresos registrados en …". |
 | TAB-06 | [ ] | Gráfica de barras. | Barras horizontales por categoría: período actual en morado y anterior en gris, con leyenda y tooltip. Con más de 8 categorías, muestra las 8 mayores y el aviso "la tabla tiene las N". |
 | TAB-07 | [ ] | Abrir `/tableros?periodo=2099-01` y `/tableros?comparar=anio&periodo=1999`. Revisar en celular (~390 px). | Los valores inválidos o futuros muestran el período actual. En celular los controles se acomodan en varias filas y la tabla se desplaza horizontalmente sin romper la página. |
+| TAB-08 | [ ] | Sección "Rentabilidad de tus productos" sin cajitas, CDTs ni fondos. | "Aún no tienes cajitas, CDTs ni fondos…". |
+| TAB-09 | [ ] | Con los datos de la sección 2 (Cajitas A y B, CDT 1 y Fondo). | Un recuadro por tipo (Cajitas, CDTs, Fondos) con la E.A. promedio ponderada por saldo, el saldo y los rendimientos, y uno "Total". CDTs con solo el CDT 1: 12,00 %. Cajitas: promedio entre la tasa vigente de A (8,5 %) y B (9 %) según sus saldos. |
+| TAB-10 | [ ] | Gráfica "E.A. por producto". | Barras de mayor a menor E.A., coloreadas por tipo (cajitas morado, CDTs verde, fondos naranja) con leyenda si hay 2+ tipos; tooltip "x % E.A.". |
+| TAB-11 | [ ] | Tabla de productos activos. | El nombre enlaza a su detalle (cajita o fondo) o a `/cdts`. "Rendimientos registrados" de la Cajita A = lo registrado en CAJ-10 (+$ 14.000); "Causado sin registrar" ≈ el estimado de las cajitas y el interés causado de los CDTs activos. |
+| TAB-12 | [ ] | Liquidar el CDT 1 (CDT-17) y volver a `/tableros`. | Sale de la tabla de activos y aparece en "Productos cerrados (1)" con +$ 272.047 (intereses − retención); ese valor sigue sumando en los rendimientos de CDTs y del Total. |
 
 ---
 
@@ -412,9 +417,9 @@ día 3 del mes anterior (los ejemplos suponen que hoy es día 15 o después; si 
 | 7 — Inversiones | 11 | 18 | 0 | ⬜ Pendiente |
 | 8 — Configuración | 12 | 7 | 0 | ⬜ Pendiente |
 | 9 — Resumen | 13 | 14 | 0 | ⬜ Pendiente |
-| 10 — Tableros | 14 | 7 | 0 | ⬜ Pendiente |
+| 10 — Tableros | 14 | 12 | 0 | ⬜ Pendiente |
 | Transversales | 15 | 10 | 0 | ⬜ Pendiente |
-| **Total** | | **197** | **0** | **65 pasan** |
+| **Total** | | **202** | **0** | **65 pasan** |
 
 
 ### Discrepancias detectadas al escribir este plan (posibles bugs, sin corregir)

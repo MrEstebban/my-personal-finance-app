@@ -9,7 +9,11 @@ import {
 import { PageHeader } from "@/components/layout/page-header";
 import { todayIso } from "@/lib/dates";
 import { requireUser } from "@/modules/auth/session";
-import { getCategoryComparison } from "@/modules/dashboard/queries";
+import {
+  getCategoryComparison,
+  getProductYields,
+} from "@/modules/dashboard/queries";
+import { ProductYieldsSection } from "@/modules/dashboard/components/product-yields-section";
 import { CategoryComparisonChart } from "@/modules/dashboard/components/category-comparison-chart";
 import {
   CategoryComparisonTable,
@@ -32,7 +36,10 @@ export default async function DashboardsPage({
   const user = await requireUser();
   const today = todayIso();
   const params = parseComparisonParams(await searchParams, today);
-  const comparison = await getCategoryComparison(user.id, params);
+  const [comparison, productYields] = await Promise.all([
+    getCategoryComparison(user.id, params),
+    getProductYields(user.id),
+  ]);
   const { current, previous, rows, totals } = comparison;
   const kindLabel = params.kind === "EXPENSE" ? "gastos" : "ingresos";
   const periodLabel =
@@ -42,7 +49,7 @@ export default async function DashboardsPage({
     <>
       <PageHeader
         title="Tableros"
-        description="Compara tus finanzas entre períodos. Rentabilidad de productos, flujo de caja y top de gastos llegan en los siguientes pasos de la Fase 10."
+        description="Compara tus finanzas entre períodos y cuánto rinden tus productos. Flujo de caja y top de gastos llegan en el siguiente paso de la Fase 10."
       />
 
       <Card>
@@ -65,13 +72,11 @@ export default async function DashboardsPage({
           {rows.length ? (
             <>
               <CategoryComparisonChart
-                rows={rows
-                  .slice(0, CHART_ROWS)
-                  .map((r) => ({
-                    name: r.name,
-                    current: r.current,
-                    previous: r.previous,
-                  }))}
+                rows={rows.slice(0, CHART_ROWS).map((r) => ({
+                  name: r.name,
+                  current: r.current,
+                  previous: r.previous,
+                }))}
                 currentLabel={current.label}
                 previousLabel={previous.label}
               />
@@ -96,6 +101,10 @@ export default async function DashboardsPage({
           )}
         </CardContent>
       </Card>
+
+      <div className="mt-6">
+        <ProductYieldsSection data={productYields} />
+      </div>
     </>
   );
 }

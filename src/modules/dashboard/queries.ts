@@ -10,7 +10,8 @@ import {
   type MonthKey,
 } from "@/lib/dates";
 import { listAccounts, monthlyLedgerDeltas } from "@/modules/accounts/queries";
-import { getCdtsOverview } from "@/modules/cdts/queries";
+import { getCdtsOverview, listCdts } from "@/modules/cdts/queries";
+import { listFunds } from "@/modules/funds/queries";
 import { listRates } from "@/modules/fx/queries";
 import {
   getPositionsValueByAccount,
@@ -45,6 +46,10 @@ import {
   type CompareMode,
   type Period,
 } from "./domain/compare";
+import {
+  summarizeProductYields,
+  type ProductYield,
+} from "./domain/product-yields";
 
 /** Ingresos y gastos por mes y moneda (la moneda es la de la cuenta). */
 async function flowRows(
@@ -291,3 +296,64 @@ export async function getCategoryComparison(
     missingRate: a.missingRate || b.missingRate,
   };
 }
+
+/**
+ * Rentabilidad de cajitas, CDTs y fondos (activos y cerrados). Rendimientos
+ * registrados = YIELD − TAX − FEE de cada cuenta (en un CDT liquidado: intereses
+ * menos retención). Todo en COP (estos productos solo existen en pesos).
+ */
+export async function getProductYields(userId: string) {
+  const [pockets, cdts, funds, net] = await Promise.all([
+    listPockets(userId, { includeArchived: true }),
+    listCdts(userId),
+    listFunds(userId, { includeArchived: true }),
+    db.$queryRaw<{ accountId: string; net: number }[]>`
+      SELECT t."accountId" AS "accountId",
+             SUM(CASE WHEN t.type = 'YIELD' THEN t.amount ELSE -t.amount END)::float8 AS net
+      FROM "Transaction" t
+      JOIN "Account" a ON a.id = t."accountId"
+      WHERE t."userId" = ${userId}
+        AND a.type IN ('POCKET', 'CDT', 'FUND')
+        AND t.type IN ('YIELD', 'TAX', 'FEE')
+      GROUP BY 1`,
+  ]);
+  const registered = new Map(net.map((r) => [r.accountId, r.net]));
+  const products: ProductYield[] = [
+    ...pockets.map((p) => ({
+      id: p.id,
+      name: p.name,
+      kind: "POCKET" as const,
+      institution: p.institution?.name ?? null,
+      active: !p.archived,
+      balance: p.balance,
+      rateEa: p.rateEa,
+      registeredYield: registered.get(p.id) ?? 0,
+      pendingYield: p.archived ? 0 : p.accruedYield,
+    })),
+    ...cdts.map((c) => ({
+      id: c.id,
+      name: c.name,
+      kind: "CDT" as const,
+      institution: c.institution?.name ?? null,
+      active: c.status === "ACTIVE",
+      balance: c.status === "ACTIVE" ? c.principal : 0,
+      rateEa: c.rateEa,
+      registeredYield: registered.get(c.id) ?? 0,
+      pendingYield: c.status === "ACTIVE" ? c.accruedInterest : 0,
+    })),
+    ...funds.map((f) => ({
+      id: f.id,
+      name: f.name,
+      kind: "FUND" as const,
+      institution: f.institution?.name ?? null,
+      active: !f.archived,
+      balance: f.balance,
+      rateEa: f.rateEa,
+      registeredYield: registered.get(f.id) ?? 0,
+      pendingYield: 0,
+    })),
+  ];
+  return summarizeProductYields(products);
+}
+
+export type ProductYields = Awaited<ReturnType<typeof getProductYields>>;

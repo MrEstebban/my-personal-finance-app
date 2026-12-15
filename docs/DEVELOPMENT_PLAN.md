@@ -828,9 +828,22 @@ Fases 7 ni 8. 9.2 y 9.3 necesitan el valor de las inversiones (`getPositionsValu
 | Paso | Descripción | Estado |
 |---|---|---|
 | 10.1 | Comparar mes vs mes y año vs año por categoría (tabla + barras) | ✅ (ver detalle abajo) |
-| 10.2 | Rentabilidad E.A. comparada entre cajitas, CDTs y fondos; rendimientos acumulados por producto | ⬜ |
+| 10.2 | Rentabilidad E.A. comparada entre cajitas, CDTs y fondos; rendimientos acumulados por producto | ✅ (ver detalle abajo) |
 | 10.3 | Flujo de caja mensual y top de gastos; filtros en una fila arriba (rango de fechas primero) | ⬜ |
 | 10.4 | Página `/tableros` | ⬜ |
+
+**Resultado de 10.2 (2026-12-15).** Sección "Rentabilidad de tus productos" en `/tableros`:
+- Dominio puro `dashboard/domain/product-yields.ts` (5 pruebas): `weightedRate` (E.A. ponderada por saldo; ignora sin
+  tasa o sin saldo) y `summarizeProductYields` → activos de mayor a menor E.A., cerrados con rendimientos, resumen por
+  tipo (cajitas, CDTs, fondos) y total. Los rendimientos acumulados incluyen los productos cerrados.
+- `getProductYields(userId)`: cajitas (`listPockets`, tasa vigente, causado estimado), CDTs (`listCdts`, tasa pactada,
+  interés causado si está activo) y fondos (`listFunds`, E.A. del último extracto). Rendimientos registrados en una sola
+  consulta SQL: YIELD − TAX − FEE por cuenta (en un CDT liquidado = intereses − retención).
+- UI: `product-yields-section.tsx` (recuadros por tipo + total, tabla con enlaces al detalle, cerrados plegables) y
+  `product-rates-chart.tsx` (barras horizontales de E.A., color por tipo en orden fijo de la paleta, leyenda con 2+ tipos).
+- Verificación: tipos, lint, 222 pruebas, build; prueba de humo contra la BD (CDT liquidado con 30.000 − 1.200 → +28.800
+  en cerrados; CDT activo al 10 % con su interés causado) y prueba de render de `/tableros` (200).
+- Plan de pruebas: TAB-08 a TAB-12.
 
 **Resultado de 10.1 (2026-12-15).** Se monta directamente en `/tableros` (reemplaza la página temporal) para que se
 pueda ver; 10.2 y 10.3 agregan secciones y 10.4 deja la página final.
