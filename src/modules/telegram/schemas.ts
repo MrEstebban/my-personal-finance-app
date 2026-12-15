@@ -39,6 +39,7 @@ export const aiExtractionSchema = z.object({
   account: z.string().nullable(),
   note: z.string().nullable(),
 });
+export type AiExtraction = z.infer<typeof aiExtractionSchema>;
 
 export const aiEntrySchema = z.object({
   type: z.enum(["INCOME", "EXPENSE"]),

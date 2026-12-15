@@ -940,8 +940,21 @@ pueda ver; 10.2 y 10.3 agregan secciones y 10.4 deja la página final.
 | 12.1 | Parser (montos colombianos, fechas, `#categoría`, `@cuenta`), matching difuso, mensajes, IA opcional con borrador, servicio, bot (comandos `/gasto /ingreso /saldo /resumen /cuentas /categorias /ultimos /deshacer /ayuda /vincular`), webhook verificado | ✅ (IA: validación funcional en 12.4) |
 | 12.2 | Scripts `scripts/telegram-set-webhook.ts` (webhook + comandos, `--delete`) y `scripts/telegram-dev-polling.ts` | ✅ (ver detalle abajo) |
 | 12.3 | `TelegramSettingsCard` (generar código de vinculación, chats vinculados, desvincular) + pestaña en Configuración | ✅ (ver detalle abajo) |
-| 12.4 | Revisar `ai.ts` contra la guía oficial del SDK de Claude (tool use / salida estructurada, modelo por env) | ⬜ |
+| 12.4 | Revisar `ai.ts` contra la guía oficial del SDK de Claude (tool use / salida estructurada, modelo por env) | ✅ (ver detalle abajo) |
 | 12.5 | Prueba real con un bot de BotFather en local (`npm run bot:dev`): vincular, `g 25k almuerzo @nequi`, deshacer, cambiar categoría | ⬜ |
+
+**Resultado de 12.4 (2026-12-15).** `telegram/ai.ts` revisado contra la guía del SDK de Claude (`@anthropic-ai/sdk` 1.20):
+- Ya cumplía: salida estructurada con `messages.parse` + `zodOutputFormat` en `output_config.format` (no se necesita
+  tool use: la respuesta es un solo objeto), `effort: "low"` dentro de `output_config`, modelo desde `ANTHROPIC_MODEL`
+  (por defecto `claude-haiku-5-5`), sin `temperature` ni prefill (Haiku 5.5 los rechaza), errores tipados del SDK y el
+  resultado siempre pasa por borrador + confirmación.
+- Cambios: la interpretación de la respuesta pasó a `interpretExtraction` (pura) y distingue `refusal` y `max_tokens`
+  (con aviso en el log) de la salida vacía; el mensaje se arma en `buildUserContent` y quita `<`/`>` del texto para que
+  no pueda cerrar la etiqueta `<message>`; `.env.example` aclara que el modelo debe aceptar `effort` (Haiku 5.5 o
+  posterior). Nuevo `ai.test.ts` (9 pruebas: esquema JSON con todos los campos requeridos y sin extras, contenido del
+  mensaje, validación, nombres inventados descartados, negativa/corte/salida vacía).
+- Verificación: tipos, lint, 247 pruebas. **Sin llamada real**: `ANTHROPIC_API_KEY` está vacía en `.env` (con clave,
+  la red corporativa exige `NODE_OPTIONS=--use-system-ca`). Probarla en el Mac junto con el paso 12.5.
 
 **Resultado de 12.3 (2026-12-15).** Pestaña **Telegram** en `/configuracion` (`?tab=telegram`):
 - `telegram/components/telegram-settings-card.tsx`: sin token, pasos para activarlo; con token, "Bot: @…" (enlace t.me),
