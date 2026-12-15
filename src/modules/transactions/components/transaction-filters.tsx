@@ -113,6 +113,7 @@ export function TransactionFilters({
             key={p.key}
             size="sm"
             variant={activePreset?.key === p.key ? "default" : "outline"}
+            aria-pressed={activePreset?.key === p.key}
             onClick={() => {
               const r = p.range();
               update({ from: r.from, to: r.to });
@@ -143,8 +144,10 @@ export function TransactionFilters({
       {/* Fila 2: dimensiones. */}
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative w-full sm:w-56">
-          <Search className="text-muted-foreground absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
+          <Search className="text-muted-foreground absolute top-1/2 left-2.5 size-4 -translate-y-1/2" aria-hidden />
           <Input
+            type="search"
+            aria-label="Buscar movimientos"
             placeholder="Buscar en notas, categoría…"
             className="h-8 pl-8"
             value={q}
@@ -177,7 +180,7 @@ export function TransactionFilters({
           onToggle={(v) => toggle("categories", v)}
         />
         <Select value={params.get("institution") ?? ALL} onValueChange={(v) => update({ institution: v === ALL ? null : v })}>
-          <SelectTrigger size="sm" className="w-auto min-w-32">
+          <SelectTrigger size="sm" className="w-auto min-w-32" aria-label="Entidad">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -190,7 +193,7 @@ export function TransactionFilters({
           </SelectContent>
         </Select>
         <Select value={params.get("source") ?? ALL} onValueChange={(v) => update({ source: v === ALL ? null : v })}>
-          <SelectTrigger size="sm" className="w-auto min-w-28">
+          <SelectTrigger size="sm" className="w-auto min-w-28" aria-label="Origen">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

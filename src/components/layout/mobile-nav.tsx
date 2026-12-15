@@ -55,9 +55,10 @@ export function MobileNav() {
                   key={item.href}
                   href={item.href}
                   onClick={() => setOpen(false)}
+                  aria-current={isActive(pathname, item.href) ? "page" : undefined}
                   className={cn(
                     "flex flex-col items-center gap-1.5 rounded-xl border p-3 text-xs",
-                    isActive(pathname, item.href) && "border-primary text-primary bg-accent",
+                    isActive(pathname, item.href) && "border-primary text-accent-foreground bg-accent",
                   )}
                 >
                   <item.icon className="size-5" />

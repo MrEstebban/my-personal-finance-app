@@ -1000,7 +1000,28 @@ pueda ver; 10.2 y 10.3 agregan secciones y 10.4 deja la página final.
 | 14.1 | `loading.tsx`, `error.tsx` y `not-found.tsx` en la zona privada | ⬜ |
 | 14.2 | Manifest PWA (`app/manifest.ts`), íconos con la marca, `apple-icon` | ⬜ |
 | 14.3 | Revisión responsive en celular de todas las pantallas y en modo oscuro | ⬜ |
-| 14.4 | Accesibilidad: foco, etiquetas, contraste; tabla alternativa en gráficas clave | ⬜ |
+| 14.4 | Accesibilidad: foco, etiquetas, contraste; tabla alternativa en gráficas clave | ✅ (ver detalle abajo) |
+
+**Resultado de 14.4 (2026-12-15).** Revisión de accesibilidad:
+- **Contraste** (medido con la fórmula WCAG sobre los tokens de `globals.css`, claro y oscuro): todo el texto pasa 4,5:1
+  salvo `--primary` en oscuro sobre las tarjetas (4,36:1) → pasa de `#a374d6` a `#ae84dd` (5,2:1; también `--ring` y
+  `--sidebar-primary`; la serie 1 de las gráficas no cambia). El ítem activo del menú "Más" del celular usa
+  `text-accent-foreground` (el morado sobre `bg-accent` no llegaba en oscuro).
+- **Foco**: el anillo de los componentes shadcn pasa de `ring-ring/50` (2,1–2,5:1) a `ring-ring/80` (≥ 3:1). Enlaces y
+  botones propios (navegación, selector de íconos, `<summary>`, gráficas) tienen contorno sólido de 2 px; en la barra
+  lateral oscura usa `--sidebar-ring` (#9bb1ff, 9:1). Enlace **"Saltar al contenido"** (primer Tab) hacia
+  `<main id="contenido">` y `scroll-padding` para que el header fijo y la barra inferior no tapen el elemento con foco.
+- **Etiquetas**: buscador, "Entidad" y "Origen" de Movimientos con nombre accesible; los atajos de fecha indican cuál está
+  activo (`aria-pressed`); el selector de íconos de categoría dice el nombre en español ("Comida", "Mercado"…) en vez de
+  la clave en inglés; botón de cerrar de diálogos y paneles: "Cerrar" (decía "Close"); `aria-current` también en el menú
+  "Más". Revisados: todos los botones de solo ícono ya tenían `aria-label` y todos los `<Field>` asocian su etiqueta.
+- **Gráficas**: `MonthlyTable` pasó a `components/charts/monthly-table.tsx` (admite % y valores vacíos) y ahora también
+  acompaña las gráficas de saldo y tasa de **Cajitas** y **Fondos** ("Ver como tabla"); Resumen y Tableros ya la tenían, y
+  la dona muestra sus valores en la lista. De paso, esas gráficas de saldo ahora usan la moneda de la cuenta (antes
+  siempre pesos).
+- Verificación: tipos, lint, 247 pruebas, build; render de Resumen, Cajita, Fondo, Movimientos y Configuración (200, tablas
+  con `<caption>`, etiquetas presentes); en el navegador, el primer Tab muestra "Saltar al contenido" y tras él la
+  gráfica recibe el foco con contorno visible y su tooltip.
 
 ### Fase 15 — Calidad y CI ⬜
 

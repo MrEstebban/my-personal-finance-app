@@ -2,14 +2,22 @@
 
 import { TimeSeriesChart } from "@/components/charts/time-series-chart";
 import { formatMonthShort } from "@/lib/dates";
+import type { CurrencyCode } from "@/lib/money";
 
 /** Saldo mensual del fondo (área). Una sola serie: sin leyenda. */
-export function FundBalanceChart({ data }: { data: { label: string; balance: number }[] }) {
+export function FundBalanceChart({
+  data,
+  currency,
+}: {
+  data: { label: string; balance: number }[];
+  currency: CurrencyCode;
+}) {
   return (
     <TimeSeriesChart
       data={data}
       series={[{ key: "balance", name: "Saldo" }]}
       kind="area"
+      currency={currency}
       formatLabel={formatMonthShort}
     />
   );

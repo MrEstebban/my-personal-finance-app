@@ -122,54 +122,6 @@ export function MissingRateNote() {
   );
 }
 
-/** Vista de tabla de una serie mensual (alternativa accesible a la gráfica). */
-export function MonthlyTable({
-  caption,
-  columns,
-  rows,
-}: {
-  caption: string;
-  columns: string[];
-  rows: { month: MonthKey; values: number[] }[];
-}) {
-  return (
-    <details className="text-sm">
-      <summary className="text-muted-foreground hover:text-foreground cursor-pointer text-xs">
-        Ver como tabla
-      </summary>
-      <table className="mt-2 w-full">
-        <caption className="sr-only">{caption}</caption>
-        <thead className="text-muted-foreground text-xs">
-          <tr className="border-b">
-            <th scope="col" className="py-1 text-left font-medium">
-              Mes
-            </th>
-            {columns.map((c) => (
-              <th key={c} scope="col" className="py-1 text-right font-medium">
-                {c}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {rows.map((r) => (
-            <tr key={r.month}>
-              <th scope="row" className="py-1 text-left font-normal">
-                {monthTitle(r.month)}
-              </th>
-              {r.values.map((v, i) => (
-                <td key={i} className="tabular py-1 text-right">
-                  {formatMoney(v)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </details>
-  );
-}
-
 export function UpcomingMaturitiesList({
   items,
 }: {

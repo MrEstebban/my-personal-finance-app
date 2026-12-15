@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CATEGORY_ICONS, CategoryIcon } from "@/components/category-icon";
+import { CATEGORY_ICON_LABELS, CATEGORY_ICONS, CategoryIcon } from "@/components/category-icon";
 import { Field } from "@/components/forms/field";
 import { useFormAction } from "@/hooks/use-form-action";
 import { cn } from "@/lib/utils";
@@ -128,12 +128,13 @@ function CategoryDialog({ kind, trigger, initial }: { kind: "INCOME" | "EXPENSE"
             </Field>
           </div>
           <Field label="Ícono">
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Ícono">
               {Object.keys(CATEGORY_ICONS).map((name) => (
                 <button
                   key={name}
                   type="button"
-                  aria-label={name}
+                  aria-label={CATEGORY_ICON_LABELS[name] ?? name}
+                  title={CATEGORY_ICON_LABELS[name] ?? name}
                   aria-pressed={v.icon === name}
                   onClick={() => form.set("icon", name)}
                   className={cn("rounded-lg p-0.5 ring-offset-2", v.icon === name && "ring-primary ring-2")}

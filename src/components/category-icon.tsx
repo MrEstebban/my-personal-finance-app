@@ -53,6 +53,33 @@ export const CATEGORY_ICONS: Record<string, LucideIcon> = {
   tag: Tag,
 };
 
+/** Nombre en español de cada ícono (lectores de pantalla y tooltip). */
+export const CATEGORY_ICON_LABELS: Record<string, string> = {
+  "shopping-cart": "Mercado",
+  utensils: "Comida",
+  car: "Carro",
+  home: "Casa",
+  zap: "Servicios",
+  "heart-pulse": "Salud",
+  "graduation-cap": "Educación",
+  film: "Entretenimiento",
+  "shopping-bag": "Compras",
+  sparkles: "Cuidado personal",
+  plane: "Viajes",
+  "paw-print": "Mascotas",
+  "credit-card": "Tarjeta",
+  landmark: "Banco",
+  gift: "Regalos",
+  briefcase: "Trabajo",
+  laptop: "Tecnología",
+  award: "Premio",
+  store: "Negocio",
+  building: "Edificio",
+  "undo-2": "Devolución",
+  "circle-ellipsis": "Otros",
+  tag: "Etiqueta",
+};
+
 export function CategoryIcon({
   icon,
   color,

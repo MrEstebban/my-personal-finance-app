@@ -20,6 +20,7 @@ import { Amount } from "@/components/amount";
 import { StatCard } from "@/components/stat-card";
 import { PageHeader } from "@/components/layout/page-header";
 import { DonutChart } from "@/components/charts/donut-chart";
+import { MonthlyTable } from "@/components/charts/monthly-table";
 import { topWithOther } from "@/components/charts/palette";
 import { addMonths, isMonthKey, monthKey, todayIso } from "@/lib/dates";
 import { formatMoney, formatMoneyCompact, formatPct } from "@/lib/money";
@@ -39,7 +40,6 @@ import {
 } from "@/modules/dashboard/components/dashboard-charts";
 import {
   MissingRateNote,
-  MonthlyTable,
   MonthPicker,
   monthTitle,
   PocketGoalsList,

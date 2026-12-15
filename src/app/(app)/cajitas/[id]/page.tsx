@@ -20,6 +20,7 @@ import { GoalBar } from "@/modules/pockets/components/goal-bar";
 import { PocketActions } from "@/modules/pockets/components/pocket-actions";
 import { PocketQuickActions } from "@/modules/pockets/components/pocket-card";
 import { PocketBalanceChart, PocketRateChart } from "@/modules/pockets/components/pocket-charts";
+import { MonthlyTable } from "@/components/charts/monthly-table";
 import { PocketRateDialog } from "@/modules/pockets/components/pocket-rate-dialog";
 import { RateHistoryTable } from "@/modules/pockets/components/rate-history-table";
 
@@ -110,9 +111,17 @@ export default async function PocketDetailPage({ params }: PageProps<"/cajitas/[
           <CardHeader>
             <CardTitle>Saldo mensual</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="grid gap-3">
             {detail.balanceSeries.length ? (
-              <PocketBalanceChart data={detail.balanceSeries} />
+              <>
+                <PocketBalanceChart data={detail.balanceSeries} currency={pocket.currency} />
+                <MonthlyTable
+                  caption="Saldo de la cajita al cierre de cada mes"
+                  columns={["Saldo"]}
+                  currency={pocket.currency}
+                  rows={detail.balanceSeries.map((p) => ({ month: p.month, values: [p.balance] }))}
+                />
+              </>
             ) : (
               <p className="text-muted-foreground text-sm">Aún no hay movimientos para graficar.</p>
             )}
@@ -160,8 +169,14 @@ export default async function PocketDetailPage({ params }: PageProps<"/cajitas/[
             <CardHeader>
               <CardTitle>Tasa E.A. por mes</CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="grid gap-3">
               <PocketRateChart data={detail.rateSeries} />
+              <MonthlyTable
+                caption="Tasa E.A. vigente al cierre de cada mes"
+                columns={["Tasa E.A."]}
+                unit="percent"
+                rows={detail.rateSeries.map((p) => ({ month: p.month, values: [p.rateEa] }))}
+              />
             </CardContent>
           </Card>
         ) : null}

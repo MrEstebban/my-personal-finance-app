@@ -452,6 +452,9 @@ Necesitas un bot de pruebas y `npm run bot:dev` corriendo (ver [DEPLOYMENT.md](D
 | TRV-08 | [ ] | Consola del navegador durante todo el recorrido. | Sin errores rojos (en especial de hidratación o de CSP). |
 | TRV-09 | [ ] | Menús "⋯" (Cuentas, Cajitas) tras guardar un diálogo abierto desde ellos. | Problema conocido: el menú queda abierto tras guardar. Anotar si molesta. |
 | TRV-10 | [ ] | `npm run build` y `npm start`, repetir un recorrido corto (login, registrar, CDT). | Igual que en desarrollo (es lo que correrá en Vercel). |
+| TRV-11 | [ ] | En cualquier pantalla, recargar y presionar Tab una vez; luego Enter. Seguir con Tab. | Aparece "Saltar al contenido" arriba a la izquierda; con Enter el foco pasa al contenido (sin recorrer el menú). Cada elemento con foco tiene un contorno morado visible (en la barra lateral, azul claro) y no queda tapado por el header ni la barra inferior. |
+| TRV-12 | [ ] | En Resumen, una cajita y un fondo: "Ver como tabla" bajo cada gráfica. Con Tab sobre una gráfica, usar las flechas. | La tabla muestra mes a mes los mismos valores de la gráfica (en %, si es una tasa; en US$, si la cuenta es en dólares). Las flechas recorren los puntos y muestran el tooltip. |
+| TRV-13 | [ ] | Con lector de pantalla (VoiceOver: Cmd+F5): Movimientos (buscador, Entidad, Origen, atajos de fecha) y Configuración → Categorías → editar (íconos). | Cada control se anuncia con su nombre ("Buscar movimientos", "Entidad", "Origen"; el atajo activo como "seleccionado"); los íconos se anuncian en español ("Comida", "Mercado"…). El botón de cerrar los diálogos dice "Cerrar". |
 
 ---
 
@@ -472,8 +475,8 @@ Necesitas un bot de pruebas y `npm run bot:dev` corriendo (ver [DEPLOYMENT.md](D
 | 10 — Tableros | 14 | 20 | 0 | ⬜ Pendiente |
 | 11 — Recurrentes | 15 | 11 | 0 | ⬜ Pendiente |
 | 12 — Telegram | 16 | 12 | 0 | ⬜ Pendiente |
-| Transversales | 17 | 10 | 0 | ⬜ Pendiente |
-| **Total** | | **233** | **0** | **65 pasan** |
+| Transversales | 17 | 13 | 0 | ⬜ Pendiente |
+| **Total** | | **236** | **0** | **65 pasan** |
 
 
 ### Discrepancias detectadas al escribir este plan (posibles bugs, sin corregir)

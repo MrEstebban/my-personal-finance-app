@@ -2,14 +2,22 @@
 
 import { TimeSeriesChart } from "@/components/charts/time-series-chart";
 import { formatMonthShort, type MonthKey } from "@/lib/dates";
+import type { CurrencyCode } from "@/lib/money";
 
 /** Saldo al cierre de cada mes (una serie: sin leyenda). */
-export function PocketBalanceChart({ data }: { data: { month: MonthKey; balance: number }[] }) {
+export function PocketBalanceChart({
+  data,
+  currency,
+}: {
+  data: { month: MonthKey; balance: number }[];
+  currency: CurrencyCode;
+}) {
   return (
     <TimeSeriesChart
       kind="area"
       data={data.map((d) => ({ label: d.month, balance: d.balance }))}
       series={[{ key: "balance", name: "Saldo" }]}
+      currency={currency}
       formatLabel={formatMonthShort}
     />
   );

@@ -31,6 +31,7 @@ import { getFundDetail, suggestSnapshotDate } from "@/modules/funds/queries";
 import { AccountTransactionsList } from "@/modules/transactions/components/account-transactions-list";
 import { FundManageActions, FundSyncAlert } from "@/modules/funds/components/fund-admin";
 import { FundBalanceChart, FundRateChart } from "@/modules/funds/components/fund-charts";
+import { MonthlyTable } from "@/components/charts/monthly-table";
 import { FundFormDialog } from "@/modules/funds/components/fund-form-dialog";
 import { RiskBadge } from "@/modules/funds/components/risk-badge";
 import { SnapshotDialog } from "@/modules/funds/components/snapshot-dialog";
@@ -186,8 +187,14 @@ export default async function FundDetailPage({ params }: PageProps<"/fondos/[id]
             <CardTitle>Saldo mes a mes</CardTitle>
             <CardDescription>Saldo al cierre de cada mes (el mes actual, a hoy).</CardDescription>
           </CardHeader>
-          <CardContent>
-            <FundBalanceChart data={fund.balanceSeries} />
+          <CardContent className="grid gap-3">
+            <FundBalanceChart data={fund.balanceSeries} currency={account.currency} />
+            <MonthlyTable
+              caption="Saldo del fondo al cierre de cada mes"
+              columns={["Saldo"]}
+              currency={account.currency}
+              rows={fund.balanceSeries.map((p) => ({ month: p.label, values: [p.balance] }))}
+            />
           </CardContent>
         </Card>
         <Card>
@@ -195,9 +202,17 @@ export default async function FundDetailPage({ params }: PageProps<"/fondos/[id]
             <CardTitle>Rentabilidad E.A.</CardTitle>
             <CardDescription>La del extracto o, si no la registraste, la implícita entre extractos.</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="grid gap-3">
             {fund.rateSeries.length ? (
-              <FundRateChart data={fund.rateSeries} />
+              <>
+                <FundRateChart data={fund.rateSeries} />
+                <MonthlyTable
+                  caption="Rentabilidad E.A. del fondo por mes"
+                  columns={["E.A."]}
+                  unit="percent"
+                  rows={fund.rateSeries.map((p) => ({ month: p.label, values: [p.rateEa] }))}
+                />
+              </>
             ) : (
               <p className="text-muted-foreground py-16 text-center text-sm">
                 Registra extractos para ver la evolución de la rentabilidad.

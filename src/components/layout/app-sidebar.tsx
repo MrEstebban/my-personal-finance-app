@@ -13,7 +13,7 @@ export function AppSidebar({ displayName }: { displayName: string }) {
   const { resolvedTheme, setTheme } = useTheme();
 
   return (
-    <aside className="bg-sidebar text-sidebar-foreground sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-sidebar-border lg:flex">
+    <aside className="bg-sidebar text-sidebar-foreground [--ring:var(--sidebar-ring)] sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-sidebar-border lg:flex">
       <div className="flex items-center gap-2.5 px-5 py-6">
         <span className="bg-sidebar-primary text-sidebar-primary-foreground grid size-9 place-items-center rounded-xl">
           <Wallet className="size-5" />

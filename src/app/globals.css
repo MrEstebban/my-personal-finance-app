@@ -123,7 +123,8 @@
   --card-foreground: #f2ecf5;
   --popover: #2d2327;
   --popover-foreground: #f2ecf5;
-  --primary: #a374d6;
+  /* #a374d6 daba 4,36:1 como texto sobre las tarjetas; este llega a 5,2:1. */
+  --primary: #ae84dd;
   --primary-foreground: #1c1619;
   --secondary: #3a3036;
   --secondary-foreground: #f2ecf5;
@@ -134,7 +135,7 @@
   --destructive: #ef7a7a;
   --border: rgb(255 255 255 / 0.1);
   --input: rgb(255 255 255 / 0.15);
-  --ring: #a374d6;
+  --ring: #ae84dd;
   --income: #3ccf95;
   --expense: #f08a8a;
 
@@ -150,7 +151,7 @@
 
   --sidebar: #161114;
   --sidebar-foreground: #efe8f3;
-  --sidebar-primary: #a374d6;
+  --sidebar-primary: #ae84dd;
   --sidebar-primary-foreground: #1c1619;
   --sidebar-accent: rgb(255 255 255 / 0.06);
   --sidebar-accent-foreground: #ffffff;
@@ -160,7 +161,17 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
+  }
+  /* Foco visible de teclado en enlaces y botones propios (los de shadcn traen su
+     anillo con outline-none). Color sólido: al 50 % no llegaba a 3:1. */
+  a:focus-visible,
+  button:focus-visible,
+  summary:focus-visible,
+  [tabindex]:not([tabindex="-1"]):focus-visible {
+    outline-width: 2px;
+    outline-style: solid;
+    outline-offset: 2px;
   }
   body {
     @apply bg-background text-foreground;
@@ -171,6 +182,9 @@
   }
   html {
     @apply font-sans;
+    /* Que el header fijo y la barra inferior del celular no tapen el elemento con foco. */
+    scroll-padding-top: 4.5rem;
+    scroll-padding-bottom: 5.5rem;
   }
 }
 
