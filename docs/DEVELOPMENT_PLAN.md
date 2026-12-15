@@ -178,8 +178,8 @@ Estas cosas costaron tiempo descubrirlas; tenlas presentes:
 | `npm run db:dev` | Postgres local (Prisma) |
 | `npm run db:migrate` / `db:deploy` / `db:studio` | Migraciones / Prisma Studio |
 | `npm run user:create -- --username X --name "Y"` | Crea usuario (pide contraseña). Flags: `--reset-password`, `--disable-2fa` |
-| `npm run bot:dev` | Bot de Telegram en local por long-polling (**script aún no existe**, ver Paso 12.2) |
-| `npm run telegram:set-webhook` | Registra el webhook en Telegram (**script aún no existe**, ver Paso 12.2) |
+| `npm run bot:dev` | Bot de Telegram en local por long polling (`-- --drop-pending`, `-- --force`) |
+| `npm run telegram:set-webhook` | Registra el webhook y los comandos (`-- --info`, `-- --delete`, `-- --url`, `-- --drop-pending`) |
 
 ---
 
@@ -938,10 +938,26 @@ pueda ver; 10.2 y 10.3 agregan secciones y 10.4 deja la página final.
 | Paso | Descripción | Estado |
 |---|---|---|
 | 12.1 | Parser (montos colombianos, fechas, `#categoría`, `@cuenta`), matching difuso, mensajes, IA opcional con borrador, servicio, bot (comandos `/gasto /ingreso /saldo /resumen /cuentas /categorias /ultimos /deshacer /ayuda /vincular`), webhook verificado | ✅ (IA: validación funcional en 12.4) |
-| 12.2 | Scripts `scripts/telegram-set-webhook.ts` (webhook + comandos, `--delete`) y `scripts/telegram-dev-polling.ts` | ⬜ |
+| 12.2 | Scripts `scripts/telegram-set-webhook.ts` (webhook + comandos, `--delete`) y `scripts/telegram-dev-polling.ts` | ✅ (ver detalle abajo) |
 | 12.3 | `TelegramSettingsCard` (generar código de vinculación, chats vinculados, desvincular) + pestaña en Configuración | ⬜ |
 | 12.4 | Revisar `ai.ts` contra la guía oficial del SDK de Claude (tool use / salida estructurada, modelo por env) | ⬜ |
 | 12.5 | Prueba real con un bot de BotFather en local (`npm run bot:dev`): vincular, `g 25k almuerzo @nequi`, deshacer, cambiar categoría | ⬜ |
+
+**Resultado de 12.2 (2026-12-15).**
+- `scripts/telegram-set-webhook.ts` (`npm run telegram:set-webhook`): `getMe`, valida el secreto (Telegram solo acepta
+  `[A-Za-z0-9_-]{1,256}`: un secreto en base64 con `+ / =` fallaría → se recomienda `openssl rand -hex 32`) y exige HTTPS;
+  registra `APP_URL/api/telegram/webhook` (o `--url`) con `secret_token` y `allowed_updates = message, callback_query`,
+  publica `BOT_COMMANDS` (`setMyCommands`) y muestra `getWebhookInfo` (incluido el último error). `--info`, `--delete`,
+  `--drop-pending`. Usa `process.env` directamente: **no necesita la BD** (se puede correr desde el Mac con los valores
+  de producción).
+- `scripts/telegram-dev-polling.ts` (`npm run bot:dev`): `getBot()` (mismo código que el webhook), publica los comandos y
+  arranca long polling; Ctrl+C lo detiene limpio. Si el bot tiene un webhook registrado **se niega a arrancar** (quitarlo
+  dejaría sin bot a producción) salvo con `--force`.
+- Validaciones puras en `src/modules/telegram/setup.ts` (4 pruebas). `.env.example` y `docs/DEPLOYMENT.md` (sección 4.3,
+  comandos y paso 8 de producción) actualizados.
+- Verificación: tipos, lint, pruebas; los scripts responden bien sin token y llegan hasta la llamada a Telegram, pero
+  **desde la red corporativa `api.telegram.org` está bloqueado** (ni `curl` conecta), así que la prueba real con un bot
+  queda para el Mac (paso 12.5).
 
 ### Fase 13 — Cron diario ⬜
 

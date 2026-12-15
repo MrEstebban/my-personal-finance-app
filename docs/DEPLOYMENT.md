@@ -179,6 +179,24 @@ Abre <http://localhost:3000>. Te lleva a `/login`; entra con el usuario que crea
 
 Para probar la app paso a paso, sigue el [plan de pruebas](PLAN_DE_PRUEBAS.md).
 
+### 4.3 Bot de Telegram en local (opcional)
+
+1. En Telegram, abre **@BotFather** → `/newbot` → ponle nombre y usuario (por ejemplo `mis_finanzas_dev_bot`). Te da
+   un **token**. Usa un bot **solo para pruebas**: el de producción tendrá un webhook registrado.
+2. Pon el token en `.env`: `TELEGRAM_BOT_TOKEN="123456:ABC…"` (en local no hace falta `TELEGRAM_WEBHOOK_SECRET`).
+3. Con la base de datos corriendo, en otra terminal:
+
+   ```bash
+   npm run bot:dev
+   ```
+
+   Debe decir `✓ @tu_bot escuchando (long polling)`. Escríbele `/start` en Telegram. `Ctrl+C` lo detiene.
+4. Para usarlo con tus cuentas hay que **vincular el chat**: genera un código en *Configuración → Telegram* (llega en el
+   paso 12.3) y envíale `/vincular CODIGO` al bot.
+
+Si dice que el bot tiene un webhook registrado, es que ese bot está conectado a una app publicada: usa otro bot de
+pruebas (o `npm run bot:dev -- --force`, que quita el webhook y deja sin bot a esa app hasta volver a registrarlo).
+
 ---
 
 ## 5. Uso diario (resumen de comandos)
@@ -192,6 +210,8 @@ Para probar la app paso a paso, sigue el [plan de pruebas](PLAN_DE_PRUEBAS.md).
 | `npm run user:create -- …` | Crear usuario / `--reset-password` / `--disable-2fa` |
 | `npm run typecheck` · `npm run lint` · `npm test` | Calidad (tipos, lint, pruebas unitarias) |
 | `npm run build` | Build de producción (lo mismo que hará Vercel) |
+| `npm run bot:dev` | Bot de Telegram en local por long polling (sección 4.3) |
+| `npm run telegram:set-webhook -- [--info | --delete | --url … | --drop-pending]` | Registra, consulta o quita el webhook del bot (producción) |
 
 Después de un `git pull`: `npm install` (si cambió `package.json`) → `npm run db:deploy` → `npm run dev`.
 
@@ -231,6 +251,13 @@ Después de un `git pull`: `npm install` (si cambió `package.json`) → `npm ru
    DATABASE_URL="<url de Neon>" npm run user:create -- --username <tu-usuario> --name "<Tu nombre>"
    ```
 7. **Activa 2FA** en producción (cuando exista la página de Configuración, Fase 8).
-8. **Telegram y cron** (Fases 12 y 13): `npm run telegram:set-webhook` y el cron diario de `vercel.json`.
+8. **Telegram** (Fase 12): crea el bot de producción con @BotFather y pon en Vercel `TELEGRAM_BOT_TOKEN` y
+   `TELEGRAM_WEBHOOK_SECRET` (`openssl rand -hex 32`). Luego, desde tu Mac, con **los mismos valores**:
+   ```bash
+   TELEGRAM_BOT_TOKEN="…" TELEGRAM_WEBHOOK_SECRET="…" APP_URL="https://<tu-proyecto>.vercel.app" npm run telegram:set-webhook
+   ```
+   Debe decir `✓ Webhook registrado` y publicar los comandos. `-- --info` muestra el estado (y el último error si
+   Telegram no pudo entregar un mensaje); `-- --delete` lo quita.
+9. **Cron** (Fase 13): el cron diario de `vercel.json`.
 
 Neon guarda historial para restaurar la base (*point-in-time restore*) según tu plan.
