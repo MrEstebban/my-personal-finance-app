@@ -44,7 +44,7 @@ export function MoneyInput({
         autoComplete="off"
         placeholder={placeholder}
         className={cn(
-          "tabular h-9 w-full rounded-lg border border-input bg-background py-1 pr-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive dark:bg-input/30",
+          "tabular h-9 w-full rounded-lg border border-input bg-background py-1 pr-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/80 aria-invalid:border-destructive dark:bg-input/30",
           currency === "COP" ? "pl-7" : "pl-11",
         )}
         value={text}

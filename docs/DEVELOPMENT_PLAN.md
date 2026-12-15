@@ -1047,7 +1047,7 @@ glifo del logo de la barra lateral):
   salvo `--primary` en oscuro sobre las tarjetas (4,36:1) → pasa de `#a374d6` a `#ae84dd` (5,2:1; también `--ring` y
   `--sidebar-primary`; la serie 1 de las gráficas no cambia). El ítem activo del menú "Más" del celular usa
   `text-accent-foreground` (el morado sobre `bg-accent` no llegaba en oscuro).
-- **Foco**: el anillo de los componentes shadcn pasa de `ring-ring/50` (2,1–2,5:1) a `ring-ring/80` (≥ 3:1). Enlaces y
+- **Foco**: el anillo de los componentes shadcn pasa de `ring-ring/50` (2,1–2,5:1) a `ring-ring/80` (≥ 3:1). *(Corrección del 2026-12-15, al escribir DESIGN_SYSTEM.md: el reemplazo no había alcanzado `money-input`, `rate-input`, `input-otp` ni `calendar`, que siguieron al 50 %, ni el "Close" de `DialogFooter`; ya corregidos.)* Enlaces y
   botones propios (navegación, selector de íconos, `<summary>`, gráficas) tienen contorno sólido de 2 px; en la barra
   lateral oscura usa `--sidebar-ring` (#9bb1ff, 9:1). Enlace **"Saltar al contenido"** (primer Tab) hacia
   `<main id="contenido">` y `scroll-padding` para que el header fijo y la barra inferior no tapen el elemento con foco.

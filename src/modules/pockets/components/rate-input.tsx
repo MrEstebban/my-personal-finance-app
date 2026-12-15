@@ -32,7 +32,7 @@ export function RateInput({
         inputMode="decimal"
         autoComplete="off"
         placeholder={placeholder}
-        className="tabular h-9 w-full rounded-lg border border-input bg-background py-1 pr-12 pl-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive dark:bg-input/30"
+        className="tabular h-9 w-full rounded-lg border border-input bg-background py-1 pr-12 pl-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/80 aria-invalid:border-destructive dark:bg-input/30"
         value={text}
         onChange={(e) => {
           const [intPart, ...rest] = e.target.value
