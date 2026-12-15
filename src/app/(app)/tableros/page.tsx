@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import Link from "next/link";
+import { BarChart3, LineChart, PiggyBank, ScrollText } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { monthKey, todayIso } from "@/lib/dates";
 import { requireUser } from "@/modules/auth/session";
@@ -13,6 +11,7 @@ import {
   getCashflowReport,
   getCategoryComparison,
   getProductYields,
+  hasDashboardData,
 } from "@/modules/dashboard/queries";
 import {
   parseMonthRange,
@@ -25,124 +24,141 @@ import {
   rangeQuery,
   TopExpensesSection,
 } from "@/modules/dashboard/components/cashflow-report";
-import { ProductYieldsSection } from "@/modules/dashboard/components/product-yields-section";
-import { CategoryComparisonChart } from "@/modules/dashboard/components/category-comparison-chart";
 import {
-  CategoryComparisonTable,
+  CategoryComparisonSection,
   comparisonQuery,
-  ComparisonControls,
   parseComparisonParams,
 } from "@/modules/dashboard/components/category-comparison";
-import {
-  MissingRateNote,
-  monthTitle,
-} from "@/modules/dashboard/components/summary-widgets";
+import { ProductYieldsSection } from "@/modules/dashboard/components/product-yields-section";
+import { MissingRateNote } from "@/modules/dashboard/components/summary-widgets";
 
 export const metadata: Metadata = { title: "Tableros" };
 
-/** Filas máximas en la gráfica; la tabla muestra todas. */
-const CHART_ROWS = 8;
+/** Secciones de la página (para la navegación interna). */
+const SECTIONS = [
+  { id: "flujo-de-caja", label: "Flujo de caja" },
+  { id: "top-de-gastos", label: "Top de gastos" },
+  { id: "comparar", label: "Comparar por categoría" },
+  { id: "rentabilidad", label: "Rentabilidad" },
+];
 
+/**
+ * Tableros: flujo de caja y top de gastos (filtro de rango arriba), comparación
+ * por categoría entre períodos y rentabilidad de cajitas, CDTs y fondos. Todos
+ * los filtros viven en la URL y cada sección conserva los de las demás.
+ */
 export default async function DashboardsPage({
   searchParams,
 }: PageProps<"/tableros">) {
   const user = await requireUser();
   const today = todayIso();
   const raw = await searchParams;
-  const params = parseComparisonParams(raw, today);
   const one = (key: string) =>
     typeof raw[key] === "string" ? (raw[key] as string) : undefined;
+  const params = parseComparisonParams(raw, today);
   const range = parseMonthRange(one("desde"), one("hasta"), monthKey(today));
-  const [comparison, productYields, cashflow] = await Promise.all([
+
+  const header = (
+    <PageHeader
+      title="Tableros"
+      description="Flujo de caja, tus gastos más grandes, comparaciones entre períodos y cuánto rinden tus productos."
+    />
+  );
+
+  if (!(await hasDashboardData(user.id))) {
+    return (
+      <>
+        {header}
+        <Card>
+          <EmptyState
+            icon={BarChart3}
+            title="Aún no hay datos para tus tableros"
+            description="Registra ingresos y gastos con el botón Registrar, o crea tus cajitas, CDTs o fondos. Aquí verás tu flujo de caja, tus gastos más grandes, comparaciones entre meses y cuánto rinde cada producto."
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/cajitas">
+                    <PiggyBank /> Cajitas
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/cdts">
+                    <ScrollText /> CDTs
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/fondos">
+                    <LineChart /> Fondos
+                  </Link>
+                </Button>
+              </div>
+            }
+          />
+        </Card>
+      </>
+    );
+  }
+
+  const [cashflow, comparison, productYields] = await Promise.all([
+    getCashflowReport(user.id, { from: range.from, to: range.to }),
     getCategoryComparison(user.id, params),
     getProductYields(user.id),
-    getCashflowReport(user.id, { from: range.from, to: range.to }),
   ]);
   const rangeText = rangeLabel(range.from, range.to);
-  const { current, previous, rows, totals } = comparison;
-  const kindLabel = params.kind === "EXPENSE" ? "gastos" : "ingresos";
-  const periodLabel =
-    params.mode === "month" ? monthTitle(params.period) : params.period;
 
   return (
     <>
-      <PageHeader
-        title="Tableros"
-        description="Flujo de caja, tus gastos más grandes, comparaciones entre períodos y cuánto rinden tus productos."
-      />
+      {header}
 
-      <section
-        aria-label="Flujo de caja y top de gastos"
-        className="mb-6 grid gap-4"
+      <nav
+        aria-label="Secciones de la página"
+        className="-mt-2 mb-5 flex gap-2 overflow-x-auto pb-1"
       >
-        <RangeFilter
-          from={range.from}
-          to={range.to}
-          presets={rangePresets(monthKey(today))}
-          keepQuery={comparisonQuery(params)}
-        />
-        {cashflow.missingRate ? <MissingRateNote /> : null}
-        <div className="grid gap-6 lg:grid-cols-3">
-          <div className="lg:col-span-2">
-            <CashflowSection report={cashflow} label={rangeText} />
-          </div>
-          <TopExpensesSection report={cashflow} label={rangeText} />
-        </div>
-      </section>
+        {SECTIONS.map((s) => (
+          <Button
+            key={s.id}
+            asChild
+            size="sm"
+            variant="ghost"
+            className="shrink-0"
+          >
+            <a href={`#${s.id}`}>{s.label}</a>
+          </Button>
+        ))}
+      </nav>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Comparar por categoría</CardTitle>
-          <CardDescription>
-            {current.label} vs {previous.label}.
-            {current.partial
-              ? " El período está en curso: ambos se cortan en el mismo día para que la comparación sea justa."
-              : ""}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-5">
-          <ComparisonControls
+      <div className="grid gap-6">
+        {/* El filtro de rango va primero y aplica a flujo de caja y top de gastos. */}
+        <section aria-label="Rango de meses" className="grid gap-4">
+          <RangeFilter
+            from={range.from}
+            to={range.to}
+            presets={rangePresets(monthKey(today))}
+            keepQuery={comparisonQuery(params)}
+          />
+          {cashflow.missingRate ? <MissingRateNote /> : null}
+          <div className="grid gap-6 lg:grid-cols-3">
+            <section id="flujo-de-caja" className="scroll-mt-20 lg:col-span-2">
+              <CashflowSection report={cashflow} label={rangeText} />
+            </section>
+            <section id="top-de-gastos" className="scroll-mt-20">
+              <TopExpensesSection report={cashflow} label={rangeText} />
+            </section>
+          </div>
+        </section>
+
+        <section id="comparar" className="scroll-mt-20">
+          <CategoryComparisonSection
             params={params}
             today={today}
-            label={periodLabel}
+            comparison={comparison}
             extraQuery={rangeQuery(range.from, range.to)}
           />
-          {comparison.missingRate ? <MissingRateNote /> : null}
-          {rows.length ? (
-            <>
-              <CategoryComparisonChart
-                rows={rows.slice(0, CHART_ROWS).map((r) => ({
-                  name: r.name,
-                  current: r.current,
-                  previous: r.previous,
-                }))}
-                currentLabel={current.label}
-                previousLabel={previous.label}
-              />
-              {rows.length > CHART_ROWS ? (
-                <p className="text-muted-foreground -mt-2 text-xs">
-                  La gráfica muestra las {CHART_ROWS} categorías más grandes; la
-                  tabla tiene las {rows.length}.
-                </p>
-              ) : null}
-              <CategoryComparisonTable
-                rows={rows}
-                totals={totals}
-                currentLabel={current.label}
-                previousLabel={previous.label}
-              />
-            </>
-          ) : (
-            <p className="text-muted-foreground text-sm">
-              No hay {kindLabel} registrados en {current.label.toLowerCase()} ni
-              en {previous.label.toLowerCase()}.
-            </p>
-          )}
-        </CardContent>
-      </Card>
+        </section>
 
-      <div className="mt-6">
-        <ProductYieldsSection data={productYields} />
+        <section id="rentabilidad" className="scroll-mt-20">
+          <ProductYieldsSection data={productYields} />
+        </section>
       </div>
     </>
   );

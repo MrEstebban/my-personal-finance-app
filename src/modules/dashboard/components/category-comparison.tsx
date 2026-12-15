@@ -1,5 +1,12 @@
 import Link from "next/link";
 import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
   ArrowDown,
   ArrowUp,
   ChevronLeft,
@@ -7,10 +14,16 @@ import {
   Minus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { addMonths, monthKey, type IsoDate } from "@/lib/dates";
+import { addMonths, formatMonth, monthKey, type IsoDate } from "@/lib/dates";
 import { formatMoney, formatPct } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import type { CategoryComparisonRow, CompareMode } from "../domain/compare";
+import type { CategoryComparison } from "../queries";
+import { CategoryComparisonChart } from "./category-comparison-chart";
+import { MissingRateNote } from "./summary-widgets";
+
+const capitalize = (text: string) =>
+  text.charAt(0).toUpperCase() + text.slice(1);
 
 export type ComparisonKind = "EXPENSE" | "INCOME";
 
@@ -289,5 +302,82 @@ export function CategoryComparisonTable({
         </tfoot>
       </table>
     </div>
+  );
+}
+
+/** Filas máximas en la gráfica; la tabla muestra todas. */
+const CHART_ROWS = 8;
+
+/** Sección completa: controles, gráfica (8 mayores) y tabla con todas las categorías. */
+export function CategoryComparisonSection({
+  params,
+  today,
+  comparison,
+  extraQuery,
+}: {
+  params: ComparisonParams;
+  today: IsoDate;
+  comparison: CategoryComparison;
+  extraQuery: string;
+}) {
+  const { current, previous, rows, totals } = comparison;
+  const kindLabel = params.kind === "EXPENSE" ? "gastos" : "ingresos";
+  const periodLabel =
+    params.mode === "month"
+      ? capitalize(formatMonth(params.period))
+      : params.period;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Comparar por categoría</CardTitle>
+        <CardDescription>
+          {current.label} vs {previous.label}.
+          {current.partial
+            ? " El período está en curso: ambos se cortan en el mismo día para que la comparación sea justa."
+            : ""}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-5">
+        <ComparisonControls
+          params={params}
+          today={today}
+          label={periodLabel}
+          extraQuery={extraQuery}
+        />
+        {comparison.missingRate ? <MissingRateNote /> : null}
+        {rows.length ? (
+          <>
+            <CategoryComparisonChart
+              rows={rows
+                .slice(0, CHART_ROWS)
+                .map((r) => ({
+                  name: r.name,
+                  current: r.current,
+                  previous: r.previous,
+                }))}
+              currentLabel={current.label}
+              previousLabel={previous.label}
+            />
+            {rows.length > CHART_ROWS ? (
+              <p className="text-muted-foreground -mt-2 text-xs">
+                La gráfica muestra las {CHART_ROWS} categorías más grandes; la
+                tabla tiene las {rows.length}.
+              </p>
+            ) : null}
+            <CategoryComparisonTable
+              rows={rows}
+              totals={totals}
+              currentLabel={current.label}
+              previousLabel={previous.label}
+            />
+          </>
+        ) : (
+          <p className="text-muted-foreground text-sm">
+            No hay {kindLabel} registrados en {current.label.toLowerCase()} ni
+            en {previous.label.toLowerCase()}.
+          </p>
+        )}
+      </CardContent>
+    </Card>
   );
 }

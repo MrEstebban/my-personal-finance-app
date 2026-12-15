@@ -430,3 +430,25 @@ export async function getCashflowReport(
 }
 
 export type CashflowReport = Awaited<ReturnType<typeof getCashflowReport>>;
+
+export type CategoryComparison = Awaited<
+  ReturnType<typeof getCategoryComparison>
+>;
+
+/**
+ * ¿Hay algo que mostrar en los tableros? (algún ingreso o gasto, o alguna
+ * cajita, CDT o fondo). Si no, la página muestra un único estado vacío.
+ */
+export async function hasDashboardData(userId: string): Promise<boolean> {
+  const [flows, products] = await Promise.all([
+    db.transaction.count({
+      where: { userId, type: { in: ["INCOME", "EXPENSE"] } },
+      take: 1,
+    }),
+    db.account.count({
+      where: { userId, type: { in: ["POCKET", "CDT", "FUND"] } },
+      take: 1,
+    }),
+  ]);
+  return flows > 0 || products > 0;
+}

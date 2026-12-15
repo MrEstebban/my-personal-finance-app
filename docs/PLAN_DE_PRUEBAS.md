@@ -365,7 +365,7 @@ Página principal (`/resumen`). Con los datos de la sección 2 registrados este 
 
 ## 14. Fase 10 — Tableros
 
-`/tableros` → "Comparar por categoría" (paso 10.1), "Rentabilidad de tus productos" (paso 10.2) y, arriba, el filtro de rango con "Flujo de caja" y "Top de gastos" (paso 10.3). Para verificar montos, registra en la Cuenta 1: Mercado 100.000 el día 5
+`/tableros` → "Comparar por categoría" (paso 10.1), "Rentabilidad de tus productos" (paso 10.2), el filtro de rango con "Flujo de caja" y "Top de gastos" (paso 10.3) y la página final con navegación por secciones (paso 10.4). Para verificar montos, registra en la Cuenta 1: Mercado 100.000 el día 5
 de este mes, Mercado 80.000 el día 10 del mes anterior, Mercado 50.000 el día 20 del mes anterior y Restaurantes 30.000 el
 día 3 del mes anterior (los ejemplos suponen que hoy es día 15 o después; si no, ajusta las fechas).
 
@@ -389,6 +389,8 @@ día 3 del mes anterior (los ejemplos suponen que hoy es día 15 o después; si 
 | TAB-16 | [ ] | Gráfica de ahorro neto. | Una barra por mes: morado hacia arriba si sobró, naranja hacia abajo si faltó, con línea en cero, leyenda y tooltip con signo (+/−). |
 | TAB-17 | [ ] | "Detalle por mes". | Tabla con Ingresos, Gastos, Neto, Tasa de ahorro y Acumulado; el último acumulado es igual al Ahorro neto total. Viene abierta si el rango es de 6 meses o menos. |
 | TAB-18 | [ ] | "Top de gastos". | Los 10 gastos individuales más grandes del rango, de mayor a menor, con fecha · categoría · cuenta y su % del gasto total. Un gasto en USD se ordena por su valor en pesos (TRM al cierre de su mes) y muestra también el monto en USD. |
+| TAB-19 | [ ] | Con un usuario sin ingresos, gastos, cajitas, CDTs ni fondos, abrir `/tableros`. | Un solo estado vacío "Aún no hay datos para tus tableros" con accesos a Cajitas, CDTs y Fondos (sin secciones vacías). |
+| TAB-20 | [ ] | Navegación "Secciones de la página" (debajo del título) en escritorio y celular (~390 px). | Los botones Flujo de caja, Top de gastos, Comparar por categoría y Rentabilidad llevan a su sección sin que el encabezado fijo tape el título; en celular la fila se desplaza horizontalmente y todas las secciones se apilan sin scroll horizontal de la página. |
 
 ---
 
@@ -423,9 +425,9 @@ día 3 del mes anterior (los ejemplos suponen que hoy es día 15 o después; si 
 | 7 — Inversiones | 11 | 18 | 0 | ⬜ Pendiente |
 | 8 — Configuración | 12 | 7 | 0 | ⬜ Pendiente |
 | 9 — Resumen | 13 | 14 | 0 | ⬜ Pendiente |
-| 10 — Tableros | 14 | 18 | 0 | ⬜ Pendiente |
+| 10 — Tableros | 14 | 20 | 0 | ⬜ Pendiente |
 | Transversales | 15 | 10 | 0 | ⬜ Pendiente |
-| **Total** | | **208** | **0** | **65 pasan** |
+| **Total** | | **210** | **0** | **65 pasan** |
 
 
 ### Discrepancias detectadas al escribir este plan (posibles bugs, sin corregir)

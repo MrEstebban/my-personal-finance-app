@@ -823,14 +823,27 @@ Fases 7 ni 8. 9.2 y 9.3 necesitan el valor de las inversiones (`getPositionsValu
   → gasto 3.410.000, ahorro 43,2 %; 12 meses de enero a diciembre.
 - Nota: el `/resumen` temporal todavía suma los movimientos sin convertir moneda; se reemplaza en 9.4.
 
-### Fase 10 — Tableros comparativos
+### Fase 10 — Tableros comparativos ✅
 
 | Paso | Descripción | Estado |
 |---|---|---|
 | 10.1 | Comparar mes vs mes y año vs año por categoría (tabla + barras) | ✅ (ver detalle abajo) |
 | 10.2 | Rentabilidad E.A. comparada entre cajitas, CDTs y fondos; rendimientos acumulados por producto | ✅ (ver detalle abajo) |
 | 10.3 | Flujo de caja mensual y top de gastos; filtros en una fila arriba (rango de fechas primero) | ✅ (ver detalle abajo) |
-| 10.4 | Página `/tableros` | ⬜ |
+| 10.4 | Página `/tableros` | ✅ (ver detalle abajo) |
+
+**Resultado de 10.4 (2026-12-15).** Página final `src/app/(app)/tableros/page.tsx`:
+- Orden: filtro de rango (primero) → Flujo de caja + Top de gastos → Comparar por categoría → Rentabilidad. Navegación
+  "Secciones de la página" con anclas (`#flujo-de-caja`, `#top-de-gastos`, `#comparar`, `#rentabilidad`; `scroll-mt-20`
+  para no quedar bajo el encabezado fijo; en celular se desplaza horizontalmente).
+- `CategoryComparisonSection` (en `category-comparison.tsx`) saca la comparación de la página; tipo `CategoryComparison`.
+- Estado vacío único (`hasDashboardData`: algún ingreso/gasto o alguna cajita, CDT o fondo) con accesos a Cajitas, CDTs y
+  Fondos; si no hay datos no se ejecutan las demás consultas.
+- Revisión responsive en el código (no en un navegador): filas de filtros y controles con `flex-wrap`, tablas con scroll
+  propio y ancho mínimo, ejes de las barras horizontales de 112–128 px (≈ 200 px de barra en 390 px).
+- Verificación: tipos, lint, 229 pruebas, build y prueba de render (usuario con datos: anclas y secciones; parámetros
+  combinados; usuario temporal sin datos: solo el estado vacío; sesiones y usuario temporal borrados).
+- Plan de pruebas: TAB-19 y TAB-20.
 
 **Resultado de 10.3 (2026-12-15).** Bloque superior de `/tableros`: filtro de rango + "Flujo de caja" + "Top de gastos".
 - Dominio puro `dashboard/domain/cashflow-range.ts` (7 pruebas): `rangePresets` (3/6/12 meses, este año, año anterior),
