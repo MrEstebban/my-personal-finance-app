@@ -756,18 +756,33 @@ desde él.
 - Plan de pruebas: 2FA y seguridad pasan a casos normales (AUTH-15 a 21, = paso 8.2) y nueva sección "Fase 8 —
   Configuración" (CFG-01 a 07). Ya no queda nada bloqueado.
 
-### Fase 9 — Resumen (dashboard principal) ⬜
+### Fase 9 — Resumen (dashboard principal) ✅
 
 | Paso | Descripción | Estado |
 |---|---|---|
 | 9.1 | Módulo `modules/dashboard/queries.ts`: resumen del mes (ingresos, gastos, neto, tasa de ahorro), gastos por categoría, ingresos vs gastos últimos 12 meses | ✅ (ver detalle abajo) |
 | 9.2 | Patrimonio: total actual en COP (saldos de todas las cuentas + valor de posiciones × TRM + estimado de cajitas), distribución por tipo y por entidad | ✅ (ver detalle abajo) |
 | 9.3 | Patrimonio histórico mensual (con `monthlyLedgerDeltas` + `getPositionsValueSeries`) | ✅ (ver detalle abajo) |
-| 9.4 | Página `/resumen`: selector de mes, KPIs, dona por categoría, barras ingresos vs gastos, área de patrimonio, distribución, próximos vencimientos de CDT, metas de cajitas, últimos movimientos | ⬜ |
+| 9.4 | Página `/resumen`: selector de mes, KPIs, dona por categoría, barras ingresos vs gastos, área de patrimonio, distribución, próximos vencimientos de CDT, metas de cajitas, últimos movimientos | ✅ (ver detalle abajo) |
 
 **Dependencias de la Fase 9 (revisado 2026-12-14).** 9.1 y la parte de flujo de caja de 9.4 no dependen de las
 Fases 7 ni 8. 9.2 y 9.3 necesitan el valor de las inversiones (`getPositionsValueByAccount` /
 `getPositionsValueSeries`, paso **7.5**); la Fase 8 no bloquea nada de la Fase 9.
+
+**Resultado de 9.4 (2026-12-14).** `src/app/(app)/resumen/page.tsx` reemplaza la página temporal de 0.5.5:
+- Mes en la URL (`?mes=AAAA-MM`; inválido o futuro → mes actual) con `MonthPicker` (anterior/siguiente).
+- KPIs del mes (`getMonthlyCashflow`): ingresos, gastos, ahorro neto, tasa de ahorro, cada uno comparado con el mes
+  anterior en texto con signo (`versus`, `versusPoints`); "Patrimonio hoy" (`getNetWorth`) con el interés causado de
+  CDTs como dato aparte ("Sin contar …").
+- Gráficas (`dashboard/components/dashboard-charts.tsx`, cliente porque `formatLabel` es una función): barras
+  ingresos (morado) vs gastos (naranja) de 12 meses y área de patrimonio (`getNetWorthHistory`, termina en el mes
+  elegido). Cada una con "Ver como tabla" (`MonthlyTable`). Donas: gastos por categoría del mes y distribución del
+  patrimonio con pestañas "Por tipo" / "Por entidad" (`topWithOther`, ≤ 6 + "Otros").
+- Listas (`summary-widgets.tsx`): próximos vencimientos de CDT (60 días; vencidos con ícono + texto), metas de cajitas
+  (`GoalBar`, de menor a mayor avance) y últimos 8 movimientos. Aviso único si falta TRM, con enlace a Inversiones.
+- Verificación: tipos, lint, build y prueba de render con `next start` + sesión temporal (borrada): mes actual, mes
+  pasado, futuro e inválido → 200 con su contenido y sin errores del servidor.
+- Plan de pruebas: sección "Fase 9 — Resumen" (RES-01 a 14); ENT-03 a 05 (página temporal) quedan retirados.
 
 **Resultado de 9.3 (2026-12-14).**
 - Dominio puro `dashboard/domain/net-worth-history.ts` (4 pruebas): `buildNetWorthHistory` → por mes `{ month, date,

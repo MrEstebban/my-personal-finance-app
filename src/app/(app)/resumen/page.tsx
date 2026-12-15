@@ -1,93 +1,332 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeftRight, Landmark, LineChart, PiggyBank, Settings, TrendingDown, TrendingUp, Wallet } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  PiggyBank,
+  Scale,
+  TrendingDown,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Amount } from "@/components/amount";
 import { StatCard } from "@/components/stat-card";
 import { PageHeader } from "@/components/layout/page-header";
-import { formatMonth, monthKey, monthRange, todayIso } from "@/lib/dates";
+import { DonutChart } from "@/components/charts/donut-chart";
+import { topWithOther } from "@/components/charts/palette";
+import { addMonths, isMonthKey, monthKey, todayIso } from "@/lib/dates";
+import { formatMoney, formatMoneyCompact, formatPct } from "@/lib/money";
 import { requireUser } from "@/modules/auth/session";
-import { listAccounts } from "@/modules/accounts/queries";
+import { listUpcomingMaturities } from "@/modules/cdts/queries";
 import { getPocketsOverview } from "@/modules/pockets/queries";
-import { getFundsOverview } from "@/modules/funds/queries";
-import { listTransactions } from "@/modules/transactions/queries";
-import { transactionFiltersSchema } from "@/modules/transactions/schemas";
-import { BASIC_ACCOUNT_TYPES } from "@/modules/transactions/domain/ledger";
+import { listRecentTransactions } from "@/modules/transactions/queries";
+import {
+  getExpensesByCategory,
+  getMonthlyCashflow,
+  getNetWorth,
+  getNetWorthHistory,
+} from "@/modules/dashboard/queries";
+import {
+  CashflowChart,
+  NetWorthChart,
+} from "@/modules/dashboard/components/dashboard-charts";
+import {
+  MissingRateNote,
+  MonthlyTable,
+  MonthPicker,
+  monthTitle,
+  PocketGoalsList,
+  RecentTransactionsList,
+  UpcomingMaturitiesList,
+  versus,
+  versusPoints,
+} from "@/modules/dashboard/components/summary-widgets";
 
 export const metadata: Metadata = { title: "Resumen" };
 
-const SHORTCUTS = [
-  { href: "/movimientos", label: "Movimientos", description: "Historial con filtros y exportación", icon: ArrowLeftRight },
-  { href: "/cuentas", label: "Cuentas", description: "Bancos, billeteras y efectivo", icon: Landmark },
-  { href: "/cajitas", label: "Cajitas", description: "Ahorro con rentabilidad diaria", icon: PiggyBank },
-  { href: "/fondos", label: "Fondos", description: "Fondos de inversión colectiva", icon: LineChart },
-  { href: "/configuracion", label: "Configuración", description: "Seguridad y preferencias", icon: Settings },
-];
-
-/**
- * Resumen TEMPORAL (paso 0.5.5): totales básicos y accesos directos para poder
- * entrar a la app y probarla. El tablero completo se construye en la Fase 9.
- */
-export default async function SummaryPage() {
+export default async function SummaryPage({
+  searchParams,
+}: PageProps<"/resumen">) {
   const user = await requireUser();
-  const month = monthKey(todayIso());
-  const { from, to } = monthRange(month);
-  const [accounts, pockets, funds, thisMonth] = await Promise.all([
-    listAccounts(user.id, { types: [...BASIC_ACCOUNT_TYPES] }),
-    getPocketsOverview(user.id),
-    getFundsOverview(user.id),
-    listTransactions(user.id, transactionFiltersSchema.parse({ from, to })),
-  ]);
-  const cash = accounts.filter((a) => a.currency === "COP").reduce((s, a) => s + a.balance, 0);
+  const { mes } = await searchParams;
+  const current = monthKey(todayIso());
+  const month =
+    typeof mes === "string" && isMonthKey(mes) && mes <= current
+      ? mes
+      : current;
+  const previousMonth = addMonths(month, -1);
+
+  const [cashflow, categories, netWorth, history, maturities, pockets, recent] =
+    await Promise.all([
+      getMonthlyCashflow(user.id, { end: month, count: 12 }),
+      getExpensesByCategory(user.id, month),
+      getNetWorth(user.id),
+      getNetWorthHistory(user.id, { end: month, count: 12 }),
+      listUpcomingMaturities(user.id, 60),
+      getPocketsOverview(user.id),
+      listRecentTransactions(user.id, 8),
+    ]);
+  const thisMonth = cashflow.months.at(-1)!;
+  const lastMonth = cashflow.months.at(-2)!;
+  const missingRate =
+    cashflow.missingRate ||
+    categories.missingRate ||
+    netWorth.missingRate ||
+    history.missingRate;
+  const hasCashflow = cashflow.months.some((m) => m.income || m.expense);
+  const categorySlices = topWithOther(
+    categories.items.map((c) => ({ name: c.name, value: c.total })),
+  );
+  const byTypeSlices = topWithOther(
+    netWorth.byType
+      .filter((t) => t.value > 0)
+      .map((t) => ({ name: t.name, value: t.value })),
+  );
+  const byInstitutionSlices = topWithOther(
+    netWorth.byInstitution
+      .filter((i) => i.value > 0)
+      .map((i) => ({ name: i.name, value: i.value })),
+  );
 
   return (
     <>
       <PageHeader
         title={`Hola, ${user.displayName}`}
-        description={`Resumen de ${formatMonth(month)}. El tablero completo con gráficas llega en la Fase 9.`}
+        description={`Así van tus finanzas en ${monthTitle(month).toLowerCase()}.`}
+        actions={<MonthPicker month={month} current={current} />}
       />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <StatCard label="Ingresos del mes" value={<Amount value={thisMonth.totals.income} />} icon={TrendingUp} tone="income" />
-        <StatCard label="Gastos del mes" value={<Amount value={thisMonth.totals.expense} />} icon={TrendingDown} tone="expense" />
-        <StatCard label="Cuentas y efectivo" value={<Amount value={cash} />} icon={Wallet} hint="Solo COP" />
         <StatCard
-          label="Cajitas"
-          value={<Amount value={pockets.totalBalance} />}
+          label="Ingresos del mes"
+          value={<Amount value={thisMonth.income} />}
+          icon={TrendingUp}
+          tone="income"
+          hint={versus(thisMonth.income, lastMonth.income, previousMonth)}
+        />
+        <StatCard
+          label="Gastos del mes"
+          value={<Amount value={thisMonth.expense} />}
+          icon={TrendingDown}
+          tone="expense"
+          hint={versus(thisMonth.expense, lastMonth.expense, previousMonth)}
+        />
+        <StatCard
+          label="Ahorro neto"
+          value={<Amount value={thisMonth.net} signed />}
+          icon={Scale}
+          tone={thisMonth.net < 0 ? "expense" : "income"}
+          hint="Ingresos − gastos"
+        />
+        <StatCard
+          label="Tasa de ahorro"
+          value={
+            thisMonth.savingsRate === null
+              ? "—"
+              : formatPct(thisMonth.savingsRate, 1)
+          }
           icon={PiggyBank}
           tone="neutral"
+          hint={versusPoints(
+            thisMonth.savingsRate,
+            lastMonth.savingsRate,
+            previousMonth,
+          )}
+        />
+        <StatCard
+          label="Patrimonio hoy"
+          value={<Amount value={netWorth.total} />}
+          icon={Wallet}
           hint={
-            <>
-              ≈ <Amount value={pockets.totalEstimated} /> estimado hoy
-            </>
+            netWorth.cdtAccruedInterest > 0
+              ? `Sin contar ${formatMoneyCompact(netWorth.cdtAccruedInterest)} causados en CDTs`
+              : "Cuentas, cajitas, CDTs, fondos e inversiones"
           }
         />
-        <StatCard label="Fondos" value={<Amount value={funds.totalBalance} />} icon={LineChart} tone="neutral" />
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Accesos rápidos</CardTitle>
-          <CardDescription>Usa el botón “Registrar” para anotar un ingreso, gasto o transferencia.</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {SHORTCUTS.map((s) => (
-            <Link
-              key={s.href}
-              href={s.href}
-              className="hover:bg-muted flex items-center gap-3 rounded-xl border p-3 transition-colors"
-            >
-              <span className="bg-accent text-accent-foreground grid size-10 shrink-0 place-items-center rounded-xl">
-                <s.icon className="size-5" />
-              </span>
-              <span className="min-w-0">
-                <span className="block font-medium">{s.label}</span>
-                <span className="text-muted-foreground block truncate text-xs">{s.description}</span>
-              </span>
-            </Link>
-          ))}
-        </CardContent>
-      </Card>
+      {missingRate ? <MissingRateNote /> : null}
+
+      <div className="mb-6 grid gap-6 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Ingresos vs gastos</CardTitle>
+            <CardDescription>
+              Últimos 12 meses (sin rendimientos, impuestos ni traslados).
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3">
+            {hasCashflow ? (
+              <>
+                <CashflowChart data={cashflow.months} />
+                <MonthlyTable
+                  caption="Ingresos y gastos por mes"
+                  columns={["Ingresos", "Gastos", "Neto"]}
+                  rows={cashflow.months.map((m) => ({
+                    month: m.month,
+                    values: [m.income, m.expense, m.net],
+                  }))}
+                />
+              </>
+            ) : (
+              <p className="text-muted-foreground text-sm">
+                Registra ingresos y gastos para ver cómo van mes a mes.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Gastos por categoría</CardTitle>
+            <CardDescription>{monthTitle(month)}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {categorySlices.length ? (
+              <DonutChart
+                data={categorySlices}
+                centerLabel="Total"
+                centerValue={formatMoneyCompact(categories.total)}
+              />
+            ) : (
+              <p className="text-muted-foreground text-sm">
+                No hay gastos registrados este mes.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="mb-6 grid gap-6 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Evolución del patrimonio</CardTitle>
+            <CardDescription>
+              {month === current
+                ? "Al cierre de cada mes. El último punto es el de hoy (con lo estimado en cajitas)."
+                : `Al cierre de cada mes, hasta ${monthTitle(month).toLowerCase()}.`}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3">
+            {history.points.some((p) => p.total !== 0) ? (
+              <>
+                <NetWorthChart data={history.points} />
+                <MonthlyTable
+                  caption="Patrimonio al cierre de cada mes"
+                  columns={["Patrimonio"]}
+                  rows={history.points.map((p) => ({
+                    month: p.month,
+                    values: [p.total],
+                  }))}
+                />
+              </>
+            ) : (
+              <p className="text-muted-foreground text-sm">
+                Crea tus cuentas para ver cómo crece tu patrimonio.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Distribución del patrimonio</CardTitle>
+            <CardDescription>Hoy, en pesos.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {byTypeSlices.length ? (
+              <Tabs defaultValue="type" className="gap-4">
+                <TabsList>
+                  <TabsTrigger value="type">Por tipo</TabsTrigger>
+                  <TabsTrigger value="institution">Por entidad</TabsTrigger>
+                </TabsList>
+                <TabsContent value="type">
+                  <DonutChart
+                    data={byTypeSlices}
+                    centerLabel="Total"
+                    centerValue={formatMoneyCompact(netWorth.total)}
+                  />
+                </TabsContent>
+                <TabsContent value="institution">
+                  <DonutChart
+                    data={byInstitutionSlices}
+                    centerLabel="Total"
+                    centerValue={formatMoneyCompact(netWorth.total)}
+                  />
+                </TabsContent>
+              </Tabs>
+            ) : (
+              <p className="text-muted-foreground text-sm">
+                Aún no hay saldos para repartir.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card>
+          <CardHeader className="flex-row items-start justify-between gap-3">
+            <div className="space-y-1.5">
+              <CardTitle>Próximos vencimientos</CardTitle>
+              <CardDescription>
+                CDTs que vencen en 60 días o ya vencieron.
+              </CardDescription>
+            </div>
+            <Button asChild size="sm" variant="ghost">
+              <Link href="/cdts">Ver CDTs</Link>
+            </Button>
+          </CardHeader>
+          <CardContent>
+            <UpcomingMaturitiesList items={maturities} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex-row items-start justify-between gap-3">
+            <div className="space-y-1.5">
+              <CardTitle>Metas de ahorro</CardTitle>
+              <CardDescription>Avance de las cajitas con meta.</CardDescription>
+            </div>
+            <Button asChild size="sm" variant="ghost">
+              <Link href="/cajitas">Ver cajitas</Link>
+            </Button>
+          </CardHeader>
+          <CardContent>
+            <PocketGoalsList pockets={pockets.pockets} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex-row items-start justify-between gap-3">
+            <div className="space-y-1.5">
+              <CardTitle>Últimos movimientos</CardTitle>
+              <CardDescription>
+                {recent.length
+                  ? `Los ${recent.length} más recientes.`
+                  : "Registra uno con el botón Registrar."}
+              </CardDescription>
+            </div>
+            <Button asChild size="sm" variant="ghost">
+              <Link href="/movimientos">Ver todos</Link>
+            </Button>
+          </CardHeader>
+          <CardContent>
+            <RecentTransactionsList rows={recent} />
+          </CardContent>
+        </Card>
+      </div>
+
+      <p className="text-muted-foreground mt-6 text-xs">
+        Montos en pesos; lo que está en dólares se convierte con la TRM (
+        {netWorth.usdRate
+          ? formatMoney(netWorth.usdRate.rate)
+          : "sin registrar"}
+        ).
+      </p>
     </>
   );
 }
