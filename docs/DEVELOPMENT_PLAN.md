@@ -1319,7 +1319,7 @@ el cron y el bot de Telegram.
 |---|---|---|
 | 18.0 | **Decisiones y ADR**: confirmar con el usuario la tabla de arriba; `docs/adr/0016-tarjetas-en-el-libro-contable.md` (contexto, decisión, alternativas: cuenta aparte vs. "medio de pago" puro, gasto al comprar vs. al pagar); D-27 a D-30 en la sección 6; requisito 13 cerrado en la sección 3; índice de `docs/adr/README.md` | ✅ (ver detalle abajo) |
 | 18.1 | **Modelo de datos y migración**: `AccountType.CREDIT_CARD`; enums `CardKind` (`CREDIT`, `DEBIT`), `CardNetwork` (`VISA`, `MASTERCARD`, `AMEX`, `OTHER`), `CardPaymentKind` (`MINIMUM`, `STATEMENT_TOTAL`, `FULL_BALANCE`, `PARTIAL`); tablas `Card` (userId, kind, name, network, last4?, institutionId?, accountId: la cuenta `CREDIT_CARD` propia o la cuenta de banco/billetera que debita, creditLimit?, archived), `CardCycle` (cardId, effectiveFrom, closingDay 1–31, dueDay? o dueDaysAfterClosing?), `CardStatement` (cardId, periodStart, closingDate, dueDate, statementBalance, minimumPayment?, source `SYSTEM`/`WEB`), `CardPayment` (transactionId único, statementId?, kind); `Transaction.cardId` (`SetNull`); índices y `onDelete: Cascade` desde `User`. `ledger.ts`: etiqueta y ruta del tipo nuevo (no entra en `BASIC_ACCOUNT_TYPES`). Verificación: `npm run db:migrate`, `prisma validate`, tipos y pruebas existentes | ✅ (ver detalle abajo) |
-| 18.2 | **Dominio puro con pruebas** (`modules/cards/domain/`): fecha de corte de un mes (días 29–31 en meses cortos → último día), ciclo vigente según historial, a qué periodo pertenece una compra, fecha límite (día fijo o N días después del corte, cruce de mes y año), saldo facturado y deuda del periodo en curso, cupo disponible, montos de cada tipo de pago, estado del extracto a partir de los pagos (incluido "vencido" y "mínimo no cubierto") y validaciones (abono > 0 y ≤ deuda; aviso si es menor al mínimo). Meta: ≥ 30 pruebas | ⬜ |
+| 18.2 | **Dominio puro con pruebas** (`modules/cards/domain/`): fecha de corte de un mes (días 29–31 en meses cortos → último día), ciclo vigente según historial, a qué periodo pertenece una compra, fecha límite (día fijo o N días después del corte, cruce de mes y año), saldo facturado y deuda del periodo en curso, cupo disponible, montos de cada tipo de pago, estado del extracto a partir de los pagos (incluido "vencido" y "mínimo no cubierto") y validaciones (abono > 0 y ≤ deuda; aviso si es menor al mínimo). Meta: ≥ 30 pruebas | ✅ (ver detalle abajo) |
 | 18.3 | **Servicio de tarjetas y ciclos**: crear tarjeta (crédito: crea su cuenta `CREDIT_CARD`, el ciclo inicial y la deuda inicial opcional como saldo de apertura; débito: valida que la cuenta sea banco o billetera), editar, archivar y borrar (solo sin movimientos); **cambiar fechas de corte** con "aplica desde" (recalcula solo el extracto abierto); cargos del banco (intereses y cuota de manejo como `FEE`) y devoluciones. Queries `listCards`, `getCardDetail`. `schemas.ts` + `actions.ts` con `authedAction`. Pruebas de integración (`cards/cards.int.test.ts`) | ⬜ |
 | 18.4 | **Extractos y pagos**: `closeStatement` (crea o actualiza el extracto de un periodo con el saldo al corte; idempotente), registrar los datos del extracto del banco (saldo y pago mínimo), **`payCard`** (*Pago mínimo*, *Pago total* del extracto, *Pago total* de la deuda o *Abono*, desde una cuenta y en una fecha → `TRANSFER` + `CardPayment` en una sola transacción de BD), deshacer un pago; una transferencia normal hacia la tarjeta hecha desde Movimientos se toma como abono al extracto abierto. Contrato `getCardsOverview(userId)` para Resumen. Pruebas de integración: compra → corte → mínimo → abono → total; cambio de fecha de corte; tarjeta de débito sin pasivo; nada a medias si algo falla | ⬜ |
 | 18.5 | **Pantalla Tarjetas** (`/tarjetas`, en `NAV_ITEMS` después de Cuentas): tarjetas de crédito con deuda, cupo disponible (barra), próximo corte, fecha límite, pago mínimo y estado (texto + ícono, no solo color); tarjetas de débito con su cuenta y el gasto del mes. Diálogos: *Nueva tarjeta*, *Editar*, *Fechas de corte* (con "aplica desde" y el historial), *Registrar extracto*, **Pagar tarjeta** (opciones *Pago mínimo* / *Pago total* / *Abono* con montos prellenados, cuenta de origen y fecha), *Cargo del banco*. Detalle `/tarjetas/[id]`: extractos con su estado, movimientos del periodo y gráfica de la deuda por mes con "Ver como tabla" | ⬜ |
@@ -1360,6 +1360,25 @@ una columna opcional; no toca datos existentes):
 - Verificación: `prisma validate`, migración aplicada en la BD local, tipos, lint, formato, 272 unitarias, build, E2E y
   `cards/cards-schema.int.test.ts` (4 pruebas contra la BD: la deuda sale del libro —saldo inicial −500.000, compra
   120.000, abono 200.000 → −420.000—, restricciones únicas, borrado de la ficha y de la cuenta de débito).
+
+**Resultado de 18.2 (2026-12-15).** Dominio puro de tarjetas en `src/modules/cards/domain/` (**44 pruebas**):
+- `cycle.ts`: `validateCycleRule` (corte 1–31; exactamente uno de día fijo 1–31 o 1–60 días después del corte),
+  `dayInMonth` (corte 31 → último día; 29/02 en bisiesto), `cycleOn` (regla vigente), `closingDatesBetween` (cada regla
+  del historial genera los cortes desde su "aplica desde" hasta la siguiente: en el mes del cambio puede haber dos cortes,
+  y un cambio a un día ya pasado ese mes empieza el mes siguiente), `nextClosingOnOrAfter`/`previousClosingBefore`,
+  `dueDateFor` (N días después, o el primer día fijo después del corte, cruzando mes y año), `periodEndingOn` y
+  `statementPeriodFor` (del día siguiente al corte anterior hasta el corte inclusive: una compra del día de corte entra en
+  ese extracto), `closedPeriodsBetween` (cortes anteriores a hoy, para que el cron recupere los perdidos; el día de corte
+  el periodo sigue abierto).
+- `statement.ts`: `debtFromBalance`/`creditInFavor` (deuda = −saldo de la cuenta `CREDIT_CARD`), `availableCredit` y
+  `creditUsedPct` (negativo/>100 % sobre el cupo), `statementState` (estado **derivado** de los pagos: sin saldo,
+  pendiente, parcial, mínimo cubierto —también después de la fecha límite—, pagado o vencido; sin mínimo conocido solo
+  el pago total lo deja al día; el mínimo nunca supera el saldo), `paymentOptions` (montos de mínimo, total del
+  extracto y deuda total, nunca más que la deuda; el abono lo escribe la persona), `checkPayment` (> 0, ≤ deuda; aviso
+  si un abono queda por debajo del mínimo) e `isValidLast4`.
+- `labels.ts`: etiquetas en español de tipo de tarjeta, franquicia, tipo de pago y estado del extracto.
+- Las pruebas detectan errores: con "vencido el mismo día límite" o sin cortar por el historial fallan 4 (se restauró).
+- Verificación: tipos, lint, formato y 316 pruebas unitarias.
 
 *Aceptación de la fase:* se puede crear una tarjeta de crédito y una de débito, registrar compras con cada una (web y
 Telegram), cambiar las fechas de corte, ver el extracto del periodo y pagar con mínimo, total o abono; la deuda aparece
