@@ -447,6 +447,8 @@ model TelegramLink {
   userId    String
   chatId    String   @unique
   username  String?
+  /// Último día en que el cron envió el recordatorio de CDTs (evita duplicados si Vercel repite la llamada).
+  lastCdtReminderOn DateTime? @db.Date
   createdAt DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

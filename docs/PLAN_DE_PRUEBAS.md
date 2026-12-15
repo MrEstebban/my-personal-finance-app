@@ -448,7 +448,7 @@ Con `npm run dev` corriendo. En otra terminal: `source .env` (carga `CRON_SECRET
 |---|---|---|---|
 | CRON-01 | [ ] | `curl -s -w " %{http_code}" localhost:3000/api/cron/daily` (sin encabezado) y con `-H "Authorization: Bearer otro"`. | `{"ok":false,"error":"No autorizado"} 401` en ambos. |
 | CRON-02 | [ ] | Crear o editar una regla la pone al día en el acto, así que hay que simular el paso del tiempo: `npm run db:studio` → tabla **RecurringRule** → en una regla activa cambiar `nextDate` a una fecha pasada sin movimiento de esa regla (p. ej. hace 3 días) → guardar. Correr `curl -s -H "Authorization: Bearer $CRON_SECRET" localhost:3000/api/cron/daily` dos veces. | 1.ª: `"ok":true` y `recurring.data.created` ≥ 1; el movimiento aparece en Movimientos con origen "Automático" y la próxima fecha de la regla avanzó. 2.ª: `created` 0 (no duplica). |
-| CRON-03 | [ ] | Con el bot vinculado (`npm run bot:dev` no es necesario) y un CDT activo que venza hoy, en 3 días o ya vencido: correr el cron. | Llega "🔔 Recordatorio de CDTs" con el CDT en el bloque que corresponde y el enlace a /cdts. `cdtReminders.data.messagesSent` 1. |
+| CRON-03 | [ ] | Con el bot vinculado (`npm run bot:dev` no es necesario) y un CDT activo que venza hoy, en 3 días o ya vencido: correr el cron. | Llega "🔔 Recordatorio de CDTs" con el CDT en el bloque que corresponde y el enlace a /cdts. `cdtReminders.data.messagesSent` 1. Correrlo otra vez el mismo día: no llega otro mensaje (`alreadySent` 1). |
 | CRON-04 | [ ] | Generar un código de vinculación en Configuración → Telegram, esperar a que venza (10 min) y correr el cron. | `cleanup.data.expiredCodes` ≥ 1. |
 
 ---

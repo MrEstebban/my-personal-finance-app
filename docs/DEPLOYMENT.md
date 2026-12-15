@@ -86,7 +86,7 @@ Genera tres secretos (cada comando imprime uno distinto):
 ```bash
 openssl rand -base64 32   # → SESSION_SECRET
 openssl rand -base64 32   # → ENCRYPTION_KEY
-openssl rand -base64 32   # → CRON_SECRET
+openssl rand -hex 32      # → CRON_SECRET (solo letras y números: viaja en un encabezado HTTP)
 ```
 
 Abre `.env` y pega los valores:
@@ -274,7 +274,13 @@ Después de un `git pull`: `npm install` (si cambió `package.json`) → `npm ru
    ```
    Debe decir `✓ Webhook registrado` y publicar los comandos. `-- --info` muestra el estado (y el último error si
    Telegram no pudo entregar un mensaje); `-- --delete` lo quita.
-9. **Cron** (Fase 13): el cron diario de `vercel.json` (paso 13.2) llama a `/api/cron/daily` con el `CRON_SECRET` de
-   Vercel. Para probarlo: `curl -H "Authorization: Bearer <CRON_SECRET de Vercel>" https://<tu-proyecto>.vercel.app/api/cron/daily`.
+9. **Cron** (Fase 13): `vercel.json` programa `/api/cron/daily` todos los días a las 11:00 UTC. Vercel lo registra solo
+   al desplegar a producción (no corre en *previews*) y le envía el `CRON_SECRET` del proyecto. Ten en cuenta:
+   - En el plan **Hobby** corre en algún momento entre las 11:00 y las 11:59 UTC (**6:00–6:59 a. m. en Colombia**).
+   - Si cambias `CRON_SECRET` en Vercel, **vuelve a desplegar**: cada despliegue guarda la copia que tenía al construirse.
+   - Para verlo: proyecto → *Observability* → *Schedules* → *Cron Jobs* → **View Logs** (cada corrida responde un JSON;
+     un 401 es secreto distinto, un 500 es que alguna tarea falló y el log dice cuál). Ahí también se puede desactivar.
+   - Para probarlo sin esperar: `curl -H "Authorization: Bearer <CRON_SECRET de Vercel>" https://<tu-proyecto>.vercel.app/api/cron/daily`.
+     Repetirlo no duplica nada (ni movimientos recurrentes ni recordatorios).
 
 Neon guarda historial para restaurar la base (*point-in-time restore*) según tu plan.

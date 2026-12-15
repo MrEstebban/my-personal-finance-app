@@ -986,12 +986,31 @@ pueda ver; 10.2 y 10.3 agregan secciones y 10.4 deja la página final.
   **desde la red corporativa `api.telegram.org` está bloqueado** (ni `curl` conecta), así que la prueba real con un bot
   queda para el Mac (paso 12.5).
 
-### Fase 13 — Cron diario ⬜
+### Fase 13 — Cron diario ✅
 
 | Paso | Descripción | Estado |
 |---|---|---|
 | 13.1 | `src/app/api/cron/daily/route.ts` (Bearer `CRON_SECRET`): `runDueRecurring` + `sendCdtReminders` + limpieza de borradores/códigos vencidos | ✅ (ver detalle abajo) |
-| 13.2 | `vercel.json` con el cron `0 11 * * *` | ⬜ |
+| 13.2 | `vercel.json` con el cron `0 11 * * *` | ✅ (ver detalle abajo) |
+
+**Resultado de 13.2 (2026-12-15).** `vercel.json` con `{"path": "/api/cron/daily", "schedule": "0 11 * * *"}`, revisado
+contra la documentación actual de Vercel:
+- **Hobby**: un cron diario está permitido, pero corre en cualquier minuto de esa hora (6:00–6:59 a. m. Bogotá). Solo corre
+  en producción; sin redirecciones (la ruta no lleva barra final) y `dynamic = "force-dynamic"` (ya estaba).
+- **Entregas duplicadas**: Vercel advierte que puede llamar dos veces la misma corrida. Recurrentes y limpieza ya eran
+  idempotentes; los **recordatorios de CDT no** (13.1 lo había aceptado). Ahora sí: `TelegramLink.lastCdtReminderOn`
+  (migración `telegram_cdt_reminder_day`) y `sendCdtReminders` "reclama" el día con un `updateMany` condicional antes de
+  enviar; si el envío falla, libera el día para que una nueva llamada lo reintente. Nuevo contador `alreadySent`.
+- `CRON_SECRET` viaja en un encabezado: `DEPLOYMENT.md` ahora lo genera con `openssl rand -hex 32` (antes `-base64`). Si
+  se cambia en Vercel hay que volver a desplegar (cada despliegue guarda su copia). Paso 9 de Vercel ampliado (horario,
+  logs en *Observability → Schedules → Cron Jobs*, prueba manual).
+- Nota: Vercel ahora llama "legado" a los Cron Jobs y recomienda migrar a *Schedules* (con zona horaria); `vercel.json`
+  sigue soportado. Queda en el backlog.
+- `modules/cron/vercel-config.test.ts` (3 pruebas): horario, que la ruta exista como route handler y sin barra final, y
+  que ningún cron corra más de una vez al día (Hobby rechazaría el despliegue).
+- Verificación: tipos, lint, 253 pruebas, build; migración aplicada en la BD local; prueba de recordatorios con Telegram
+  simulado y un CDT temporal que vence hoy: 1.ª corrida envía 1, 2.ª corrida 0 (`alreadySent` 1), envío fallido → día
+  liberado, reintento → envía 1; datos temporales borrados. El cron real se verifica al publicar (paso 16.5).
 
 **Resultado de 13.1 (2026-12-15).** `GET /api/cron/daily` (`src/app/api/cron/daily/route.ts`):
 - Autorización `Authorization: Bearer CRON_SECRET` comparada en tiempo constante (`modules/cron/auth.ts`, 3 pruebas);
@@ -1107,6 +1126,7 @@ de despliegue puede adelantarse si quieres publicar antes).
 
 ## 13. Backlog futuro (ideas)
 
+- Migrar el cron de `vercel.json` (Cron Jobs, ahora "legado") a Vercel *Schedules* (permite zona horaria de Bogotá).
 - API de precios (Alpha Vantage/Yahoo) vía `PriceProvider` + cron; TRM automática (datos abiertos del Banco de la República).
 - Presupuestos por categoría con alertas (y aviso por Telegram).
 - Importar extractos bancarios (CSV/PDF) y conciliación.

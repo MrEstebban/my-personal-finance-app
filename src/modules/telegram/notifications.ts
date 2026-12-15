@@ -43,7 +43,7 @@ export function cdtReminderText(cdts: CdtReminder[], today: IsoDate, appUrl: str
 }
 
 export async function sendCdtReminders(today: IsoDate = todayIso()) {
-  const result = { users: 0, messagesSent: 0, errors: 0 };
+  const result = { users: 0, messagesSent: 0, alreadySent: 0, errors: 0 };
   if (!isBotConfigured()) return result;
 
   const inThree = addDays(today, 3);
@@ -84,14 +84,28 @@ export async function sendCdtReminders(today: IsoDate = todayIso()) {
   result.users = new Set(links.map((l) => l.userId)).size;
 
   for (const link of links) {
+    // Se "reclama" el día antes de enviar: si Vercel repite la llamada (puede pasar),
+    // la segunda corrida no encuentra nada que reclamar y no duplica el mensaje.
+    const day = toDbDate(today);
+    const claimed = await db.telegramLink.updateMany({
+      where: { id: link.id, OR: [{ lastCdtReminderOn: null }, { lastCdtReminderOn: { lt: day } }] },
+      data: { lastCdtReminderOn: day },
+    });
+    if (!claimed.count) {
+      result.alreadySent++;
+      continue;
+    }
     const text = cdtReminderText(byUser.get(link.userId) ?? [], today, appUrl);
     try {
       await api.sendMessage(link.chatId, text, { parse_mode: "HTML", link_preview_options: { is_disabled: true } });
       result.messagesSent++;
     } catch (error) {
-      // Ej. el usuario bloqueó el bot: no debe frenar el resto.
+      // Ej. el usuario bloqueó el bot: no debe frenar el resto. Se libera el día para reintentar.
       result.errors++;
       console.error(`[cron] no se pudo enviar recordatorio al chat ${link.id}`, error);
+      await db.telegramLink
+        .update({ where: { id: link.id }, data: { lastCdtReminderOn: link.lastCdtReminderOn } })
+        .catch(() => undefined);
     }
   }
   return result;
