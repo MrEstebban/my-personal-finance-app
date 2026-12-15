@@ -1387,8 +1387,9 @@ de despliegue puede adelantarse si quieres publicar antes).
   activar 2FA no pide la contraseña; cambiar `ENCRYPTION_KEY` con 2FA activo da una pantalla de error al iniciar sesión
   (no un mensaje); anti-replay y consumo de códigos de recuperación sin actualización condicional (carrera teórica);
   desde la app no se puede pasar el 2FA a un celular nuevo con un código de recuperación. Detalle en SECURITY.md.
-- *Bot*: `venta 50000` cae en Impuestos (la tolerancia a errores confunde "venta" con "renta"); `me pagaron …` no llega a
-  Reembolsos; el primer número es el monto (`taxi 2 personas 20000` registra $ 2). Detalle en TELEGRAM_BOT.md.
+- *Bot*: ~~`venta 50000` cae en Impuestos; el primer número es el monto (`taxi 2 personas 20000` registra $ 2)~~
+  **corregidos el 2026-12-15** (tipeo con la misma primera letra, "venta/vendí" al inicio = ingreso, monto = el número
+  con marca de dinero o el mayor). Pendiente: `me pagaron …` no llega a Reembolsos.
 - ~~*CDT con pago periódico*: la app no registra los pagos mensuales/trimestrales y al liquidar sugiere el total de
   intereses: si el banco ya los pagó, se contarían dos veces.~~ **Corregido el 2026-12-15**: "Registrar intereses"
   (`payCdtInterest`, deshacer con `revertCdtInterestPayment`) y la liquidación sugerida descuenta lo ya pagado.

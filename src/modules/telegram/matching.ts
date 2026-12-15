@@ -58,12 +58,16 @@ function typoTolerance(length: number): number {
   return 0;
 }
 
-/** Compara dos palabras: exacta, plural simple o con un error de tipeo. */
+/**
+ * Compara dos palabras: exacta, plural simple o con un error de tipeo. El error
+ * de tipeo exige la misma primera letra (casi nunca es la que se escribe mal):
+ * así "venta" no se confunde con "renta".
+ */
 function similarWord(a: string, b: string): number {
   if (a === b) return 3;
   if (a === `${b}s` || b === `${a}s` || a === `${b}es` || b === `${a}es`) return 2.5;
   const tolerance = typoTolerance(Math.min(a.length, b.length));
-  if (tolerance && levenshtein(a, b) <= tolerance) return 1;
+  if (tolerance && a[0] === b[0] && levenshtein(a, b) <= tolerance) return 1;
   return 0;
 }
 

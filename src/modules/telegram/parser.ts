@@ -10,6 +10,8 @@ import { parseAmountText } from "@/lib/money";
  *   i 1,5M freelance ayer            → ingreso con fecha relativa
  *   25000 taxi                       → sin palabra clave: gasto
  *   +50000 venta                     → signo + : ingreso
+ *   venta 50000 bicicleta            → "venta"/"vendí" al inicio: ingreso (la palabra queda en la nota)
+ *   taxi 2 personas 20000            → con varios números, el que parece dinero (o el mayor): 20.000
  *   /gasto … · /ingreso …            → comandos equivalentes
  *
  * Fechas: hoy, ayer, antier, 15/11, 15/11/2026, 2026-11-15.
@@ -36,6 +38,8 @@ export type ParseResult = { ok: true; entry: ParsedEntry } | { ok: false; reason
 const EXPENSE_WORDS = new Set(["gasto", "gaste", "gasté", "g", "pague", "pagué", "compre", "compré"]);
 const INCOME_WORDS = new Set(["ingreso", "i", "recibi", "recibí", "me pagaron"]);
 const COMMANDS: Record<string, EntryType> = { gasto: "EXPENSE", g: "EXPENSE", ingreso: "INCOME", i: "INCOME" };
+/** Palabras al inicio que indican ingreso pero también describen el movimiento: se quedan en la nota ("venta" → Ventas). */
+const INCOME_NOTE_WORDS = new Set(["venta", "vendi", "vendimos"]);
 
 /** Palabras que pueden ir separadas del número: "25 mil", "1.5 millones", "2 palos". */
 const AMOUNT_SUFFIXES = new Set([
@@ -122,6 +126,64 @@ function looksLikeAmount(token: string): boolean {
   return /^[+-]?\$?\d/.test(token);
 }
 
+type AmountToken = {
+  value: number;
+  sign: "+" | "-" | null;
+  /** Se usó también la palabra siguiente ("25 mil"). */
+  consumedNext: boolean;
+  /** Tiene marca de dinero: signo, $, sufijo (k, mil, M, palos…) o separador de miles. */
+  marked: boolean;
+};
+
+/** Intenta leer un monto en `tokens[i]` (y su sufijo en `tokens[i + 1]`). */
+function readAmount(tokens: string[], i: number): AmountToken | null {
+  const token = tokens[i];
+  if (!looksLikeAmount(token)) return null;
+  let raw = token;
+  let sign: "+" | "-" | null = null;
+  if (raw.startsWith("+") || raw.startsWith("-")) {
+    sign = raw[0] as "+" | "-";
+    raw = raw.slice(1);
+  }
+  const next = tokens[i + 1]?.toLowerCase();
+  let consumedNext = false;
+  if (next && AMOUNT_SUFFIXES.has(next) && /^\$?[\d.,]+$/.test(raw)) {
+    raw = `${raw}${stripAccents(next)}`;
+    consumedNext = true;
+  }
+  const value = parseAmountText(raw);
+  if (value === null) return null;
+  const marked =
+    sign !== null ||
+    consumedNext ||
+    raw.startsWith("$") ||
+    tokens[i - 1] === "$" ||
+    /[a-z]/i.test(raw) ||
+    /^\$?\d{1,3}([.,]\d{3})+([.,]\d+)?$/.test(raw);
+  return { value, sign, consumedNext, marked };
+}
+
+/**
+ * Posición del monto cuando el mensaje trae varios números ("taxi 2 personas
+ * 20000"): primero los que tienen marca de dinero y, entre ellos (o si ninguno
+ * la tiene), el mayor; en empate, el primero. Los demás números quedan en la nota.
+ */
+function pickAmountIndex(tokens: string[]): number | null {
+  let best: { index: number; amount: AmountToken } | null = null;
+  for (let i = 0; i < tokens.length; i++) {
+    if (tokens[i].startsWith("#") || tokens[i].startsWith("@")) continue;
+    const amount = readAmount(tokens, i);
+    if (!amount) continue;
+    const better =
+      !best ||
+      (amount.marked && !best.amount.marked) ||
+      (amount.marked === best.amount.marked && amount.value > best.amount.value);
+    if (better) best = { index: i, amount };
+    if (amount.consumedNext) i++;
+  }
+  return best?.index ?? null;
+}
+
 export function parseEntry(input: string, today: IsoDate): ParseResult {
   const text = input.replace(/\s+/g, " ").trim();
   if (!text) return { ok: false, reason: "empty" };
@@ -144,8 +206,12 @@ export function parseEntry(input: string, today: IsoDate): ParseResult {
     } else if (INCOME_WORDS.has(first) || INCOME_WORDS.has(tokens[0].toLowerCase())) {
       type = "INCOME";
       tokens.shift();
+    } else if (INCOME_NOTE_WORDS.has(first)) {
+      type = "INCOME";
     }
   }
+
+  const amountIndex = pickAmountIndex(tokens);
 
   let amount: number | null = null;
   let date: IsoDate | null = null;
@@ -169,26 +235,12 @@ export function parseEntry(input: string, today: IsoDate): ParseResult {
     // "$ 25.000": el signo pesos suelto se ignora.
     if (token === "$") continue;
 
-    if (amount === null && looksLikeAmount(token)) {
-      let raw = token;
-      let sign: "+" | "-" | null = null;
-      if (raw.startsWith("+") || raw.startsWith("-")) {
-        sign = raw[0] as "+" | "-";
-        raw = raw.slice(1);
-      }
-      const next = tokens[i + 1]?.toLowerCase();
-      let consumedNext = false;
-      if (next && AMOUNT_SUFFIXES.has(next) && /^\$?[\d.,]+$/.test(raw)) {
-        raw = `${raw}${stripAccents(next)}`;
-        consumedNext = true;
-      }
-      const value = parseAmountText(raw);
-      if (value !== null) {
-        amount = value;
-        if (sign && !type) type = sign === "+" ? "INCOME" : "EXPENSE";
-        if (consumedNext) i++;
-        continue;
-      }
+    if (i === amountIndex) {
+      const read = readAmount(tokens, i)!;
+      amount = read.value;
+      if (read.sign && !type) type = read.sign === "+" ? "INCOME" : "EXPENSE";
+      if (read.consumedNext) i++;
+      continue;
     }
 
     // "antes de ayer"

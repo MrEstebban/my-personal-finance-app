@@ -153,3 +153,38 @@ describe("parseDateToken", () => {
     expect(parseDateToken("Ayer,", TODAY)).toBe("2026-12-12");
   });
 });
+
+describe("varios números en el mensaje", () => {
+  it("toma el que parece dinero aunque no sea el primero", () => {
+    expect(entry("taxi 2 personas 20000")).toMatchObject({ amount: 20000, note: "taxi 2 personas" });
+    expect(entry("2 almuerzos 15.000")).toMatchObject({ amount: 15000, note: "2 almuerzos" });
+    expect(entry("pan 3 x 2k")).toMatchObject({ amount: 2000, note: "pan 3 x" });
+  });
+
+  it("prefiere el número con marca de dinero ($, signo, k/mil/M, miles) sobre uno más grande sin marca", () => {
+    expect(entry("factura 5000 $ 3.500")).toMatchObject({ amount: 3500, note: "factura 5000" });
+    expect(entry("+20000 regalo 50000")).toMatchObject({ type: "INCOME", amount: 20000 });
+    expect(entry("propina 2 mil mesa 15")).toMatchObject({ amount: 2000, note: "propina mesa 15" });
+  });
+
+  it("sin marcas toma el mayor; con marcas empatadas, el mayor", () => {
+    expect(entry("gasto 3 cuadernos 12000")).toMatchObject({ amount: 12000, note: "3 cuadernos" });
+    expect(entry("25k almuerzo 2k propina")).toMatchObject({ amount: 25000, note: "almuerzo 2k propina" });
+  });
+
+  it("un solo número sigue funcionando igual (también decimales)", () => {
+    expect(entry("gasto 1.5 chicle")).toMatchObject({ amount: 1.5 });
+    expect(entry("1.234,56 papelería")).toMatchObject({ amount: 1234.56 });
+  });
+});
+
+describe("venta / vendí al inicio", () => {
+  it("es ingreso y la palabra queda en la nota para elegir la categoría", () => {
+    expect(entry("venta 50000")).toMatchObject({ type: "INCOME", explicitType: true, amount: 50000, note: "venta" });
+    expect(entry("vendí 200000 bicicleta")).toMatchObject({ type: "INCOME", note: "vendí bicicleta" });
+  });
+
+  it("en otra posición no cambia el tipo", () => {
+    expect(entry("50000 venta")).toMatchObject({ type: "EXPENSE", explicitType: false });
+  });
+});

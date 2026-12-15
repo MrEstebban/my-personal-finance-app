@@ -145,3 +145,21 @@ describe("chatAlias", () => {
     expect(chatAlias("Educación")).toBe("educacion");
   });
 });
+
+describe("tolerancia a errores de tipeo (misma primera letra)", () => {
+  const withTaxes = [
+    ...categories,
+    { id: "c9", name: "Impuestos", kind: "EXPENSE" as const, keywords: ["renta", "predial"] },
+    { id: "c10", name: "Ventas", kind: "INCOME" as const, keywords: ["venta", "vendí"] },
+  ];
+
+  it("'venta' ya no se confunde con 'renta' (Impuestos)", () => {
+    expect(matchCategory(withTaxes, "EXPENSE", null, "venta").category?.id).toBe("c5");
+    expect(matchCategory(withTaxes, "INCOME", null, "venta").category?.id).toBe("c10");
+  });
+
+  it("sigue tolerando errores que no cambian la primera letra", () => {
+    expect(matchCategory(withTaxes, "EXPENSE", null, "almuerso").category?.id).toBe("c1");
+    expect(matchCategory(withTaxes, "EXPENSE", null, "predal").category?.id).toBe("c9");
+  });
+});
