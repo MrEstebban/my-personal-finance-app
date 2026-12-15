@@ -1389,8 +1389,9 @@ de despliegue puede adelantarse si quieres publicar antes).
   desde la app no se puede pasar el 2FA a un celular nuevo con un código de recuperación. Detalle en SECURITY.md.
 - *Bot*: `venta 50000` cae en Impuestos (la tolerancia a errores confunde "venta" con "renta"); `me pagaron …` no llega a
   Reembolsos; el primer número es el monto (`taxi 2 personas 20000` registra $ 2). Detalle en TELEGRAM_BOT.md.
-- *CDT con pago periódico*: la app no registra los pagos mensuales/trimestrales y al liquidar sugiere el total de
-  intereses: si el banco ya los pagó, se contarían dos veces.
+- ~~*CDT con pago periódico*: la app no registra los pagos mensuales/trimestrales y al liquidar sugiere el total de
+  intereses: si el banco ya los pagó, se contarían dos veces.~~ **Corregido el 2026-12-15**: "Registrar intereses"
+  (`payCdtInterest`, deshacer con `revertCdtInterestPayment`) y la liquidación sugerida descuenta lo ya pagado.
 - *Origen de movimientos*: operaciones de inversión y "Cuadrar saldo" quedan con `source = WEB` (D-9 dice `SYSTEM` para
   lo automático; discutible porque las inicia el usuario).
 - *UI*: no hay botón para borrar precios registrados ni TRM antiguas (las acciones existen); los movimientos automáticos

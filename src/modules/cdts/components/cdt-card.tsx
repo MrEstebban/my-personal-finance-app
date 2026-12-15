@@ -1,4 +1,4 @@
-import { CalendarClock, Clock, HandCoins, Pencil, RefreshCw, TriangleAlert } from "lucide-react";
+import { CalendarClock, Clock, HandCoins, Pencil, PiggyBank, RefreshCw, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,9 +10,10 @@ import { formatDate, todayIso } from "@/lib/dates";
 import { formatMoney, formatPct } from "@/lib/money";
 import { elapsedDays, INTEREST_PAYMENT_LABELS } from "../domain/cdt";
 import type { CdtSummary } from "../queries";
-import { DeleteCdtButton } from "./cdt-actions";
+import { DeleteCdtButton, RevertInterestPaymentButton } from "./cdt-actions";
 import { CdtFormDialog } from "./cdt-form-dialog";
 import { LiquidateCdtDialog } from "./liquidate-cdt-dialog";
+import { RegisterInterestDialog } from "./register-interest-dialog";
 
 /** Días antes del vencimiento en que se avisa "Vence pronto". */
 const SOON_DAYS = 15;
@@ -108,7 +109,9 @@ export function CdtCard({
             <dd className="tabular">{formatDate(cdt.maturityDate)}</dd>
           </div>
           <div>
-            <dt className="text-xs text-muted-foreground">Intereses causados a hoy</dt>
+            <dt className="text-xs text-muted-foreground">
+              {cdt.periodic ? "Intereses causados sin recibir" : "Intereses causados a hoy"}
+            </dt>
             <dd title="Brutos, antes de retención">
               <Amount value={cdt.accruedInterest} />
             </dd>
@@ -120,9 +123,11 @@ export function CdtCard({
             </dd>
           </div>
           <div>
-            <dt className="text-xs text-muted-foreground">Total a recibir</dt>
+            <dt className="text-xs text-muted-foreground">
+              {cdt.interestPayments.length ? "Por recibir al liquidar" : "Total a recibir"}
+            </dt>
             <dd className="font-medium">
-              <Amount value={cdt.total} />
+              <Amount value={cdt.interestPayments.length ? cdt.remainingTotal : cdt.total} />
             </dd>
           </div>
           <div>
@@ -135,6 +140,36 @@ export function CdtCard({
             </dd>
           </div>
         </dl>
+
+        {cdt.periodic ? (
+          <section aria-label="Pagos de intereses" className="grid gap-1.5 rounded-lg border p-3 text-sm">
+            <p className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>Pagos de intereses recibidos</span>
+              <span>
+                {cdt.interestPayments.length} de {cdt.periodic.periods}
+              </span>
+            </p>
+            {cdt.interestPayments.length ? (
+              <ul className="grid gap-1">
+                {cdt.interestPayments.map((p) => (
+                  <li key={p.date} className="flex items-center justify-between gap-2">
+                    <span className="tabular">{formatDate(p.date)}</span>
+                    <span className="flex items-center gap-1">
+                      <Amount value={p.net} signed />
+                      <RevertInterestPaymentButton cdtId={cdt.id} date={p.date} net={p.net} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {cdt.nextInterestPayment
+                  ? `El primero es el ${formatDate(cdt.nextInterestPayment.date)}.`
+                  : "Los intereses se reciben al liquidar."}
+              </p>
+            )}
+          </section>
+        ) : null}
 
         <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
           <span>
@@ -158,6 +193,18 @@ export function CdtCard({
               </Button>
             }
           />
+          {cdt.periodic && !matured ? (
+            <RegisterInterestDialog
+              cdt={cdt}
+              accounts={accounts}
+              defaultAccountId={defaultAccountId}
+              trigger={
+                <Button size="sm" variant="outline">
+                  <PiggyBank /> Registrar intereses
+                </Button>
+              }
+            />
+          ) : null}
           <CdtFormDialog
             institutions={institutions}
             initial={{

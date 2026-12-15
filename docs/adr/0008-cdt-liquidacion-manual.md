@@ -17,6 +17,9 @@ renueva. Calcular y registrar todo automáticamente al vencimiento produciría c
 - La **liquidación es manual**: el usuario confirma intereses, retención, fecha y destino, y en **una sola transacción de
   BD** se registran `YIELD` (intereses) y `TAX` (retención) **sobre la cuenta del CDT**, luego una `TRANSFER` del saldo
   resultante a la cuenta destino; el CDT queda `LIQUIDATED` y archivado.
+- Con **pago periódico** de intereses (mensual, trimestral o semestral), cada pago del banco se registra aparte
+  ("Registrar intereses": `YIELD` + `TAX` sobre el CDT y `TRANSFER` del neto), y la liquidación sugiere solo lo que
+  falta, para no contar dos veces los intereses (corrección del 2026-12-15).
 - Se puede **revertir** (borra esos movimientos y reactiva el CDT) y **renovar** (crea un CDT nuevo fondeado desde la
   cuenta destino y enlazado con `renewedToId`). El cron solo **recuerda** los vencimientos por Telegram.
 

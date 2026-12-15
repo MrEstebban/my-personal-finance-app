@@ -6,8 +6,11 @@ import {
   defaultCdtName,
   elapsedPct,
   grossInterest,
+  interestPaymentSchedule,
   maturityDate,
   netInterest,
+  nextInterestPayment,
+  pendingAccruedInterest,
   periodicInterest,
   suggestedLiquidation,
   withholding,
@@ -119,6 +122,54 @@ describe("CDT", () => {
     expect(suggestedLiquidation(terms, "2025-12-31")).toEqual({
       gross: 0,
       withholding: 0,
+    });
+  });
+
+  describe("pago periódico de intereses", () => {
+    const monthly = {
+      principal: 10_000_000,
+      rateEa: 12,
+      termDays: 180,
+      withholdingPct: 4,
+      interestPayment: "MONTHLY" as const,
+      startDate: "2026-01-01",
+    };
+
+    it("calendario: un pago cada 30 días antes del vencimiento (el último va con la liquidación)", () => {
+      const schedule = interestPaymentSchedule(monthly);
+      expect(schedule.map((p) => p.date)).toEqual([
+        "2026-01-31",
+        "2026-03-02",
+        "2026-04-01",
+        "2026-05-01",
+        "2026-05-31",
+      ]);
+      expect(schedule[0]).toEqual({ index: 1, date: "2026-01-31", gross: 93_582, withholding: 3_743 });
+      expect(schedule.every((p) => p.date < maturityDate("2026-01-01", 180))).toBe(true);
+    });
+
+    it("al vencimiento no hay calendario", () => {
+      expect(interestPaymentSchedule({ ...monthly, interestPayment: "AT_MATURITY" })).toEqual([]);
+    });
+
+    it("siguiente pago según cuántos ya se registraron", () => {
+      expect(nextInterestPayment(monthly, 0)?.index).toBe(1);
+      expect(nextInterestPayment(monthly, 4)?.date).toBe("2026-05-31");
+      expect(nextInterestPayment(monthly, 5)).toBeNull();
+    });
+
+    it("la liquidación descuenta los intereses ya pagados (sin doble conteo)", () => {
+      // Proyección 6 × 93.582,03 = 561.492,18 → 561.492; pagados 5 × 93.582 = 467.910; queda el último período.
+      const paid = 5 * 93_582;
+      expect(suggestedLiquidation(monthly, "2026-06-30", paid)).toEqual({ gross: 93_582, withholding: 3_743 });
+      expect(suggestedLiquidation(monthly, "2026-06-30").gross).toBe(561_492);
+      // Nunca negativo, aunque se haya registrado de más.
+      expect(suggestedLiquidation(monthly, "2026-06-30", 600_000)).toEqual({ gross: 0, withholding: 0 });
+    });
+
+    it("interés causado pendiente = causado − pagado, sin bajar de 0", () => {
+      expect(pendingAccruedInterest(150_000, 93_582)).toBe(56_418);
+      expect(pendingAccruedInterest(50_000, 93_582)).toBe(0);
     });
   });
 });

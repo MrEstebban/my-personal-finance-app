@@ -3,7 +3,9 @@
 import { Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmAction } from "@/components/confirm-action";
-import { deleteCdtAction, revertCdtLiquidationAction } from "../actions";
+import { formatDate } from "@/lib/dates";
+import { formatMoney } from "@/lib/money";
+import { deleteCdtAction, revertCdtInterestPaymentAction, revertCdtLiquidationAction } from "../actions";
 
 export function DeleteCdtButton({ id, name }: { id: string; name: string }) {
   return (
@@ -16,6 +18,29 @@ export function DeleteCdtButton({ id, name }: { id: string; name: string }) {
       trigger={
         <Button size="sm" variant="ghost" className="text-muted-foreground">
           <Trash2 /> Eliminar
+        </Button>
+      }
+    />
+  );
+}
+
+export function RevertInterestPaymentButton({ cdtId, date, net }: { cdtId: string; date: string; net: number }) {
+  return (
+    <ConfirmAction
+      title={`¿Deshacer el pago de intereses del ${formatDate(date)}?`}
+      description={`Se borran los intereses, la retención y el traslado de ${formatMoney(net)} registrados ese día.`}
+      confirmLabel="Deshacer"
+      destructive={false}
+      successMessage="Pago de intereses deshecho"
+      onConfirm={() => revertCdtInterestPaymentAction({ cdtId, date })}
+      trigger={
+        <Button
+          size="icon-xs"
+          variant="ghost"
+          className="text-muted-foreground"
+          aria-label={`Deshacer el pago del ${formatDate(date)}`}
+        >
+          <Undo2 />
         </Button>
       }
     />

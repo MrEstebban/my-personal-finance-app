@@ -274,6 +274,8 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 | CDT-24 | [ ] | "Revertir" el CDT que se renovó (CDT-22). | Error "Este CDT se renovó en "…". Elimina primero ese CDT para revertir la liquidación." Tras eliminar el renovado, revertir funciona. |
 | CDT-25 | [ ] | Crear un CDT con "Renovación automática" activada y liquidarlo. | El interruptor "Renovar al liquidar" viene activado por defecto. La tarjeta mostraba "Renovación automática". |
 | CDT-26 | [ ] | Tarjeta: insignias y barra del plazo. | El estado usa ícono + texto; la barra tiene etiqueta accesible "Avance del plazo: N %". |
+| CDT-27 | [ ] | Crear un CDT con "Pago de intereses" Mensual y fecha de apertura de hace 2 meses. En su tarjeta: **Registrar intereses** → confirmar los valores sugeridos. Repetir con el pago siguiente. | Los valores vienen del calendario (fecha, bruto, retención) y el neto llega a la cuenta elegida. La tarjeta muestra "Pagos de intereses recibidos 2 de N", "Por recibir al liquidar" y los intereses causados bajan. El CDT sigue con su capital. |
+| CDT-28 | [ ] | Deshacer el segundo pago (botón junto a su monto). Luego **Liquidar** el CDT. | El pago desaparece y la cuenta baja ese neto. Al liquidar, aviso "Ya registraste $ … de intereses brutos en pagos periódicos" y los intereses sugeridos solo incluyen lo que falta. Liquidar en una fecha igual o anterior al último pago da error. |
 
 ---
 
@@ -487,7 +489,7 @@ Con `npm run dev` corriendo. En otra terminal: `source .env` (carga `CRON_SECRET
 | 2 — Autenticación y seguridad | 6 | 21 | 0 | 🟡 11 de 21 pasan · AUTH-01 por volver a probar |
 | 3 — Núcleo contable | 7 | 48 | 0 | 🟡 41 de 48 pasan · repetir MOV-22 (columna Origen) · MOV-20 por aclarar |
 | 4 — Cajitas | 8 | 17 | 0 | ⬜ Pendiente |
-| 5 — CDTs | 9 | 26 | 0 | ⬜ Pendiente |
+| 5 — CDTs | 9 | 28 | 0 | ⬜ Pendiente |
 | 6 — Fondos | 10 | 16 | 0 | ⬜ Pendiente |
 | 7 — Inversiones | 11 | 18 | 0 | ⬜ Pendiente |
 | 8 — Configuración | 12 | 7 | 0 | ⬜ Pendiente |
@@ -497,7 +499,7 @@ Con `npm run dev` corriendo. En otra terminal: `source .env` (carga `CRON_SECRET
 | 12 — Telegram | 16 | 12 | 0 | ⬜ Pendiente |
 | 13 — Cron diario | 17 | 4 | 0 | ⬜ Pendiente |
 | Transversales | 18 | 18 | 0 | ⬜ Pendiente |
-| **Total** | | **245** | **0** | **65 pasan** |
+| **Total** | | **247** | **0** | **65 pasan** |
 
 
 ### Discrepancias detectadas al escribir este plan (posibles bugs, sin corregir)

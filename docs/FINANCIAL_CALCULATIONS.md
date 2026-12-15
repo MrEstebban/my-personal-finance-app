@@ -244,14 +244,24 @@ Todo en `src/modules/cdts/domain/cdt.ts` (tasas en % E.A., plazo en días calend
 | Interés causado a la fecha | como el bruto, con los días transcurridos (tope: el plazo) | `accruedInterestToDate` |
 | Estado | `ACTIVE`; `MATURED` si hoy ≥ vencimiento y no se ha liquidado; `LIQUIDATED` | `cdtStatus` |
 
-**Pago periódico de intereses** (`periodicInterest`, solo informativo): períodos de **30 días por mes** (mensual 30,
+**Pago periódico de intereses** (`periodicInterest`): períodos de **30 días por mes** (mensual 30,
 trimestral 90, semestral 180), `períodos = max(1, round(plazo / días del período))` y cada período paga
 `P × ((1 + EA)^(días del período/365) − 1)` **sin capitalizar**. En la proyección, el bruto total es
 `pago por período × períodos`, algo menor que al vencimiento.
 
+**Pagos periódicos registrados** (`payCdtInterest` en `src/modules/cdts/service.ts`, una sola transacción): con pago
+mensual, trimestral o semestral, cada pago que hace el banco **antes del vencimiento** se registra como `YIELD` (bruto) y
+`TAX` (retención) sobre el CDT y una `TRANSFER` del neto a la cuenta destino; el CDT conserva su capital. El calendario
+(`interestPaymentSchedule`) sugiere una fecha cada `días del período` desde la apertura y el bruto del período en pesos
+enteros; el interés del **último período** se recibe con la liquidación, por eso no está en el calendario. Un pago se
+puede deshacer (`revertCdtInterestPayment`) mientras el CDT esté activo. El interés causado que se muestra descuenta lo
+ya pagado (`pendingAccruedInterest`).
+
 **Liquidación sugerida** (`suggestedLiquidation`, usada por el diálogo de liquidar): en **pesos enteros** (el banco no
-paga centavos). Si la fecha es ≥ vencimiento, el bruto de la proyección; si es antes, el causado a esa fecha.
-Retención = `round(bruto redondeado × % / 100)`. El usuario puede corregir ambos valores antes de confirmar.
+paga centavos). Si la fecha es ≥ vencimiento, el bruto de la proyección; si es antes, el causado a esa fecha; en los dos
+casos **menos los intereses brutos ya recibidos en pagos periódicos** (nunca negativo), para no contarlos dos veces.
+Retención = `round(bruto redondeado × % / 100)`. El usuario puede corregir ambos valores antes de confirmar. La
+liquidación debe ser posterior al último pago periódico.
 
 **Liquidación** (`liquidateCdt` en `src/modules/cdts/service.ts`, una sola transacción de BD):
 
@@ -303,6 +313,11 @@ La cuenta destino recibe **$ 10.272.047,00**. En los tableros, el rendimiento re
   neto $ 89.838,75.
 - Proyección: bruto `93.582,03 × 6 = $ 561.492,18`, retención $ 22.459,69, neto $ 539.032,49.
 - Al vencimiento (capitalizando) serían $ 574.793,65 brutos: la diferencia es el interés sobre el interés.
+- Calendario (abierto el 01/01/2026): pagos el 31/01, 02/03, 01/04, 01/05 y 31/05 de **$ 93.582** brutos y $ 3.743 de
+  retención cada uno (en pesos enteros); el sexto período (vence el 30/06) se recibe al liquidar.
+- Con los 5 pagos registrados (5 × 93.582 = $ 467.910 brutos), la liquidación del 30/06 sugiere
+  `561.492 − 467.910 = ` **$ 93.582** brutos y $ 3.743 de retención: la cuenta recibe $ 10.089.839 y, sumando los pagos,
+  el capital más los 6 períodos netos **una sola vez** (verificado en `cdt-interest-payments.int.test.ts`).
 
 ---
 

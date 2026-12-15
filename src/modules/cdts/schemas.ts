@@ -44,6 +44,23 @@ export const liquidateCdtInput = z
   });
 export type LiquidateCdtInput = z.input<typeof liquidateCdtInput>;
 
+/** Pago periódico de intereses (CDT con pago mensual, trimestral o semestral). */
+export const cdtInterestPaymentInput = z
+  .object({
+    cdtId: z.string(),
+    destinationAccountId: requiredId("Elige a dónde llegan los intereses"),
+    date: isoDate,
+    grossInterest: positiveMoney,
+    withholding: money.min(0, "La retención no puede ser negativa"),
+  })
+  .refine((v) => v.withholding <= v.grossInterest, {
+    path: ["withholding"],
+    message: "La retención no puede superar los intereses",
+  });
+export type CdtInterestPaymentInput = z.input<typeof cdtInterestPaymentInput>;
+
+export const revertCdtInterestPaymentInput = z.object({ cdtId: z.string(), date: isoDate });
+
 export const renewCdtInput = z.object({
   ...cdtFields,
   previousCdtId: z.string(),

@@ -9,9 +9,21 @@ import {
   cdtProjection,
   cdtStatus,
   elapsedPct,
+  nextInterestPayment,
+  pendingAccruedInterest,
   type CdtDisplayStatus,
   type PeriodicInterest,
+  type ScheduledInterestPayment,
 } from "./domain/cdt";
+
+/** Un pago periódico de intereses ya registrado. */
+export type CdtInterestPaymentRow = {
+  date: IsoDate;
+  gross: number;
+  withholding: number;
+  net: number;
+  destination: { id: string; name: string } | null;
+};
 
 export type CdtSummary = {
   id: string;
@@ -38,8 +50,16 @@ export type CdtSummary = {
   net: number;
   total: number;
   periodic: PeriodicInterest | null;
-  /** Interés bruto causado a hoy. */
+  /** Interés bruto causado a hoy que aún no se ha recibido (descuenta los pagos periódicos). */
   accruedInterest: number;
+  /** Pagos periódicos de intereses registrados (sin los de la liquidación), del más antiguo al más reciente. */
+  interestPayments: CdtInterestPaymentRow[];
+  /** Intereses brutos ya recibidos en pagos periódicos (se descuentan al sugerir la liquidación). */
+  paidInterestGross: number;
+  /** Siguiente pago del calendario del banco (null si paga al vencimiento o ya no quedan antes del vencimiento). */
+  nextInterestPayment: ScheduledInterestPayment | null;
+  /** Lo que falta por recibir al liquidar: capital + intereses netos pendientes. */
+  remainingTotal: number;
   /** Saldo contable del CDT hoy. */
   balance: number;
   liquidatedAt: IsoDate | null;
@@ -62,7 +82,7 @@ type CdtRow = {
   interestPayment: InterestPayment;
 };
 
-function computeTerms(c: CdtRow, today: IsoDate) {
+function computeTerms(c: CdtRow, today: IsoDate, paidGross = 0) {
   const principal = toNumber(c.principal);
   const rateEa = toNumber(c.rateEa);
   const startDate = fromDbDate(c.startDate);
@@ -79,8 +99,51 @@ function computeTerms(c: CdtRow, today: IsoDate) {
     startDate,
     maturityDate: fromDbDate(c.maturityDate),
     projection,
-    accrued: accruedInterestToDate(principal, rateEa, startDate, c.termDays, today),
+    accrued: pendingAccruedInterest(accruedInterestToDate(principal, rateEa, startDate, c.termDays, today), paidGross),
   };
+}
+
+/** Intereses brutos ya pagados en pagos periódicos, por CDT activo (todo YIELD automático de un CDT activo lo es). */
+async function paidInterestByCdt(userId: string, cdtIds: string[]): Promise<Map<string, number>> {
+  if (!cdtIds.length) return new Map();
+  const rows = await db.transaction.groupBy({
+    by: ["accountId"],
+    where: { userId, accountId: { in: cdtIds }, type: "YIELD", source: "SYSTEM" },
+    _sum: { amount: true },
+  });
+  return new Map(rows.map((r) => [r.accountId, toNumber(r._sum.amount)]));
+}
+
+type SystemTx = {
+  type: string;
+  date: Date;
+  amount: { toString(): string };
+  counterpartAccount: { id: string; name: string } | null;
+};
+
+/** Agrupa por fecha los YIELD/TAX/TRANSFER automáticos de los pagos periódicos de un CDT. */
+function periodicPayments(txs: SystemTx[]): CdtInterestPaymentRow[] {
+  const byDate = new Map<IsoDate, SystemTx[]>();
+  for (const tx of txs) {
+    const date = fromDbDate(tx.date);
+    byDate.set(date, [...(byDate.get(date) ?? []), tx]);
+  }
+  const sum = (group: SystemTx[], type: string) =>
+    round2(group.filter((x) => x.type === type).reduce((total, x) => total + toNumber(x.amount), 0));
+  return [...byDate.entries()]
+    .filter(([, group]) => group.some((x) => x.type === "YIELD"))
+    .sort(([x], [y]) => x.localeCompare(y))
+    .map(([date, group]) => {
+      const gross = sum(group, "YIELD");
+      const withholding = sum(group, "TAX");
+      return {
+        date,
+        gross,
+        withholding,
+        net: round2(gross - withholding),
+        destination: group.find((x) => x.type === "TRANSFER")?.counterpartAccount ?? null,
+      };
+    });
 }
 
 /** Todos los CDTs del usuario (activos y liquidados), con proyecciones calculadas. */
@@ -93,12 +156,13 @@ export async function listCdts(userId: string): Promise<CdtSummary[]> {
     }),
     ledgerDeltas(userId, today),
   ]);
-  const liquidatedIds = accounts.filter((a) => a.cdt?.status === "LIQUIDATED").map((a) => a.id);
-  const liquidationTxs = liquidatedIds.length
+  // Movimientos automáticos sobre los CDT: pagos periódicos de intereses y liquidaciones.
+  const cdtIds = accounts.map((a) => a.id);
+  const systemTxs = cdtIds.length
     ? await db.transaction.findMany({
         where: {
           userId,
-          accountId: { in: liquidatedIds },
+          accountId: { in: cdtIds },
           source: "SYSTEM",
           type: { in: ["YIELD", "TAX", "TRANSFER"] },
         },
@@ -115,11 +179,16 @@ export async function listCdts(userId: string): Promise<CdtSummary[]> {
 
   const rows = accounts.map((a): CdtSummary => {
     const c = a.cdt!;
-    const t = computeTerms(c, today);
     const liquidatedAt = c.liquidatedAt ? fromDbDate(c.liquidatedAt) : null;
+    const interestPayments = periodicPayments(
+      systemTxs.filter((x) => x.accountId === a.id && fromDbDate(x.date) !== liquidatedAt),
+    );
+    const paidInterestGross = round2(interestPayments.reduce((sum, p) => sum + p.gross, 0));
+    const paidInterestNet = round2(interestPayments.reduce((sum, p) => sum + p.net, 0));
+    const t = computeTerms(c, today, paidInterestGross);
     let liquidation: CdtSummary["liquidation"] = null;
     if (liquidatedAt) {
-      const own = liquidationTxs.filter((x) => x.accountId === a.id && fromDbDate(x.date) === liquidatedAt);
+      const own = systemTxs.filter((x) => x.accountId === a.id && fromDbDate(x.date) === liquidatedAt);
       const transfer = own.find((x) => x.type === "TRANSFER");
       liquidation = {
         received: toNumber(transfer?.amount),
@@ -153,6 +222,23 @@ export async function listCdts(userId: string): Promise<CdtSummary[]> {
       total: t.projection.total,
       periodic: t.projection.periodic,
       accruedInterest: t.accrued,
+      interestPayments,
+      paidInterestGross,
+      nextInterestPayment:
+        c.status === "ACTIVE"
+          ? nextInterestPayment(
+              {
+                principal: t.principal,
+                rateEa: t.rateEa,
+                termDays: c.termDays,
+                withholdingPct: toNumber(c.withholdingPct),
+                interestPayment: c.interestPayment,
+                startDate: t.startDate,
+              },
+              interestPayments.length,
+            )
+          : null,
+      remainingTotal: round2(Math.max(t.principal, t.projection.total - paidInterestNet)),
       balance: round2(opening + (deltas.get(a.id) ?? 0)),
       liquidatedAt,
       liquidation,
@@ -226,7 +312,12 @@ export async function getCdtsOverview(userId: string): Promise<{
   accruedInterest: number;
 }> {
   const today = todayIso();
-  const rows = (await activeCdts(userId)).map((c) => computeTerms(c, today));
+  const active = await activeCdts(userId);
+  const paid = await paidInterestByCdt(
+    userId,
+    active.map((c) => c.accountId),
+  );
+  const rows = active.map((c) => computeTerms(c, today, paid.get(c.accountId) ?? 0));
   return {
     activeCount: rows.length,
     totalPrincipal: round2(rows.reduce((s, r) => s + r.principal, 0)),

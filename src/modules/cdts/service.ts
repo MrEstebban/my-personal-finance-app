@@ -2,12 +2,19 @@ import "server-only";
 import type { z } from "zod";
 import { db, type Tx } from "@/lib/db";
 import { UserError } from "@/lib/action-result";
-import { fromDbDate, todayIso, toDbDate } from "@/lib/dates";
+import { formatDate, fromDbDate, todayIso, toDbDate } from "@/lib/dates";
 import { round2, toNumber } from "@/lib/money";
 import { assertOwnedAccount } from "@/modules/accounts/service";
 import { accountDelta, counterpartDelta } from "@/modules/transactions/domain/ledger";
 import { defaultCdtName, maturityDate } from "./domain/cdt";
-import type { createCdtInput, liquidateCdtInput, renewCdtInput, updateCdtInput } from "./schemas";
+import type {
+  cdtInterestPaymentInput,
+  createCdtInput,
+  liquidateCdtInput,
+  renewCdtInput,
+  revertCdtInterestPaymentInput,
+  updateCdtInput,
+} from "./schemas";
 
 type CdtFields = z.output<typeof createCdtInput>;
 
@@ -135,6 +142,12 @@ export async function liquidateCdt(userId: string, input: z.output<typeof liquid
       throw new UserError("La fecha de liquidación no puede ser anterior a la apertura del CDT");
     }
     if (input.date > todayIso()) throw new UserError("La fecha de liquidación no puede ser futura");
+    const lastPayment = await lastInterestPaymentDate(tx, userId, cdt.id);
+    if (lastPayment && input.date <= lastPayment) {
+      throw new UserError(
+        `Ya registraste un pago de intereses el ${formatDate(lastPayment)}: la liquidación debe ser posterior`,
+      );
+    }
     const date = toDbDate(input.date);
     const base = { userId, accountId: cdt.id, date, source: "SYSTEM" as const };
 
@@ -183,6 +196,94 @@ export async function liquidateCdt(userId: string, input: z.output<typeof liquid
     await tx.account.update({ where: { id: cdt.id }, data: { archived: true } });
 
     return { amount: balance, destinationAccountId: input.destinationAccountId, date: input.date };
+  });
+}
+
+// ───────────── Pagos periódicos de intereses ─────────────
+
+/**
+ * Fecha del último pago periódico de intereses de un CDT activo. Mientras el
+ * CDT está activo, todo YIELD automático sobre él es un pago periódico (los de
+ * la liquidación se crean al liquidar y se borran al revertir).
+ */
+async function lastInterestPaymentDate(client: Tx, userId: string, cdtId: string) {
+  const last = await client.transaction.findFirst({
+    where: { userId, accountId: cdtId, type: "YIELD", source: "SYSTEM" },
+    orderBy: { date: "desc" },
+    select: { date: true },
+  });
+  return last ? fromDbDate(last.date) : null;
+}
+
+/**
+ * Registra un pago periódico de intereses (CDT con pago mensual, trimestral o
+ * semestral), en una sola transacción: YIELD (bruto) y TAX (retención) sobre el
+ * CDT y TRANSFER del neto a la cuenta destino. El CDT queda con su capital, así
+ * que al liquidar solo se reciben el capital y lo que falte de intereses.
+ */
+export async function payCdtInterest(userId: string, input: z.output<typeof cdtInterestPaymentInput>) {
+  return db.$transaction(async (tx) => {
+    const cdt = await assertOwnedCdt(tx, userId, input.cdtId);
+    if (cdt.cdt.status !== "ACTIVE") throw new UserError("Este CDT ya fue liquidado");
+    if (cdt.cdt.interestPayment === "AT_MATURITY") {
+      throw new UserError("Este CDT paga los intereses al vencimiento: se registran al liquidarlo");
+    }
+    await assertMoneyAccount(tx, userId, input.destinationAccountId, "destino");
+    if (input.date < fromDbDate(cdt.cdt.startDate)) {
+      throw new UserError("La fecha del pago no puede ser anterior a la apertura del CDT");
+    }
+    if (input.date > todayIso()) throw new UserError("La fecha del pago no puede ser futura");
+    if (input.date >= fromDbDate(cdt.cdt.maturityDate)) {
+      throw new UserError("Los intereses del último período se registran al liquidar el CDT");
+    }
+    const date = toDbDate(input.date);
+    const clash = await tx.transaction.count({
+      where: { userId, accountId: cdt.id, type: "YIELD", source: "SYSTEM", date },
+    });
+    if (clash) throw new UserError("Ya hay un pago de intereses registrado en esa fecha");
+
+    const base = { userId, accountId: cdt.id, date, source: "SYSTEM" as const };
+    const net = round2(input.grossInterest - input.withholding);
+    await tx.transaction.create({
+      data: { ...base, type: "YIELD", amount: input.grossInterest, note: `Intereses de ${cdt.name}` },
+    });
+    if (input.withholding > 0) {
+      await tx.transaction.create({
+        data: { ...base, type: "TAX", amount: input.withholding, note: `Retención en la fuente de ${cdt.name}` },
+      });
+    }
+    if (net > 0) {
+      await tx.transaction.create({
+        data: {
+          ...base,
+          type: "TRANSFER",
+          amount: net,
+          counterpartAccountId: input.destinationAccountId,
+          note: `Pago de intereses de ${cdt.name}`,
+        },
+      });
+    }
+    return { net, date: input.date };
+  });
+}
+
+/** Deshace un pago periódico de intereses (sus YIELD, TAX y TRANSFER automáticos de esa fecha). */
+export async function revertCdtInterestPayment(userId: string, input: z.output<typeof revertCdtInterestPaymentInput>) {
+  await db.$transaction(async (tx) => {
+    const cdt = await assertOwnedCdt(tx, userId, input.cdtId);
+    if (cdt.cdt.status !== "ACTIVE") {
+      throw new UserError("Revierte primero la liquidación del CDT para deshacer un pago de intereses");
+    }
+    const deleted = await tx.transaction.deleteMany({
+      where: {
+        userId,
+        accountId: cdt.id,
+        source: "SYSTEM",
+        date: toDbDate(input.date),
+        type: { in: ["YIELD", "TAX", "TRANSFER"] },
+      },
+    });
+    if (!deleted.count) throw new UserError("No hay un pago de intereses en esa fecha");
   });
 }
 

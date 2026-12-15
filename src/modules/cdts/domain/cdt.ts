@@ -147,16 +147,64 @@ export function defaultCdtName(institution: string | null, termDays: number): st
 /**
  * Intereses y retención sugeridos al liquidar en `date`, en pesos enteros (el
  * banco no paga centavos). Al vencimiento o después: la proyección completa;
- * antes: lo causado a esa fecha.
+ * antes: lo causado a esa fecha. En ambos casos se descuentan los intereses
+ * brutos ya pagados (`paidGross`) en los pagos periódicos, para no contarlos dos veces.
  */
-export function suggestedLiquidation(terms: CdtTerms & { startDate: IsoDate }, date: IsoDate) {
+export function suggestedLiquidation(terms: CdtTerms & { startDate: IsoDate }, date: IsoDate, paidGross = 0) {
   const gross =
     date >= maturityDate(terms.startDate, terms.termDays)
       ? cdtProjection(terms).gross
       : accruedInterestToDate(terms.principal, terms.rateEa, terms.startDate, terms.termDays, date);
-  const rounded = Math.round(gross);
+  const rounded = Math.max(0, Math.round(gross) - Math.round(paidGross));
   return {
     gross: rounded,
     withholding: Math.round((rounded * terms.withholdingPct) / 100),
   };
+}
+
+export type ScheduledInterestPayment = {
+  /** Número del período (1, 2, …). */
+  index: number;
+  date: IsoDate;
+  /** Intereses y retención del período, en pesos enteros. */
+  gross: number;
+  withholding: number;
+};
+
+/**
+ * Calendario de pagos de intereses que el banco hace **antes** del vencimiento
+ * (CDT con pago mensual, trimestral o semestral). El interés del último período
+ * se recibe junto con el capital al liquidar, por eso no está en la lista.
+ */
+export function interestPaymentSchedule(terms: CdtTerms & { startDate: IsoDate }): ScheduledInterestPayment[] {
+  const periodic = periodicInterest(
+    terms.principal,
+    terms.rateEa,
+    terms.termDays,
+    terms.interestPayment,
+    terms.withholdingPct,
+  );
+  if (!periodic) return [];
+  const maturity = maturityDate(terms.startDate, terms.termDays);
+  const gross = Math.round(periodic.grossPerPeriod);
+  const out: ScheduledInterestPayment[] = [];
+  for (let index = 1; index <= periodic.periods; index++) {
+    const date = addDays(terms.startDate, periodic.periodDays * index);
+    if (date >= maturity) break;
+    out.push({ index, date, gross, withholding: Math.round((gross * terms.withholdingPct) / 100) });
+  }
+  return out;
+}
+
+/** Siguiente pago de intereses del calendario después de `paidCount` pagos ya registrados (null si no queda). */
+export function nextInterestPayment(
+  terms: CdtTerms & { startDate: IsoDate },
+  paidCount: number,
+): ScheduledInterestPayment | null {
+  return interestPaymentSchedule(terms)[paidCount] ?? null;
+}
+
+/** Interés causado que aún no se ha recibido: lo causado a la fecha menos lo ya pagado (nunca negativo). */
+export function pendingAccruedInterest(accrued: number, paidGross: number): number {
+  return round2(Math.max(0, accrued - paidGross));
 }

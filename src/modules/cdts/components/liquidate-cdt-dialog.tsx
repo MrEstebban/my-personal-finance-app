@@ -40,6 +40,7 @@ type LiquidatableCdt = Pick<
   | "withholdingPct"
   | "interestPayment"
   | "autoRenew"
+  | "paidInterestGross"
 >;
 
 /**
@@ -97,7 +98,8 @@ function LiquidateForm({
   const router = useRouter();
   const destinations = cdtMoneyAccounts(accounts);
   const initialDate = minDate(todayIso(), cdt.maturityDate);
-  const suggest = (date: IsoDate) => suggestedLiquidation(cdt, date);
+  // Descuenta los intereses ya recibidos en pagos periódicos (no se cuentan dos veces).
+  const suggest = (date: IsoDate) => suggestedLiquidation(cdt, date, cdt.paidInterestGross);
   const initial = suggest(initialDate);
   const [renew, setRenew] = useState(cdt.autoRenew);
   // Mientras el usuario no los edite, intereses y retención siguen a la fecha.
@@ -162,6 +164,13 @@ function LiquidateForm({
           />
         </Field>
       </div>
+
+      {cdt.paidInterestGross > 0 ? (
+        <p className="rounded-lg bg-accent px-3 py-2 text-xs text-accent-foreground">
+          Ya registraste {formatMoney(cdt.paidInterestGross)} de intereses brutos en pagos periódicos: los intereses
+          sugeridos son solo los que faltan.
+        </p>
+      ) : null}
 
       {early ? (
         <p className="rounded-lg bg-accent px-3 py-2 text-xs text-accent-foreground">

@@ -416,7 +416,9 @@ retención te van a descontar y cuánto vas a recibir.
 - Si alguno ya venció, un aviso "Tienes 1 CDT vencido pendiente por liquidar".
 - **Activos**: una tarjeta por CDT con su estado (**Vigente**, **Vence pronto** cuando faltan 15 días o menos, o
   **Vencido — pendiente por liquidar**), el avance del plazo ("Día N de M"), tasa, fecha de vencimiento, intereses
-  causados, intereses netos al final, total a recibir y forma de pago de intereses.
+  causados, intereses netos al final, total a recibir y forma de pago de intereses. Si el CDT paga intereses
+  mensual, trimestral o semestralmente, también **Pagos de intereses recibidos** ("N de M", con fecha y monto neto de
+  cada uno) y, en vez de "Total a recibir", **Por recibir al liquidar**.
 - **Liquidados**: los CDTs que ya cobraste, con la fecha, a dónde llegó la plata, el total recibido y los intereses
   netos.
 
@@ -459,7 +461,22 @@ muchos bancos no permiten redimir un CDT antes de tiempo.
 Si vinculaste [Telegram](#115-telegram), el bot te envía cada mañana un "Recordatorio de CDTs" con los que vencen
 hoy, los que vencen en 3 días y los vencidos que aún no has liquidado.
 
-### 7.3 Renovar un CDT
+### 7.3 Registrar los intereses de un CDT con pago periódico
+
+Si tu CDT paga los intereses cada mes, trimestre o semestre, registra cada pago cuando el banco te consigne; así la
+liquidación final no los vuelve a contar.
+
+1. En la tarjeta del CDT, **Registrar intereses**.
+2. Arriba ves qué pago toca según el calendario ("el pago N es el …").
+3. **Los intereses llegan a**: la cuenta en pesos (o cajita) donde te consignaron.
+4. **Fecha del pago**, **Intereses brutos** y **Retención en la fuente** vienen del calendario; **cópialos del
+   comprobante del banco** si son distintos.
+5. **Registrar intereses**.
+
+El pago aparece en **Pagos de intereses recibidos** con un botón para deshacerlo. Los intereses del **último
+período** se registran al **liquidar** (el diálogo de liquidar ya descuenta lo que recibiste y te lo avisa).
+
+### 7.4 Renovar un CDT
 
 Si el banco renovó tu CDT (o lo vas a renovar):
 
