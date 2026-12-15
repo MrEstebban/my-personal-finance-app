@@ -823,14 +823,29 @@ Fases 7 ni 8. 9.2 y 9.3 necesitan el valor de las inversiones (`getPositionsValu
   → gasto 3.410.000, ahorro 43,2 %; 12 meses de enero a diciembre.
 - Nota: el `/resumen` temporal todavía suma los movimientos sin convertir moneda; se reemplaza en 9.4.
 
-### Fase 10 — Tableros comparativos ⬜
+### Fase 10 — Tableros comparativos
 
 | Paso | Descripción | Estado |
 |---|---|---|
-| 10.1 | Comparar mes vs mes y año vs año por categoría (tabla + barras) | ⬜ |
+| 10.1 | Comparar mes vs mes y año vs año por categoría (tabla + barras) | ✅ (ver detalle abajo) |
 | 10.2 | Rentabilidad E.A. comparada entre cajitas, CDTs y fondos; rendimientos acumulados por producto | ⬜ |
 | 10.3 | Flujo de caja mensual y top de gastos; filtros en una fila arriba (rango de fechas primero) | ⬜ |
 | 10.4 | Página `/tableros` | ⬜ |
+
+**Resultado de 10.1 (2026-12-15).** Se monta directamente en `/tableros` (reemplaza la página temporal) para que se
+pueda ver; 10.2 y 10.3 agregan secciones y 10.4 deja la página final.
+- Dominio puro `dashboard/domain/compare.ts` (8 pruebas): `comparisonPeriods(mode, period, today)` — mes vs mes o año vs
+  año; **si el período está en curso, ambos se cortan en el mismo día** (1–15 dic vs 1–15 nov; año hasta hoy vs mismo
+  tramo del año anterior), para no comparar un mes a medias con uno completo. `categoryTotalsInCop` (USD con la TRM al
+  cierre de cada mes) y `compareCategories` (une ambos períodos, diferencia y %, "Sin categoría", orden por el mayor).
+- `getCategoryComparison(userId, { kind, mode, period })` en `dashboard/queries.ts` (SQL por categoría, mes y moneda).
+- UI: `category-comparison.tsx` (servidor): controles en una fila como enlaces (`?comparar=mes|anio&tipo=gastos|ingresos&periodo=…`,
+  validados en `parseComparisonParams`; inválido o futuro → período actual) y tabla con total; la diferencia va con flecha
+  y signo en color neutro (en gastos subir no es "bueno"). `category-comparison-chart.tsx` (cliente): barras horizontales
+  agrupadas, actual en morado y anterior en gris atenuado, leyenda y tooltip; máximo 8 categorías (la tabla tiene todas).
+- Verificación: tipos, lint, 217 pruebas, build; prueba de humo contra la BD (corte por día y año verificados con datos
+  temporales borrados) y prueba de render (5 combinaciones de parámetros → 200).
+- Plan de pruebas: sección "Fase 10 — Tableros" (TAB-01 a 07); ENT-06 retirado.
 
 ### Fase 11 — Recurrentes (salario, arriendo, suscripciones)
 

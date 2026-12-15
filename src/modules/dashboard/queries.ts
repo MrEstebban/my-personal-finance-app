@@ -6,6 +6,7 @@ import {
   monthRange,
   todayIso,
   toDbDate,
+  type IsoDate,
   type MonthKey,
 } from "@/lib/dates";
 import { listAccounts, monthlyLedgerDeltas } from "@/modules/accounts/queries";
@@ -35,6 +36,15 @@ import {
   type NetWorth,
   type NetWorthItem,
 } from "./domain/net-worth";
+import {
+  categoryTotalsInCop,
+  compareCategories,
+  comparisonPeriods,
+  type CategoryComparisonRow,
+  type CategoryMonthRow,
+  type CompareMode,
+  type Period,
+} from "./domain/compare";
 
 /** Ingresos y gastos por mes y moneda (la moneda es la de la cuenta). */
 async function flowRows(
@@ -212,4 +222,72 @@ export async function getNetWorthHistory(
     };
   }
   return { points, missingRate: points.some((p) => p.missingRate) };
+}
+
+/** Totales por categoría, mes y moneda de un tipo (ingreso o gasto) en un rango. */
+async function categoryMonthRows(
+  userId: string,
+  kind: "INCOME" | "EXPENSE",
+  from: IsoDate,
+  to: IsoDate,
+): Promise<CategoryMonthRow[]> {
+  return db.$queryRaw<CategoryMonthRow[]>`
+    SELECT t."categoryId" AS "categoryId", to_char(t.date, 'YYYY-MM') AS month, a.currency::text AS currency,
+           SUM(t.amount)::float8 AS total
+    FROM "Transaction" t
+    JOIN "Account" a ON a.id = t."accountId"
+    WHERE t."userId" = ${userId}
+      AND t.type::text = ${kind}
+      AND t.date BETWEEN ${toDbDate(from)}::date AND ${toDbDate(to)}::date
+    GROUP BY 1, 2, 3`;
+}
+
+/**
+ * Gastos (o ingresos) por categoría: período elegido vs el anterior (mes vs mes o
+ * año vs año). `period` es "AAAA-MM" o "AAAA" y debe estar validado (≤ hoy).
+ */
+export async function getCategoryComparison(
+  userId: string,
+  {
+    kind,
+    mode,
+    period,
+  }: { kind: "INCOME" | "EXPENSE"; mode: CompareMode; period: string },
+): Promise<{
+  current: Period;
+  previous: Period;
+  rows: CategoryComparisonRow[];
+  totals: {
+    current: number;
+    previous: number;
+    diff: number;
+    diffPct: number | null;
+  };
+  missingRate: boolean;
+}> {
+  const today = todayIso();
+  const { current, previous } = comparisonPeriods(mode, period, today);
+  const [currentRows, previousRows, categories, rates] = await Promise.all([
+    categoryMonthRows(userId, kind, current.from, current.to),
+    categoryMonthRows(userId, kind, previous.from, previous.to),
+    db.category.findMany({
+      where: { userId },
+      select: { id: true, name: true, color: true, icon: true },
+    }),
+    listRates(userId, "USD"),
+  ]);
+  const a = categoryTotalsInCop(currentRows, rates, today);
+  const b = categoryTotalsInCop(previousRows, rates, today);
+  const info = new Map(
+    categories.map((c) => [
+      c.id,
+      { name: c.name, color: c.color, icon: c.icon },
+    ]),
+  );
+  return {
+    current,
+    previous,
+    ...compareCategories(a.totals, b.totals, info),
+    missingRate: a.missingRate || b.missingRate,
+  };
 }

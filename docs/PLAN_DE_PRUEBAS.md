@@ -1,6 +1,6 @@
 # Plan de pruebas en el navegador — Mis Finanzas
 
-> Pruebas manuales de todo lo construido en las **Fases 0 a 9** del [plan de desarrollo](DEVELOPMENT_PLAN.md)
+> Pruebas manuales de todo lo construido en las **Fases 0 a 10** del [plan de desarrollo](DEVELOPMENT_PLAN.md)
 > (sección 11). Las etiquetas, mensajes y reglas de este documento se verificaron contra el código el 2026-12-14.
 > Para instalar y arrancar la app, sigue [DEPLOYMENT.md](DEPLOYMENT.md).
 
@@ -19,9 +19,10 @@
 11. [Fase 7 — Inversiones](#11-fase-7--inversiones)
 12. [Fase 8 — Configuración](#12-fase-8--configuración)
 13. [Fase 9 — Resumen](#13-fase-9--resumen)
-14. [Pruebas transversales](#14-pruebas-transversales)
-15. [Resumen por fase](#15-resumen-por-fase)
-16. [Registro de resultados](#16-registro-de-resultados)
+14. [Fase 10 — Tableros](#14-fase-10--tableros)
+15. [Pruebas transversales](#15-pruebas-transversales)
+16. [Resumen por fase](#16-resumen-por-fase)
+17. [Registro de resultados](#17-registro-de-resultados)
 
 ---
 
@@ -41,7 +42,7 @@
 - **H** = la fecha de hoy. **H−60** = hace 60 días, etc.
 - Los montos en pesos se muestran sin decimales y con punto de miles (`$ 2.500.000`).
 - Los mensajes de confirmación aparecen como avisos (toasts) arriba en el centro.
-- Marca `[x]` cuando el caso pase. Si falla, anota el ID y repórtalo (sección 3) y regístralo en la sección 16.
+- Marca `[x]` cuando el caso pase. Si falla, anota el ID y repórtalo (sección 3) y regístralo en la sección 17.
 
 ---
 
@@ -94,7 +95,7 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 | ENT-03 | — | Ver `/resumen` sin datos. | Retirado: probaba el `/resumen` temporal (pasó en la ronda 1), reemplazado en la Fase 9 → ver RES-01 a RES-14. |
 | ENT-04 | — | En `/resumen`, revisar "Accesos rápidos" y pulsar cada uno. | Retirado: probaba el `/resumen` temporal (pasó en la ronda 1), reemplazado en la Fase 9 → ver RES-01 a RES-14. |
 | ENT-05 | — | Después de crear los datos de la sección 2, volver a `/resumen`. | Retirado: probaba el `/resumen` temporal (pasó en la ronda 1), reemplazado en la Fase 9 → ver RES-01 a RES-14. |
-| ENT-06 | [x] | Abrir `/tableros`. | Muestra "Sección en construcción", la fase donde se construye (10), la lista de lo que incluirá y el botón "Ir a Movimientos" (funciona). Ninguna da 404. |
+| ENT-06 | — | Abrir `/tableros`. | Retirado: probaba la página "en construcción" (pasó en la ronda 2); `/tableros` se construye en la Fase 10 → ver TAB-01 a TAB-07. |
 | ENT-07 | [x] | Abrir una ruta inexistente (`/no-existe`). | Página 404 de Next.js (la personalizada llega en la Fase 14). |
 
 ---
@@ -362,7 +363,25 @@ Página principal (`/resumen`). Con los datos de la sección 2 registrados este 
 
 ---
 
-## 14. Pruebas transversales
+## 14. Fase 10 — Tableros
+
+`/tableros` → "Comparar por categoría" (paso 10.1). Para verificar montos, registra en la Cuenta 1: Mercado 100.000 el día 5
+de este mes, Mercado 80.000 el día 10 del mes anterior, Mercado 50.000 el día 20 del mes anterior y Restaurantes 30.000 el
+día 3 del mes anterior (los ejemplos suponen que hoy es día 15 o después; si no, ajusta las fechas).
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| TAB-01 | [ ] | Abrir `/tableros`. | "Comparar por categoría" en "Mes vs mes" y "Gastos": mes actual contra el anterior, ambos "· hasta el \<día de hoy\>" (aviso de período en curso). La flecha "siguiente" está deshabilitada. |
+| TAB-02 | [ ] | Con los datos de arriba, mirar Mercado y Restaurantes en la tabla. | Mercado: este mes $ 100.000 vs $ 80.000 (el gasto del día 20 no cuenta porque se corta en el mismo día), diferencia +$ 20.000 (+25 %). Restaurantes: anterior $ 30.000. Cada diferencia lleva flecha y signo (sin verde/rojo). Fila Total al final. |
+| TAB-03 | [ ] | Flecha "anterior" (mes pasado). | Meses completos (sin "hasta el"): ahora el Mercado del mes anterior incluye el gasto del día 20 ($ 130.000). La URL queda con `?comparar=mes&tipo=gastos&periodo=AAAA-MM`. |
+| TAB-04 | [ ] | "Año vs año". | Año actual "· hasta el dd/mm" contra el mismo tramo del año anterior; Mercado incluye los tres gastos de arriba ($ 230.000). La flecha "anterior" compara años completos. |
+| TAB-05 | [ ] | "Ingresos". | La misma comparación con categorías de ingreso (Salario, etc.). Sin datos: "No hay ingresos registrados en …". |
+| TAB-06 | [ ] | Gráfica de barras. | Barras horizontales por categoría: período actual en morado y anterior en gris, con leyenda y tooltip. Con más de 8 categorías, muestra las 8 mayores y el aviso "la tabla tiene las N". |
+| TAB-07 | [ ] | Abrir `/tableros?periodo=2099-01` y `/tableros?comparar=anio&periodo=1999`. Revisar en celular (~390 px). | Los valores inválidos o futuros muestran el período actual. En celular los controles se acomodan en varias filas y la tabla se desplaza horizontalmente sin romper la página. |
+
+---
+
+## 15. Pruebas transversales
 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
@@ -379,22 +398,23 @@ Página principal (`/resumen`). Con los datos de la sección 2 registrados este 
 
 ---
 
-## 15. Resumen por fase
+## 16. Resumen por fase
 
 | Fase | Sección | Casos | Bloqueados | Estado |
 |---|---|---|---|---|
-| 0 — Entorno y páginas temporales | 4 | 4 | 0 | ✅ Completa |
+| 0 — Entorno y páginas temporales | 4 | 3 | 0 | ✅ Completa |
 | 1 — Base técnica | 5 | 10 | 0 | ✅ Completa |
 | 2 — Autenticación y seguridad | 6 | 21 | 0 | 🟡 11 de 21 pasan · AUTH-01 por volver a probar |
-| 3 — Núcleo contable | 7 | 48 | 0 | 🟡 41 de 48 pasan · repetir MOV-22 (columna Origen) |
+| 3 — Núcleo contable | 7 | 48 | 0 | 🟡 41 de 48 pasan · repetir MOV-22 (columna Origen) · MOV-20 por aclarar |
 | 4 — Cajitas | 8 | 17 | 0 | ⬜ Pendiente |
 | 5 — CDTs | 9 | 26 | 0 | ⬜ Pendiente |
 | 6 — Fondos | 10 | 16 | 0 | ⬜ Pendiente |
 | 7 — Inversiones | 11 | 18 | 0 | ⬜ Pendiente |
 | 8 — Configuración | 12 | 7 | 0 | ⬜ Pendiente |
 | 9 — Resumen | 13 | 14 | 0 | ⬜ Pendiente |
-| Transversales | 14 | 10 | 0 | ⬜ Pendiente |
-| **Total** | | **191** | **0** | **66 pasan** |
+| 10 — Tableros | 14 | 7 | 0 | ⬜ Pendiente |
+| Transversales | 15 | 10 | 0 | ⬜ Pendiente |
+| **Total** | | **197** | **0** | **65 pasan** |
 
 
 ### Discrepancias detectadas al escribir este plan (posibles bugs, sin corregir)
@@ -408,7 +428,7 @@ Página principal (`/resumen`). Con los datos de la sección 2 registrados este 
 
 ---
 
-## 16. Registro de resultados
+## 17. Registro de resultados
 
 ### Ronda 1 — 2026-12-14 (Mac, escritorio y celular)
 

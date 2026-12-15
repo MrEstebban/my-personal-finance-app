@@ -1,22 +1,101 @@
 import type { Metadata } from "next";
-import { BarChart3 } from "lucide-react";
-import { ComingSoon } from "@/components/coming-soon";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { PageHeader } from "@/components/layout/page-header";
+import { todayIso } from "@/lib/dates";
+import { requireUser } from "@/modules/auth/session";
+import { getCategoryComparison } from "@/modules/dashboard/queries";
+import { CategoryComparisonChart } from "@/modules/dashboard/components/category-comparison-chart";
+import {
+  CategoryComparisonTable,
+  ComparisonControls,
+  parseComparisonParams,
+} from "@/modules/dashboard/components/category-comparison";
+import {
+  MissingRateNote,
+  monthTitle,
+} from "@/modules/dashboard/components/summary-widgets";
 
 export const metadata: Metadata = { title: "Tableros" };
 
-// Temporal: se construye en la Fase 10.
-export default function DashboardsPage() {
+/** Filas máximas en la gráfica; la tabla muestra todas. */
+const CHART_ROWS = 8;
+
+export default async function DashboardsPage({
+  searchParams,
+}: PageProps<"/tableros">) {
+  const user = await requireUser();
+  const today = todayIso();
+  const params = parseComparisonParams(await searchParams, today);
+  const comparison = await getCategoryComparison(user.id, params);
+  const { current, previous, rows, totals } = comparison;
+  const kindLabel = params.kind === "EXPENSE" ? "gastos" : "ingresos";
+  const periodLabel =
+    params.mode === "month" ? monthTitle(params.period) : params.period;
+
   return (
-    <ComingSoon
-      title="Tableros"
-      description="Comparativos para entender tu dinero a fondo."
-      phase="Fase 10"
-      icon={BarChart3}
-      features={[
-        "Mes vs mes y año vs año por categoría",
-        "Rentabilidad comparada de cajitas, CDTs y fondos",
-        "Flujo de caja mensual y top de gastos",
-      ]}
-    />
+    <>
+      <PageHeader
+        title="Tableros"
+        description="Compara tus finanzas entre períodos. Rentabilidad de productos, flujo de caja y top de gastos llegan en los siguientes pasos de la Fase 10."
+      />
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Comparar por categoría</CardTitle>
+          <CardDescription>
+            {current.label} vs {previous.label}.
+            {current.partial
+              ? " El período está en curso: ambos se cortan en el mismo día para que la comparación sea justa."
+              : ""}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-5">
+          <ComparisonControls
+            params={params}
+            today={today}
+            label={periodLabel}
+          />
+          {comparison.missingRate ? <MissingRateNote /> : null}
+          {rows.length ? (
+            <>
+              <CategoryComparisonChart
+                rows={rows
+                  .slice(0, CHART_ROWS)
+                  .map((r) => ({
+                    name: r.name,
+                    current: r.current,
+                    previous: r.previous,
+                  }))}
+                currentLabel={current.label}
+                previousLabel={previous.label}
+              />
+              {rows.length > CHART_ROWS ? (
+                <p className="text-muted-foreground -mt-2 text-xs">
+                  La gráfica muestra las {CHART_ROWS} categorías más grandes; la
+                  tabla tiene las {rows.length}.
+                </p>
+              ) : null}
+              <CategoryComparisonTable
+                rows={rows}
+                totals={totals}
+                currentLabel={current.label}
+                previousLabel={previous.label}
+              />
+            </>
+          ) : (
+            <p className="text-muted-foreground text-sm">
+              No hay {kindLabel} registrados en {current.label.toLowerCase()} ni
+              en {previous.label.toLowerCase()}.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+    </>
   );
 }
