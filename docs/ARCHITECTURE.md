@@ -301,7 +301,7 @@ sequenceDiagram
     S->>DB: TelegramDraft (borrador, 30 min)
     Bot-->>TG: "🤖 Esto fue lo que entendí… ¿Lo guardo?"
   end
-  W-->>TG: 200 siempre (para que Telegram no reintente y duplique)
+  W-->>TG: 200 siempre que el secreto sea válido, para que Telegram no reintente y duplique
 ```
 
 ### 6.5 Cron diario
@@ -458,14 +458,15 @@ cuelgan de `User` con `onDelete: Cascade` (las pruebas de integración y E2E lo 
 Resumen (detalle en D-12 y D-26 del plan; en la Fase 17 tendrá su propio documento):
 
 - **Sin registro público**: los usuarios se crean con `npm run user:create`.
-- **Sesión**: token aleatorio en cookie `httpOnly`; en la BD solo su SHA-256; 14 días con extensión deslizante; se puede
+- **Sesión**: token aleatorio en cookie `httpOnly`; en la BD solo su SHA-256; 14 días desde el inicio de sesión (con el uso se extiende la vigencia en la BD, pero la cookie conserva el vencimiento del login, así que en la práctica hay que volver a entrar a los 14 días; ver [SECURITY.md](SECURITY.md)); se puede
   cerrar cada sesión desde Configuración.
 - **2FA TOTP** con secreto cifrado (AES-256-GCM, `ENCRYPTION_KEY`), anti-replay y códigos de recuperación hasheados.
-- **Tres barreras**: `proxy.ts` (¿hay cookie?) → `requireUser()` en el layout y en **cada** acción y ruta (¿sesión válida
-  en BD?) → cada consulta filtra por `userId`.
+- **Tres barreras**: `proxy.ts` (¿hay cookie?) → `requireUser()` en el layout, en **cada** Server Action autenticada
+  y en las rutas privadas como la exportación CSV (¿sesión válida en BD?) → cada consulta filtra por `userId`.
 - **Entradas externas autenticadas**: webhook de Telegram con secreto en encabezado, cron con `Bearer CRON_SECRET`
   (comparaciones en tiempo constante), solo chats vinculados con código de un solo uso.
-- **Encabezados HTTP** (`next.config.ts`): CSP solo `'self'`, `X-Frame-Options: DENY`, HSTS, `nosniff`; `noindex`.
+- **Encabezados HTTP** (`next.config.ts`): CSP con recursos solo del propio sitio (`'self'`; scripts y estilos además con
+  `'unsafe-inline'`, que exigen las librerías de UI), `X-Frame-Options: DENY`, HSTS, `nosniff`; `noindex`.
 - **Variables de entorno validadas** con Zod de forma perezosa (`src/lib/env.ts`), para que el build no las necesite.
 
 ## 10. Pruebas y CI

@@ -181,7 +181,7 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 | REG-01 | [ ] | Sin ninguna cuenta creada, abrir "Registrar". | Mensaje "Primero crea una cuenta en la sección **Cuentas**." |
 | REG-02 | [ ] | Abrir "Registrar". | Tipo "Gasto" seleccionado, cuenta = la predeterminada, fecha = hoy, foco en Monto. "Fecha" va debajo de "Cuenta" (en transferencias, "Monto recibido" debajo de "Hacia"); con nombres de cuenta largos nada se encima. |
 | REG-03 | [x] | Guardar sin monto. | Error bajo Monto ("Monto inválido" o "El monto debe ser mayor a 0"); no se guarda. |
-| REG-04 | [x] | Registrar el Gasto de la sección 2 ("Guardar movimiento"). | Aviso "Movimiento registrado"; el formulario se limpia para registrar otro; el saldo de la cuenta baja $ 45.000. |
+| REG-04 | [x] | Registrar el Gasto de la sección 2 ("Guardar movimiento"). | Aviso "Movimiento registrado"; el diálogo se cierra (texto corregido en 17.4: el formulario no se limpia para otro, se cierra); el saldo de la cuenta baja $ 45.000. |
 | REG-05 | [x] | Pestaña "Ingreso": la lista de categorías cambia a categorías de ingreso. Registrar el Ingreso. | Aviso "Movimiento registrado"; el saldo sube. |
 | REG-06 | [x] | "Transferencia" de $ 100.000 de Ahorros Bancolombia ("Desde") a Nequi ("Hacia"). | En "Hacia" no aparece la cuenta de origen. Baja Ahorros, sube Nequi; los ingresos/gastos del mes no cambian. |
 | REG-07 | [x] | Transferencia multimoneda: de Ahorros Bancolombia (COP) a Cuenta USD. | Aparece "Monto recibido (USD)" con la pista "La cuenta destino tiene otra moneda". Con 400.000 COP y 100 USD: Ahorros baja $ 400.000 y Cuenta USD sube US$ 100. |
@@ -432,10 +432,10 @@ Necesitas un bot de pruebas y `npm run bot:dev` corriendo (ver [DEPLOYMENT.md](D
 | TG-06 | [ ] | Enviar `g 25k almuerzo`. | Responde con el resumen ($ 25.000, Restaurantes por la palabra "almuerzo", la cuenta predeterminada, hoy) y botones "↩️ Deshacer" y "🏷️ Cambiar categoría". En Movimientos aparece con origen Telegram. |
 | TG-07 | [ ] | `gasto 18.500 uber #transporte @nequi` y `i 1,5M freelance ayer`. | El primero: Transporte en Nequi. El segundo: ingreso de $ 1.500.000 con fecha de ayer. |
 | TG-08 | [ ] | En un movimiento: "Cambiar categoría" → elegir otra; luego "Deshacer". Registrar otro y enviar `/deshacer`. | La categoría cambia en la app; deshacer lo borra (desaparece de Movimientos). |
-| TG-09 | [ ] | `/saldo`, `/resumen`, `/ultimos`, `/cuentas`, `/categorias`, `/ayuda`; abrir el menú "/" del chat. | Cada uno responde con sus datos; el menú lista los comandos con su descripción. Un texto sin monto ("hola"): "No entendí el monto 🤔…". |
+| TG-09 | [ ] | `/saldo`, `/resumen`, `/ultimos`, `/cuentas`, `/categorias`, `/ayuda`; abrir el menú "/" del chat. | Cada uno responde con sus datos; el menú lista los comandos con su descripción. Un texto sin monto ("hola"): sin `ANTHROPIC_API_KEY`, "No entendí el monto 🤔…"; con la IA activa, "Solo sé registrar gastos e ingresos 🙂…". |
 | TG-10 | [ ] | En la app, "Desvincular" el chat → confirmar. Escribir al bot. | "Chat desvinculado"; el bot responde "Este chat no está vinculado 🔒…" y no registra nada. |
 | TG-11 | [ ] | Agregar el bot a un grupo y escribirle. | "Solo funciono en chats privados 🔒." |
-| TG-12 | [ ] | `npm run telegram:set-webhook -- --info` con el bot de pruebas; luego `npm run telegram:set-webhook` con `APP_URL=http://localhost:3000`. | `--info` muestra "Webhook actual: (ninguno…)". Sin HTTPS: "✗ Telegram exige HTTPS…". (El registro real se prueba al publicar, Fase 16.) |
+| TG-12 | [ ] | `npm run telegram:set-webhook -- --info` con el bot de pruebas; luego `npm run telegram:set-webhook` con `APP_URL=http://localhost:3000`. | `--info` muestra "Webhook actual: (ninguno…)". Sin `TELEGRAM_WEBHOOK_SECRET`: "✗ Falta TELEGRAM_WEBHOOK_SECRET…"; con el secreto y sin HTTPS: "✗ Telegram exige HTTPS…". Necesita conexión con Telegram. (El registro real se prueba al publicar, Fase 16.) |
 
 ---
 

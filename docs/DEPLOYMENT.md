@@ -282,7 +282,8 @@ que el primer trabajo.
    ```bash
    DATABASE_URL="<url de Neon>" npm run user:create -- --username <tu-usuario> --name "<Tu nombre>"
    ```
-7. **Activa 2FA** en producción (cuando exista la página de Configuración, Fase 8).
+7. **Activa 2FA** en producción: *Configuración → Seguridad* (paso a paso en [SECURITY.md](SECURITY.md)). Guarda los
+   códigos de recuperación fuera del celular.
 8. **Telegram** (Fase 12): crea el bot de producción con @BotFather y pon en Vercel `TELEGRAM_BOT_TOKEN` y
    `TELEGRAM_WEBHOOK_SECRET` (`openssl rand -hex 32`). Luego, desde tu Mac, con **los mismos valores**:
    ```bash

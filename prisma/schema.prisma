@@ -118,7 +118,7 @@ enum Currency {
 }
 
 /// Todo lo que guarda dinero es una Account. El saldo se calcula a partir
-/// de openingBalance + movimientos (ver src/modules/accounts/domain).
+/// de openingBalance + movimientos (regla en src/modules/transactions/domain/ledger.ts, suma en accounts/queries.ts).
 model Account {
   id              String      @id @default(cuid())
   userId          String

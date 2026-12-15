@@ -236,7 +236,8 @@ quedar el día 1. Conversión en el borde: `toDbDate` / `fromDbDate` (medianoche
 **D-12. Autenticación propia (sin NextAuth).**
 - Contraseña con bcrypt (costo 12); comparación con hash de relleno si el usuario no existe (no revela usuarios por tiempo).
 - Sesión: token aleatorio en cookie `fin_session` (`httpOnly`, `Secure` en prod, `SameSite=Lax`), guardado
-  **hasheado (SHA-256)** en la tabla `Session`; expira a los 14 días con extensión deslizante; revocable.
+  **hasheado (SHA-256)** en la tabla `Session`; expira a los 14 días; revocable. *(Nota de 17.4: la BD extiende `expiresAt` con el uso, pero la cookie no se
+  re-emite, así que la sesión dura 14 días desde el login; ver SECURITY.md.)*
 - 2FA TOTP: secreto cifrado con **AES-256-GCM** (`ENCRYPTION_KEY`), tolerancia ±30 s, **anti-replay** con
   `totpLastStep`; 10 códigos de recuperación `XXXX-XXXX` guardados como hash.
 - Paso intermedio del login: cookie `fin_preauth` firmada con HMAC (`SESSION_SECRET`), 5 minutos.
@@ -350,7 +351,8 @@ Fuente de verdad: `prisma/schema.prisma` (está comentado). Resumen:
 | Recurrentes | `RecurringRule` (type, amount, accountId, categoryId, frequency, nextDate, endDate, active) |
 | Telegram | `TelegramLink` (chatId), `TelegramLinkCode` (código temporal), `TelegramDraft` (borrador IA) |
 
-Migraciones existentes: `20261213043549_init`, `20261213044520_user_totp_last_step`.
+Migraciones existentes: `20261213043549_init`, `20261213044520_user_totp_last_step`,
+`20261215163834_telegram_cdt_reminder_day`. Detalle de cada tabla en [DATA_MODEL.md](DATA_MODEL.md).
 Datos por defecto al crear usuario (`src/modules/onboarding/defaults.ts`): 10 entidades colombianas y 24
 categorías (16 de gasto, 8 de ingreso) con palabras clave para el bot.
 
@@ -1189,8 +1191,34 @@ caché de npm):
 | 17.2 | `docs/ARCHITECTURE.md` (capas, módulos, flujo de una request, diagramas Mermaid, ER) — puede partir de las secciones 6–10 | ✅ (ver detalle abajo) |
 | 17.3 | `docs/DEPLOYMENT.md` (local paso a paso y Vercel + Neon) — puede partir de la sección 5 y la Fase 16 | 🟡 parte local ✅ (macOS); la parte de Vercel + Neon se valida en la Fase 16 |
 | 17.3b | `docs/PLAN_DE_PRUEBAS.md`: 146 casos manuales en navegador de las Fases 0–6 (bloqueados: 2FA/Configuración → Fase 8, operaciones de inversión → Fase 7) | ✅ |
-| 17.4 | `docs/DATA_MODEL.md`, `docs/FINANCIAL_CALCULATIONS.md` (con ejemplos numéricos), `docs/SECURITY.md` (amenazas, 2FA, recuperación si pierdes el celular), `docs/TELEGRAM_BOT.md`, `docs/USER_GUIDE.md`, `docs/DESIGN_SYSTEM.md` (paleta y reglas de gráficas) | ⬜ |
+| 17.4 | `docs/DATA_MODEL.md`, `docs/FINANCIAL_CALCULATIONS.md` (con ejemplos numéricos), `docs/SECURITY.md` (amenazas, 2FA, recuperación si pierdes el celular), `docs/TELEGRAM_BOT.md`, `docs/USER_GUIDE.md`, `docs/DESIGN_SYSTEM.md` (paleta y reglas de gráficas) | ✅ (ver detalle abajo) |
 | 17.5 | `docs/adr/` (una ADR por decisión clave de la sección 6) y `README.md` raíz (hoy es el de la plantilla de Next) | ⬜ |
+
+**Resultado de 17.4 (2026-12-15).** Seis documentos nuevos, escritos en paralelo (uno por agente) y revisados contra el
+código; los números de los ejemplos salen de ejecutar las funciones reales:
+- `DATA_MODEL.md`: las 21 tablas y 12 enums por grupo (para qué existe cada tabla, campos, índices, `onDelete`, quién la
+  escribe), reglas de integridad que cumple el código, migraciones, datos iniciales y la cascada al borrar un usuario.
+- `FINANCIAL_CALCULATIONS.md`: tasas, saldos, cajitas (con cambio de tasa), CDTs (incluido el caso del plan: bruto
+  $ 283.381,57), fondos (Dietz, E.A. implícita, mes negativo, descuadre), inversiones, TRM, tableros y recurrentes
+  (días 29–31, febrero bisiesto); un mismo escenario encadenado entre secciones.
+- `SECURITY.md`: modelo de amenazas (15 con su mitigación), autenticación, 2FA paso a paso, **recuperación si pierdes el
+  celular**, secretos (qué pasa si se filtra cada uno y cómo rotarlo), entradas externas, encabezados, respaldos,
+  checklist y limitaciones conocidas.
+- `TELEGRAM_BOT.md`: puesta en marcha, vincular, sintaxis con 28 ejemplos pasados por el parser real, comandos, IA,
+  recordatorios, 24 problemas frecuentes y sección técnica.
+- `USER_GUIDE.md`: primeros pasos, navegación y cada pantalla en el orden del menú con los nombres reales de botones y
+  campos, glosario (23 términos) y preguntas frecuentes (16).
+- `DESIGN_SYSTEM.md`: tokens claro/oscuro, contrastes medidos (28 pares), formatos reales, componentes, reglas de
+  gráficas, navegación, accesibilidad, marca e íconos.
+- Verificación: 252 enlaces relativos y anclas entre todos los documentos comprobados con un script (slug de GitHub).
+- **Correcciones que salieron de la revisión** (el código manda): en `ARCHITECTURE.md` y la ADR 0006, la sesión dura 14
+  días desde el login (la BD extiende `expiresAt`, pero la cookie no se re-emite); la CSP no es "solo `'self'`"; el
+  webhook responde 200 solo con el secreto válido; `requireUser()` está en las acciones y rutas privadas (webhook y cron
+  usan su secreto). En el plan de pruebas: REG-04 (el diálogo se cierra), TG-09 (respuesta distinta con IA) y TG-12 (falta
+  de `TELEGRAM_WEBHOOK_SECRET`). `DEPLOYMENT.md` paso 7 y la lista de migraciones de la sección 8 actualizados; comentario
+  de `schema.prisma` que apuntaba a una carpeta inexistente. Y en código (commit aparte `094aee9`): el anillo de foco al
+  80 % que el paso 14.4 no había aplicado en 4 componentes.
+- **Hallazgos que quedan pendientes de decisión** (no se cambiaron en este paso): ver la sección 12 (riesgos).
 
 **Resultado de 17.2 (2026-12-15).** `docs/ARCHITECTURE.md`, escrito a partir del código actual (no solo del plan):
 visión general y principios; **diagrama de contexto** (navegador, Telegram, Vercel Cron, Neon, Claude); **capas** y la regla
@@ -1242,6 +1270,21 @@ de despliegue puede adelantarse si quieres publicar antes).
     (D-4) "Origen" del CSV → `TRANSACTION_SOURCE_LABELS` en `ledger.ts`.
 
 ---
+
+**Encontrados al escribir la documentación (17.4, 2026-12-15) — pendientes de decidir:**
+- *Sesión*: la cookie no se re-emite al extender la sesión; dura 14 días desde el login aunque se use a diario.
+- *Seguridad*: `user:create --disable-2fa`/`--reset-password` con un usuario inexistente sigue al flujo de creación;
+  activar 2FA no pide la contraseña; cambiar `ENCRYPTION_KEY` con 2FA activo da una pantalla de error al iniciar sesión
+  (no un mensaje); anti-replay y consumo de códigos de recuperación sin actualización condicional (carrera teórica);
+  desde la app no se puede pasar el 2FA a un celular nuevo con un código de recuperación. Detalle en SECURITY.md.
+- *Bot*: `venta 50000` cae en Impuestos (la tolerancia a errores confunde "venta" con "renta"); `me pagaron …` no llega a
+  Reembolsos; el primer número es el monto (`taxi 2 personas 20000` registra $ 2). Detalle en TELEGRAM_BOT.md.
+- *CDT con pago periódico*: la app no registra los pagos mensuales/trimestrales y al liquidar sugiere el total de
+  intereses: si el banco ya los pagó, se contarían dos veces.
+- *Origen de movimientos*: operaciones de inversión y "Cuadrar saldo" quedan con `source = WEB` (D-9 dice `SYSTEM` para
+  lo automático; discutible porque las inicia el usuario).
+- *UI*: no hay botón para borrar precios registrados ni TRM antiguas (las acciones existen); los movimientos automáticos
+  (apertura/liquidación de CDT, aperturas) se pueden editar desde Movimientos y descuadrar el producto.
 
 ## 13. Backlog futuro (ideas)
 
