@@ -26,7 +26,7 @@ export function SettingsTabs({
       }}
       className="gap-4"
     >
-      <TabsList className="grid h-auto w-full grid-cols-2 sm:inline-flex sm:w-fit">
+      <TabsList className="grid h-auto w-full grid-cols-3 sm:inline-flex sm:w-fit">
         {tabs.map((t) => (
           <TabsTrigger key={t.value} value={t.value}>
             {t.label}

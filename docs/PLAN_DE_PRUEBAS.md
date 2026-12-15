@@ -1,6 +1,6 @@
 # Plan de pruebas en el navegador — Mis Finanzas
 
-> Pruebas manuales de todo lo construido en las **Fases 0 a 10** del [plan de desarrollo](DEVELOPMENT_PLAN.md)
+> Pruebas manuales de todo lo construido en las **Fases 0 a 11** del [plan de desarrollo](DEVELOPMENT_PLAN.md)
 > (sección 11). Las etiquetas, mensajes y reglas de este documento se verificaron contra el código el 2026-12-14.
 > Para instalar y arrancar la app, sigue [DEPLOYMENT.md](DEPLOYMENT.md).
 
@@ -20,9 +20,10 @@
 12. [Fase 8 — Configuración](#12-fase-8--configuración)
 13. [Fase 9 — Resumen](#13-fase-9--resumen)
 14. [Fase 10 — Tableros](#14-fase-10--tableros)
-15. [Pruebas transversales](#15-pruebas-transversales)
-16. [Resumen por fase](#16-resumen-por-fase)
-17. [Registro de resultados](#17-registro-de-resultados)
+15. [Fase 11 — Recurrentes](#15-fase-11--recurrentes)
+16. [Pruebas transversales](#16-pruebas-transversales)
+17. [Resumen por fase](#17-resumen-por-fase)
+18. [Registro de resultados](#18-registro-de-resultados)
 
 ---
 
@@ -42,7 +43,7 @@
 - **H** = la fecha de hoy. **H−60** = hace 60 días, etc.
 - Los montos en pesos se muestran sin decimales y con punto de miles (`$ 2.500.000`).
 - Los mensajes de confirmación aparecen como avisos (toasts) arriba en el centro.
-- Marca `[x]` cuando el caso pase. Si falla, anota el ID y repórtalo (sección 3) y regístralo en la sección 17.
+- Marca `[x]` cuando el caso pase. Si falla, anota el ID y repórtalo (sección 3) y regístralo en la sección 18.
 
 ---
 
@@ -330,7 +331,7 @@ Seguridad (contraseña, 2FA, sesiones) está en la Fase 2 (AUTH-15 a 21). Aquí:
 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
-| CFG-01 | [ ] | Abrir `/configuracion`, cambiar entre pestañas y recargar. Abrir `/configuracion?tab=xyz`. | Abre en "Seguridad". Al cambiar de pestaña la URL pasa a `?tab=entidades`, `categorias` o `preferencias` y al recargar se conserva. Con un valor inválido abre "Seguridad". En celular las 4 pestañas se ven en 2 filas. |
+| CFG-01 | [ ] | Abrir `/configuracion`, cambiar entre pestañas y recargar. Abrir `/configuracion?tab=xyz`. | Abre en "Seguridad". Al cambiar de pestaña la URL pasa a `?tab=entidades`, `categorias`, `recurrentes` o `preferencias` y al recargar se conserva. Con un valor inválido abre "Seguridad". En celular las 5 pestañas se ven en 2 filas. |
 | CFG-02 | [ ] | "Entidades" → "Nueva entidad" (nombre y color). Luego otra con el mismo nombre. Editar una (lápiz). | "Entidad creada" / "Ya existe una entidad con ese nombre" / "Entidad actualizada". Cada entidad muestra cuántos productos (cuentas) tiene. |
 | CFG-03 | [ ] | Eliminar una entidad que tiene cuentas. | "Entidad eliminada"; en `/cuentas` esas cuentas pasan al grupo "Sin entidad" (no se borran). |
 | CFG-04 | [ ] | "Categorías": pestañas Gastos / Ingresos. "Nueva categoría" con ícono, color y palabras clave. Luego una con el mismo nombre. | "Categoría creada" y aparece con su ícono; el duplicado: "Ya existe una categoría con ese nombre". Al registrar un movimiento, la nueva aparece en la lista. |
@@ -394,7 +395,27 @@ día 3 del mes anterior (los ejemplos suponen que hoy es día 15 o después; si 
 
 ---
 
-## 15. Pruebas transversales
+## 15. Fase 11 — Recurrentes
+
+`/configuracion?tab=recurrentes`. Ejemplos con la Cuenta 1 (Ahorros Bancolombia).
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| REC-01 | [ ] | Abrir la pestaña "Recurrentes" sin reglas. | "Aún no tienes recurrentes…" y el botón "Nuevo recurrente" (deshabilitado si no hay cuentas de banco, billetera, efectivo o cajitas). |
+| REC-02 | [ ] | "Nuevo recurrente": Gasto, "Arriendo", $ 1.500.000, Ahorros Bancolombia, Mensual, primera fecha = el día 31 de hace 2 meses. | La vista previa dice "Al guardar se crearán 2 movimientos pendientes (desde el …)" y muestra las próximas 3 fechas. Al guardar: "Recurrente creado · 2 movimientos creados"; en Movimientos aparecen 2 gastos "Arriendo" con origen Automático y la cuenta baja $ 3.000.000. |
+| REC-03 | [ ] | Guardar sin nombre; luego con "Hasta" anterior a la próxima fecha. | "Ponle un nombre (ej. Arriendo)" / "La fecha final no puede ser anterior a la próxima fecha". La categoría solo ofrece las del tipo elegido (Gasto o Ingreso). |
+| REC-04 | [ ] | "Poner al día" dos veces seguidas. | Con todo al día: "Todo está al día"; nunca se duplican movimientos. |
+| REC-05 | [ ] | "Pausar" el Arriendo; luego "Reanudar". | En pausa: insignia "En pausa" y sin "Próximas". Al reanudar, la próxima fecha queda desde hoy: no se crean los movimientos del tiempo en que estuvo en pausa. |
+| REC-06 | [ ] | Editar (lápiz) el Arriendo: monto $ 1.600.000. | "Recurrente actualizado"; los movimientos ya creados siguen en $ 1.500.000; los siguientes saldrán por $ 1.600.000. |
+| REC-07 | [ ] | Crear uno Semanal con primera fecha hace 3 semanas y "Hasta" hace 1 semana. Luego editarlo dejando "Hasta" vacío y una próxima fecha futura. | Crea los movimientos hasta la fecha final y queda con la insignia "Terminado" (sin botón Pausar/Reanudar). Al editarlo sin fin vuelve a estar activo. |
+| REC-08 | [ ] | Eliminar un recurrente → confirmar. | "Recurrente eliminado"; los movimientos que ya creó siguen en Movimientos. |
+| REC-09 | [ ] | Archivar la cuenta de un recurrente activo y pulsar "Poner al día". | Aviso "… en pausa porque su cuenta está archivada" e insignia "En pausa · cuenta archivada". |
+| REC-10 | [ ] | Mensual con primera fecha el 31 de un mes próximo. | "Próximas" muestra el 31, el último día de febrero (28/29) o del mes de 30 días, y vuelve al 31. |
+| REC-11 | [ ] | Ingreso "Salario" con frecuencia "Quincenal (cada 14 días)". | Las próximas fechas van cada 14 días (no los días 15 y 30). |
+
+---
+
+## 16. Pruebas transversales
 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
@@ -411,7 +432,7 @@ día 3 del mes anterior (los ejemplos suponen que hoy es día 15 o después; si 
 
 ---
 
-## 16. Resumen por fase
+## 17. Resumen por fase
 
 | Fase | Sección | Casos | Bloqueados | Estado |
 |---|---|---|---|---|
@@ -426,8 +447,9 @@ día 3 del mes anterior (los ejemplos suponen que hoy es día 15 o después; si 
 | 8 — Configuración | 12 | 7 | 0 | ⬜ Pendiente |
 | 9 — Resumen | 13 | 14 | 0 | ⬜ Pendiente |
 | 10 — Tableros | 14 | 20 | 0 | ⬜ Pendiente |
-| Transversales | 15 | 10 | 0 | ⬜ Pendiente |
-| **Total** | | **210** | **0** | **65 pasan** |
+| 11 — Recurrentes | 15 | 11 | 0 | ⬜ Pendiente |
+| Transversales | 16 | 10 | 0 | ⬜ Pendiente |
+| **Total** | | **221** | **0** | **65 pasan** |
 
 
 ### Discrepancias detectadas al escribir este plan (posibles bugs, sin corregir)
@@ -441,7 +463,7 @@ día 3 del mes anterior (los ejemplos suponen que hoy es día 15 o después; si 
 
 ---
 
-## 17. Registro de resultados
+## 18. Registro de resultados
 
 ### Ronda 1 — 2026-12-14 (Mac, escritorio y celular)
 

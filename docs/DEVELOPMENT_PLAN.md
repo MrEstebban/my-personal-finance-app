@@ -891,14 +891,27 @@ pueda ver; 10.2 y 10.3 agregan secciones y 10.4 deja la página final.
   temporales borrados) y prueba de render (5 combinaciones de parámetros → 200).
 - Plan de pruebas: sección "Fase 10 — Tableros" (TAB-01 a 07); ENT-06 retirado.
 
-### Fase 11 — Recurrentes (salario, arriendo, suscripciones)
+### Fase 11 — Recurrentes (salario, arriendo, suscripciones) ✅
 
 | Paso | Descripción | Estado |
 |---|---|---|
 | 11.1 | Dominio de calendario: `nextOccurrence`, `dueOccurrences` (recupera días perdidos), `upcomingDates` | ✅ |
 | 11.2 | Pruebas del dominio (fin de mes, quincenal, fecha fin, tope de recuperación) | ✅ (hecho en 0.5.4) |
 | 11.3 | Servicio: CRUD de reglas + `runDueRecurring(hoy)` idempotente (no duplica por regla/fecha) | ✅ (ver detalle abajo) |
-| 11.4 | UI `RecurringSettingsCard` (crear/editar/pausar/borrar) y pestaña en Configuración | ⬜ |
+| 11.4 | UI `RecurringSettingsCard` (crear/editar/pausar/borrar) y pestaña en Configuración | ✅ (ver detalle abajo) |
+
+**Resultado de 11.4 (2026-12-15).** Pestaña **Recurrentes** en `/configuracion` (`?tab=recurrentes`):
+- `recurring/components/recurring-rule-dialog.tsx`: crear/editar (Gasto/Ingreso, nombre = nota de cada movimiento, monto
+  en la moneda de la cuenta, cuenta, categoría del tipo, frecuencia, primera/próxima fecha, "Hasta" opcional). Vista previa
+  en vivo con el dominio: cuántos movimientos pendientes se crearán al guardar (al editar: "se pondrán al día… sin repetir")
+  y las próximas 3 fechas.
+- `recurring-rules-card.tsx`: lista (activas primero) con insignias En pausa / En pausa · cuenta archivada / Terminado,
+  próximas fechas, cuántos movimientos creó; botones directos (sin menú "⋯"): Editar, Pausar/Reanudar, Eliminar y
+  "Poner al día" (`runMyRecurringAction`, con avisos de creados/pausados/errores).
+- Cuentas permitidas: banco, billetera, efectivo y cajitas activas; categorías activas. Pestañas en celular: 3 columnas.
+- Verificación: tipos, lint, 234 pruebas, build y prueba de render (sin reglas y con una activa y una pausada; datos
+  temporales borrados).
+- Plan de pruebas: sección "Fase 11 — Recurrentes" (REC-01 a 11); CFG-01 ajustado a 5 pestañas.
 
 **Resultado de 11.3 (2026-12-15).** `src/modules/recurring/` (`schemas.ts`, `service.ts`, `queries.ts`, `actions.ts`):
 - Reglas de **ingreso o gasto** (el modelo no tiene contrapartida: no hay transferencias recurrentes) sobre cuentas de

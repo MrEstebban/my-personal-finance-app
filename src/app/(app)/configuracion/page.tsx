@@ -22,6 +22,8 @@ import { listCategories } from "@/modules/categories/service";
 import { CategoriesManager } from "@/modules/categories/components/categories-manager";
 import { listInstitutions } from "@/modules/institutions/service";
 import { InstitutionsManager } from "@/modules/institutions/components/institutions-manager";
+import { listRecurringRules } from "@/modules/recurring/queries";
+import { RecurringRulesCard } from "@/modules/recurring/components/recurring-rules-card";
 import { BASIC_ACCOUNT_TYPES } from "@/modules/transactions/domain/ledger";
 import { SettingsTabs } from "./settings-tabs";
 
@@ -31,6 +33,7 @@ const TABS = [
   { value: "seguridad", label: "Seguridad" },
   { value: "entidades", label: "Entidades" },
   { value: "categorias", label: "Categorías" },
+  { value: "recurrentes", label: "Recurrentes" },
   { value: "preferencias", label: "Preferencias" },
 ];
 
@@ -43,12 +46,21 @@ export default async function SettingsPage({
     ? (tab as string)
     : "seguridad";
 
-  const [security, institutions, categories, accounts] = await Promise.all([
-    getSecurityOverview(user.id, user.username),
-    listInstitutions(user.id),
-    listCategories(user.id, { includeArchived: true }),
-    listAccountOptions(user.id),
-  ]);
+  const [security, institutions, categories, accounts, recurring] =
+    await Promise.all([
+      getSecurityOverview(user.id, user.username),
+      listInstitutions(user.id),
+      listCategories(user.id, { includeArchived: true }),
+      listAccountOptions(user.id),
+      listRecurringRules(user.id),
+    ]);
+  // Los recurrentes caen en bancos, billeteras, efectivo o cajitas (activas: listAccountOptions ya excluye archivadas).
+  const recurringAccounts = accounts.filter(
+    (a) =>
+      (BASIC_ACCOUNT_TYPES as readonly string[]).includes(a.type) ||
+      a.type === "POCKET",
+  );
+  const activeCategories = categories.filter((c) => !c.archived);
   const basicAccounts = accounts.filter((a) =>
     (BASIC_ACCOUNT_TYPES as readonly string[]).includes(a.type),
   );
@@ -150,6 +162,27 @@ export default async function SettingsPage({
             </CardHeader>
             <CardContent>
               <CategoriesManager categories={categories} />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="recurrentes">
+          <Card>
+            <CardHeader>
+              <CardTitle>Recurrentes</CardTitle>
+              <CardDescription>
+                Ingresos y gastos que se repiten (salario, arriendo,
+                suscripciones). Cada día la app crea los movimientos cuya fecha
+                ya llegó; con “Poner al día” lo haces ahora.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <RecurringRulesCard
+                rules={recurring}
+                accounts={recurringAccounts}
+                categories={activeCategories}
+                defaultAccountId={user.defaultAccountId}
+              />
             </CardContent>
           </Card>
         </TabsContent>
