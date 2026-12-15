@@ -939,9 +939,23 @@ pueda ver; 10.2 y 10.3 agregan secciones y 10.4 deja la página final.
 |---|---|---|
 | 12.1 | Parser (montos colombianos, fechas, `#categoría`, `@cuenta`), matching difuso, mensajes, IA opcional con borrador, servicio, bot (comandos `/gasto /ingreso /saldo /resumen /cuentas /categorias /ultimos /deshacer /ayuda /vincular`), webhook verificado | ✅ (IA: validación funcional en 12.4) |
 | 12.2 | Scripts `scripts/telegram-set-webhook.ts` (webhook + comandos, `--delete`) y `scripts/telegram-dev-polling.ts` | ✅ (ver detalle abajo) |
-| 12.3 | `TelegramSettingsCard` (generar código de vinculación, chats vinculados, desvincular) + pestaña en Configuración | ⬜ |
+| 12.3 | `TelegramSettingsCard` (generar código de vinculación, chats vinculados, desvincular) + pestaña en Configuración | ✅ (ver detalle abajo) |
 | 12.4 | Revisar `ai.ts` contra la guía oficial del SDK de Claude (tool use / salida estructurada, modelo por env) | ⬜ |
 | 12.5 | Prueba real con un bot de BotFather en local (`npm run bot:dev`): vincular, `g 25k almuerzo @nequi`, deshacer, cambiar categoría | ⬜ |
+
+**Resultado de 12.3 (2026-12-15).** Pestaña **Telegram** en `/configuracion` (`?tab=telegram`):
+- `telegram/components/telegram-settings-card.tsx`: sin token, pasos para activarlo; con token, "Bot: @…" (enlace t.me),
+  aviso si falta `TELEGRAM_WEBHOOK_SECRET` (necesario solo en producción), "Generar código" (código de un solo uso, cuenta
+  regresiva de 10 min, copiar `/vincular CODIGO`, **"Abrir el bot y vincular"** con `t.me/<bot>?start=CODIGO`, "Ya lo
+  vinculé: actualizar"), chats vinculados con "Desvincular" y ejemplos de uso (verificados contra el parser).
+- `bot.ts`: `/start CODIGO` vincula el chat (enlace directo); con el chat ya vinculado, o sin código, saluda como antes.
+- `queries.ts`: `isTelegramBotConfigured` = hay token (basta para `bot:dev`); nuevo `isTelegramWebhookSecretConfigured`.
+  `getTelegramBotUsername` ahora también guarda en caché los fallos (10 min): sin eso, si Telegram no responde, cada carga
+  de Configuración esperaba hasta 3 s.
+- Verificación: tipos, lint, 238 pruebas, build; prueba sin red del vínculo por `/start CODIGO` (actualización simulada
+  con las llamadas a Telegram interceptadas: vincula, ya vinculado saluda, código usado rechazado, `/start` normal) y
+  prueba de render con token falso (200; 2.ª carga 0,38 s gracias a la caché del fallo).
+- Plan de pruebas: sección "Fase 12 — Telegram" (TG-01 a 12); CFG-01 ajustado a 6 pestañas.
 
 **Resultado de 12.2 (2026-12-15).**
 - `scripts/telegram-set-webhook.ts` (`npm run telegram:set-webhook`): `getMe`, valida el secreto (Telegram solo acepta

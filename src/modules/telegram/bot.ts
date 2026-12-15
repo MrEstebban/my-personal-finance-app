@@ -214,7 +214,16 @@ function buildBot(token: string): Bot<BotContext> {
   });
 
   // 3. Comandos disponibles sin vincular.
-  bot.command("start", (ctx) => ctx.reply(startText(ctx.linked?.displayName ?? null), HTML));
+  // /start CODIGO llega desde el enlace t.me/<bot>?start=CODIGO de Configuración: vincula de una vez.
+  bot.command("start", async (ctx) => {
+    const code = ctx.match.trim();
+    if (code && !ctx.linked) {
+      const { displayName } = await consumeLinkCode(code, chatId(ctx), ctx.from?.username ?? null);
+      await ctx.reply(linkedText(displayName), HTML);
+      return;
+    }
+    await ctx.reply(startText(ctx.linked?.displayName ?? null), HTML);
+  });
 
   bot.command(["ayuda", "help"], (ctx) => ctx.reply(ctx.linked ? HELP_TEXT : startText(null), HTML));
 

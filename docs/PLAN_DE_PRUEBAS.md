@@ -1,6 +1,6 @@
 # Plan de pruebas en el navegador — Mis Finanzas
 
-> Pruebas manuales de todo lo construido en las **Fases 0 a 11** del [plan de desarrollo](DEVELOPMENT_PLAN.md)
+> Pruebas manuales de todo lo construido en las **Fases 0 a 12** del [plan de desarrollo](DEVELOPMENT_PLAN.md)
 > (sección 11). Las etiquetas, mensajes y reglas de este documento se verificaron contra el código el 2026-12-14.
 > Para instalar y arrancar la app, sigue [DEPLOYMENT.md](DEPLOYMENT.md).
 
@@ -21,9 +21,10 @@
 13. [Fase 9 — Resumen](#13-fase-9--resumen)
 14. [Fase 10 — Tableros](#14-fase-10--tableros)
 15. [Fase 11 — Recurrentes](#15-fase-11--recurrentes)
-16. [Pruebas transversales](#16-pruebas-transversales)
-17. [Resumen por fase](#17-resumen-por-fase)
-18. [Registro de resultados](#18-registro-de-resultados)
+16. [Fase 12 — Telegram](#16-fase-12--telegram)
+17. [Pruebas transversales](#17-pruebas-transversales)
+18. [Resumen por fase](#18-resumen-por-fase)
+19. [Registro de resultados](#19-registro-de-resultados)
 
 ---
 
@@ -43,7 +44,7 @@
 - **H** = la fecha de hoy. **H−60** = hace 60 días, etc.
 - Los montos en pesos se muestran sin decimales y con punto de miles (`$ 2.500.000`).
 - Los mensajes de confirmación aparecen como avisos (toasts) arriba en el centro.
-- Marca `[x]` cuando el caso pase. Si falla, anota el ID y repórtalo (sección 3) y regístralo en la sección 18.
+- Marca `[x]` cuando el caso pase. Si falla, anota el ID y repórtalo (sección 3) y regístralo en la sección 19.
 
 ---
 
@@ -331,7 +332,7 @@ Seguridad (contraseña, 2FA, sesiones) está en la Fase 2 (AUTH-15 a 21). Aquí:
 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
-| CFG-01 | [ ] | Abrir `/configuracion`, cambiar entre pestañas y recargar. Abrir `/configuracion?tab=xyz`. | Abre en "Seguridad". Al cambiar de pestaña la URL pasa a `?tab=entidades`, `categorias`, `recurrentes` o `preferencias` y al recargar se conserva. Con un valor inválido abre "Seguridad". En celular las 5 pestañas se ven en 2 filas. |
+| CFG-01 | [ ] | Abrir `/configuracion`, cambiar entre pestañas y recargar. Abrir `/configuracion?tab=xyz`. | Abre en "Seguridad". Al cambiar de pestaña la URL pasa a `?tab=entidades`, `categorias`, `recurrentes`, `telegram` o `preferencias` y al recargar se conserva. Con un valor inválido abre "Seguridad". En celular las 6 pestañas se ven en 2 filas. |
 | CFG-02 | [ ] | "Entidades" → "Nueva entidad" (nombre y color). Luego otra con el mismo nombre. Editar una (lápiz). | "Entidad creada" / "Ya existe una entidad con ese nombre" / "Entidad actualizada". Cada entidad muestra cuántos productos (cuentas) tiene. |
 | CFG-03 | [ ] | Eliminar una entidad que tiene cuentas. | "Entidad eliminada"; en `/cuentas` esas cuentas pasan al grupo "Sin entidad" (no se borran). |
 | CFG-04 | [ ] | "Categorías": pestañas Gastos / Ingresos. "Nueva categoría" con ícono, color y palabras clave. Luego una con el mismo nombre. | "Categoría creada" y aparece con su ícono; el duplicado: "Ya existe una categoría con ese nombre". Al registrar un movimiento, la nueva aparece en la lista. |
@@ -415,7 +416,29 @@ día 3 del mes anterior (los ejemplos suponen que hoy es día 15 o después; si 
 
 ---
 
-## 16. Pruebas transversales
+## 16. Fase 12 — Telegram
+
+Necesitas un bot de pruebas y `npm run bot:dev` corriendo (ver [DEPLOYMENT.md](DEPLOYMENT.md), sección 4.3). Pestaña
+`/configuracion?tab=telegram`.
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| TG-01 | [ ] | Sin `TELEGRAM_BOT_TOKEN` en `.env`, abrir la pestaña "Telegram". | Explica cómo activarlo (BotFather, token, `npm run bot:dev` o `telegram:set-webhook`). |
+| TG-02 | [ ] | Con el token y `npm run bot:dev` corriendo, abrir la pestaña. | "Bot: @tu_bot" con "Abrir en Telegram". Sin `TELEGRAM_WEBHOOK_SECRET` aparece un aviso de que en producción hace falta. "Aún no hay chats vinculados". |
+| TG-03 | [ ] | "Generar código". Esperar a que venza (o revisar la cuenta regresiva). | Código de 8 caracteres en grande, botón para copiar `/vincular CODIGO` y "Vence en 9:59…". Al vencer vuelve el botón "Generar otro código". |
+| TG-04 | [ ] | "Abrir el bot y vincular" → en Telegram, "Iniciar". Luego "Ya lo vinculé: actualizar". | El bot responde "¡Listo, \<tu nombre\>! ✅ Este chat quedó vinculado." con la ayuda. En la app el chat aparece en "Chats vinculados" (@usuario y fecha). |
+| TG-05 | [ ] | En otro chat o tras desvincular: enviar `/vincular CODIGO` a mano; repetir con el mismo código; enviar `/vincular ABC`. | Vincula. Repetido: "Ese código no existe o ya se usó…". Inválido: "Ese código no es válido. Revisa que tenga 8 caracteres." |
+| TG-06 | [ ] | Enviar `g 25k almuerzo`. | Responde con el resumen ($ 25.000, Restaurantes por la palabra "almuerzo", la cuenta predeterminada, hoy) y botones "↩️ Deshacer" y "🏷️ Cambiar categoría". En Movimientos aparece con origen Telegram. |
+| TG-07 | [ ] | `gasto 18.500 uber #transporte @nequi` y `i 1,5M freelance ayer`. | El primero: Transporte en Nequi. El segundo: ingreso de $ 1.500.000 con fecha de ayer. |
+| TG-08 | [ ] | En un movimiento: "Cambiar categoría" → elegir otra; luego "Deshacer". Registrar otro y enviar `/deshacer`. | La categoría cambia en la app; deshacer lo borra (desaparece de Movimientos). |
+| TG-09 | [ ] | `/saldo`, `/resumen`, `/ultimos`, `/cuentas`, `/categorias`, `/ayuda`; abrir el menú "/" del chat. | Cada uno responde con sus datos; el menú lista los comandos con su descripción. Un texto sin monto ("hola"): "No entendí el monto 🤔…". |
+| TG-10 | [ ] | En la app, "Desvincular" el chat → confirmar. Escribir al bot. | "Chat desvinculado"; el bot responde "Este chat no está vinculado 🔒…" y no registra nada. |
+| TG-11 | [ ] | Agregar el bot a un grupo y escribirle. | "Solo funciono en chats privados 🔒." |
+| TG-12 | [ ] | `npm run telegram:set-webhook -- --info` con el bot de pruebas; luego `npm run telegram:set-webhook` con `APP_URL=http://localhost:3000`. | `--info` muestra "Webhook actual: (ninguno…)". Sin HTTPS: "✗ Telegram exige HTTPS…". (El registro real se prueba al publicar, Fase 16.) |
+
+---
+
+## 17. Pruebas transversales
 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
@@ -432,7 +455,7 @@ día 3 del mes anterior (los ejemplos suponen que hoy es día 15 o después; si 
 
 ---
 
-## 17. Resumen por fase
+## 18. Resumen por fase
 
 | Fase | Sección | Casos | Bloqueados | Estado |
 |---|---|---|---|---|
@@ -448,8 +471,9 @@ día 3 del mes anterior (los ejemplos suponen que hoy es día 15 o después; si 
 | 9 — Resumen | 13 | 14 | 0 | ⬜ Pendiente |
 | 10 — Tableros | 14 | 20 | 0 | ⬜ Pendiente |
 | 11 — Recurrentes | 15 | 11 | 0 | ⬜ Pendiente |
-| Transversales | 16 | 10 | 0 | ⬜ Pendiente |
-| **Total** | | **221** | **0** | **65 pasan** |
+| 12 — Telegram | 16 | 12 | 0 | ⬜ Pendiente |
+| Transversales | 17 | 10 | 0 | ⬜ Pendiente |
+| **Total** | | **233** | **0** | **65 pasan** |
 
 
 ### Discrepancias detectadas al escribir este plan (posibles bugs, sin corregir)
@@ -463,7 +487,7 @@ día 3 del mes anterior (los ejemplos suponen que hoy es día 15 o después; si 
 
 ---
 
-## 18. Registro de resultados
+## 19. Registro de resultados
 
 ### Ronda 1 — 2026-12-14 (Mac, escritorio y celular)
 

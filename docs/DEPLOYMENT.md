@@ -191,8 +191,8 @@ Para probar la app paso a paso, sigue el [plan de pruebas](PLAN_DE_PRUEBAS.md).
    ```
 
    Debe decir `✓ @tu_bot escuchando (long polling)`. Escríbele `/start` en Telegram. `Ctrl+C` lo detiene.
-4. Para usarlo con tus cuentas hay que **vincular el chat**: genera un código en *Configuración → Telegram* (llega en el
-   paso 12.3) y envíale `/vincular CODIGO` al bot.
+4. Para usarlo con tus cuentas hay que **vincular el chat**: en la app, *Configuración → Telegram → Generar código* y
+   toca "Abrir el bot y vincular" (o envíale `/vincular CODIGO`). El código sirve una vez y vence en 10 minutos.
 
 Si dice que el bot tiene un webhook registrado, es que ese bot está conectado a una app publicada: usa otro bot de
 pruebas (o `npm run bot:dev -- --force`, que quita el webhook y deja sin bot a esa app hasta volver a registrarlo).

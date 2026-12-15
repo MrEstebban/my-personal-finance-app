@@ -23,6 +23,13 @@ import { CategoriesManager } from "@/modules/categories/components/categories-ma
 import { listInstitutions } from "@/modules/institutions/service";
 import { InstitutionsManager } from "@/modules/institutions/components/institutions-manager";
 import { listRecurringRules } from "@/modules/recurring/queries";
+import {
+  getTelegramBotUsername,
+  isTelegramBotConfigured,
+  isTelegramWebhookSecretConfigured,
+  listTelegramLinks,
+} from "@/modules/telegram/queries";
+import { TelegramSettingsCard } from "@/modules/telegram/components/telegram-settings-card";
 import { RecurringRulesCard } from "@/modules/recurring/components/recurring-rules-card";
 import { BASIC_ACCOUNT_TYPES } from "@/modules/transactions/domain/ledger";
 import { SettingsTabs } from "./settings-tabs";
@@ -34,6 +41,7 @@ const TABS = [
   { value: "entidades", label: "Entidades" },
   { value: "categorias", label: "Categorías" },
   { value: "recurrentes", label: "Recurrentes" },
+  { value: "telegram", label: "Telegram" },
   { value: "preferencias", label: "Preferencias" },
 ];
 
@@ -46,14 +54,23 @@ export default async function SettingsPage({
     ? (tab as string)
     : "seguridad";
 
-  const [security, institutions, categories, accounts, recurring] =
-    await Promise.all([
-      getSecurityOverview(user.id, user.username),
-      listInstitutions(user.id),
-      listCategories(user.id, { includeArchived: true }),
-      listAccountOptions(user.id),
-      listRecurringRules(user.id),
-    ]);
+  const [
+    security,
+    institutions,
+    categories,
+    accounts,
+    recurring,
+    telegramLinks,
+    botUsername,
+  ] = await Promise.all([
+    getSecurityOverview(user.id, user.username),
+    listInstitutions(user.id),
+    listCategories(user.id, { includeArchived: true }),
+    listAccountOptions(user.id),
+    listRecurringRules(user.id),
+    listTelegramLinks(user.id),
+    getTelegramBotUsername(),
+  ]);
   // Los recurrentes caen en bancos, billeteras, efectivo o cajitas (activas: listAccountOptions ya excluye archivadas).
   const recurringAccounts = accounts.filter(
     (a) =>
@@ -182,6 +199,26 @@ export default async function SettingsPage({
                 accounts={recurringAccounts}
                 categories={activeCategories}
                 defaultAccountId={user.defaultAccountId}
+              />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="telegram">
+          <Card>
+            <CardHeader>
+              <CardTitle>Telegram</CardTitle>
+              <CardDescription>
+                Registra ingresos y gastos enviándole un mensaje a tu bot. Solo
+                los chats vinculados pueden usarlo.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <TelegramSettingsCard
+                configured={isTelegramBotConfigured()}
+                webhookSecretConfigured={isTelegramWebhookSecretConfigured()}
+                botUsername={botUsername}
+                links={telegramLinks}
               />
             </CardContent>
           </Card>
