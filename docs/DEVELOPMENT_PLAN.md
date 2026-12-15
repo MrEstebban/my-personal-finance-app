@@ -260,7 +260,7 @@ acción + toasts. Envía los valores crudos y el servidor vuelve a validar/trans
 puras, sin BD, con pruebas). Los componentes cliente solo importan tipos (`import type`) de archivos server-only.
 
 **D-16. Scripts con `tsx --conditions=react-server`** para que los módulos con `import "server-only"`
-se puedan importar fuera de Next. En Vitest, `server-only` se reemplaza por un stub (`vitest.config.ts`).
+se puedan importar fuera de Next. En Vitest, `server-only` se reemplaza por un stub (`vitest.config.mts`).
 
 **D-17. Sistema visual.** Tokens en CSS variables (`src/app/globals.css`) mapeados a la paleta de marca;
 modo claro y oscuro (en oscuro, la superficie de tarjetas es el secundario `#2D2327`). Paleta de **gráficas
@@ -1097,11 +1097,31 @@ glifo del logo de la barra lateral):
 
 | Paso | Descripción | Estado |
 |---|---|---|
-| 15.1 | `npm run build` limpio | ⬜ |
+| 15.1 | `npm run build` limpio | ✅ (ver detalle abajo) |
 | 15.2 | Pruebas de integración de servicios contra BD local (liquidación de CDT, snapshots de fondo, trades) | ⬜ |
 | 15.3 | Playwright: humo (login → registrar gasto → aparece en Movimientos y Resumen) | ⬜ |
 | 15.4 | GitHub Actions: typecheck, lint, test, build | ⬜ |
 | 15.5 | Configuración de Prettier y formateo inicial | ⬜ |
+
+**Resultado de 15.1 (2026-12-15).** Build limpio, sin cambios de código necesarios:
+- `npm run build` en el repo: termina bien y sin advertencias (ni avisos de actualización de Next). `npm run check` desde
+  cero (sin `.next` ni `next-env.d.ts`): todo pasa y sin advertencias.
+- **Copia nueva del repo** (`git clone` en una carpeta temporal, `npm ci`, **sin `.env`**): `npm run build` también pasa;
+  confirma que el build no depende de archivos locales sin versionar (`src/generated/prisma` sale del `postinstall`) ni
+  de la base de datos o las variables de entorno (`env()` solo se valida al usarse). En esa copia, `npm run vercel-build`
+  (lo que corre Vercel: `prisma generate` + `migrate deploy` + build) contra la BD local: 3 migraciones, ninguna
+  pendiente, build OK; y las 253 pruebas y `tsc` pasan.
+- `npm ci` en la red corporativa falla al bajar el motor de Prisma (*self-signed certificate*): es la inspección TLS de
+  la red, no el proyecto; con `NODE_OPTIONS=--use-system-ca` pasa. Documentado en `DEPLOYMENT.md` § 6.
+- `npm ci` avisa *peer dependency* de ESLint: los plugins que trae `eslint-config-next` 16.5.1 (react, import,
+  jsx-a11y) declaran ESLint ≤ 9 y el proyecto usa 10. Se comprobó con un archivo de prueba que sus reglas sí corren
+  (`react/jsx-key`, `react/no-unescaped-entities`, `jsx-a11y/alt-text`, `import/no-anonymous-default-export`,
+  `@next/next/no-img-element`); se deja ESLint 10 y se anota en § 6.
+- **`npm run typecheck` fallaba en una copia nueva** (sin `.next`): `PageProps`/`LayoutProps` son tipos que genera Next y
+  solo existían tras un build o `next dev`. Ahora es `next typegen && tsc --noEmit` (importante para la CI, 15.4).
+- Advertencia de Vite en las pruebas (*ESM syntax in a file loaded as CommonJS*): `vitest.config.ts` → `vitest.config.mts`.
+- Para mantenerlo limpio: `npm run lint` ahora es `eslint --max-warnings 0` (cualquier advertencia falla) y nuevo
+  `npm run check` = typecheck + lint + test + build (base de la CI del paso 15.4).
 
 ### Fase 16 — Despliegue (Vercel + Neon) ⬜
 
