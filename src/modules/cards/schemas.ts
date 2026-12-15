@@ -114,3 +114,43 @@ export const cardChargeInput = z.object({
   note: optionalText(300),
 });
 export type CardChargeInput = z.input<typeof cardChargeInput>;
+
+// ───────────── Extractos y pagos (D-29) ─────────────
+
+const optionalAmount = money
+  .min(0, "El monto no puede ser negativo")
+  .nullish()
+  .transform((v) => v ?? null);
+
+/**
+ * Datos del extracto del banco para un corte: el saldo facturado (si no se escribe, queda el que calculó la app) y
+ * el pago mínimo (la app no lo calcula).
+ */
+export const recordStatementInput = z.object({
+  cardId: z.string(),
+  closingDate: isoDate,
+  statementBalance: optionalAmount,
+  minimumPayment: optionalAmount,
+});
+export type RecordStatementInput = z.input<typeof recordStatementInput>;
+
+export const CARD_PAYMENT_KINDS = ["MINIMUM", "STATEMENT_TOTAL", "FULL_BALANCE", "PARTIAL"] as const;
+
+/**
+ * Pagar la tarjeta. Sin monto, *Pago mínimo* y *Pago total* usan lo que falta del extracto o de la deuda; el
+ * *Abono* siempre lleva monto.
+ */
+export const payCardInput = z
+  .object({
+    cardId: z.string(),
+    kind: z.enum(CARD_PAYMENT_KINDS),
+    amount: positiveMoney.nullish().transform((v) => v ?? null),
+    fromAccountId: requiredId("Elige la cuenta desde la que pagas"),
+    date: isoDate,
+    note: optionalText(300),
+  })
+  .refine((v) => v.kind !== "PARTIAL" || v.amount !== null, {
+    path: ["amount"],
+    message: "Escribe cuánto vas a abonar",
+  });
+export type PayCardInput = z.input<typeof payCardInput>;

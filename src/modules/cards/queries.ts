@@ -75,7 +75,7 @@ type StatementWithPayments = {
   statementBalance: { toString(): string };
   minimumPayment: { toString(): string } | null;
   source: TransactionSource;
-  payments: { transaction: { amount: { toString(): string } } }[];
+  payments: { transaction: { amount: { toString(): string }; counterpartAmount: { toString(): string } | null } }[];
 };
 
 function toStatementRow(s: StatementWithPayments, today: IsoDate): CardStatementRow {
@@ -91,13 +91,21 @@ function toStatementRow(s: StatementWithPayments, today: IsoDate): CardStatement
     minimumPayment,
     source: s.source,
     state: statementState(
-      { statementBalance, minimumPayment, dueDate, payments: s.payments.map((p) => toNumber(p.transaction.amount)) },
+      {
+        statementBalance,
+        minimumPayment,
+        dueDate,
+        payments: s.payments.map((p) => toNumber(p.transaction.counterpartAmount ?? p.transaction.amount)),
+      },
       today,
     ),
   };
 }
 
-const statementInclude = { payments: { select: { transaction: { select: { amount: true } } } } } as const;
+// En un pago entre monedas cuenta lo que llega a la tarjeta.
+const statementInclude = {
+  payments: { select: { transaction: { select: { amount: true, counterpartAmount: true } } } },
+} as const;
 
 /** Tarjetas del usuario (activas primero; crédito antes que débito), con deuda, cupo, ciclo y último extracto. */
 export async function listCards(userId: string, options: { includeArchived?: boolean } = {}): Promise<CardSummary[]> {
@@ -188,5 +196,79 @@ export async function getCardDetail(userId: string, cardId: string): Promise<Car
     cycles: cycles.map((c) => ({ id: c.id, ...toCycleRule(c) })),
     statements: statements.map((s) => toStatementRow(s, today)),
     transactions,
+  };
+}
+
+export type CardsOverview = {
+  /** Tarjetas de crédito activas. */
+  cards: {
+    id: string;
+    name: string;
+    last4: string | null;
+    network: CardNetwork;
+    institution: CardSummary["institution"];
+    debt: number;
+    creditLimit: number | null;
+    available: number | null;
+    usedPct: number | null;
+    /** Corte y fecha límite del periodo abierto. */
+    currentPeriod: StatementPeriod | null;
+    /** Último extracto si le falta algo por pagar. */
+    pendingStatement: CardStatementRow | null;
+  }[];
+  totalDebt: number;
+  /** Suma de los cupos registrados (null si ninguna tarjeta tiene cupo). */
+  totalLimit: number | null;
+  /** El pago más cercano con el mínimo sin cubrir (o el total, si no se conoce el mínimo). */
+  nextPayment: {
+    cardId: string;
+    name: string;
+    dueDate: IsoDate;
+    amount: number;
+    status: StatementState["status"];
+  } | null;
+  overdueCount: number;
+};
+
+/** Contrato para Resumen (paso 18.7): deuda total, cupos, próximo pago y extractos vencidos. */
+export async function getCardsOverview(userId: string): Promise<CardsOverview> {
+  const credit = (await listCards(userId)).filter((c) => c.credit !== null);
+  const cards = credit.map((c) => {
+    const info = c.credit!;
+    const last = info.lastStatement;
+    return {
+      id: c.id,
+      name: c.name,
+      last4: c.last4,
+      network: c.network,
+      institution: c.institution,
+      debt: info.debt,
+      creditLimit: info.creditLimit,
+      available: info.available,
+      usedPct: info.usedPct,
+      currentPeriod: info.currentPeriod,
+      pendingStatement: last && last.state.remaining > 0 ? last : null,
+    };
+  });
+  const limits = cards.map((c) => c.creditLimit).filter((l): l is number => l !== null);
+  const toPay = cards
+    .filter((c) => c.pendingStatement && c.pendingStatement.state.status !== "MINIMUM_COVERED")
+    .map((c) => {
+      const s = c.pendingStatement!;
+      return {
+        cardId: c.id,
+        name: c.name,
+        dueDate: s.dueDate,
+        amount: s.state.minimumRemaining ?? s.state.remaining,
+        status: s.state.status,
+      };
+    })
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  return {
+    cards,
+    totalDebt: round2(cards.reduce((sum, c) => sum + c.debt, 0)),
+    totalLimit: limits.length ? round2(limits.reduce((sum, l) => sum + l, 0)) : null,
+    nextPayment: toPay[0] ?? null,
+    overdueCount: cards.filter((c) => c.pendingStatement?.state.status === "OVERDUE").length,
   };
 }

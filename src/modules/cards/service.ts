@@ -29,7 +29,7 @@ export async function assertOwnedCard(client: Tx | typeof db, userId: string, ca
   return card;
 }
 
-async function assertCreditCard(client: Tx | typeof db, userId: string, cardId: string) {
+export async function assertCreditCard(client: Tx | typeof db, userId: string, cardId: string) {
   const card = await assertOwnedCard(client, userId, cardId);
   if (card.kind !== "CREDIT") throw new UserError("Esta operación es solo para tarjetas de crédito");
   return card;

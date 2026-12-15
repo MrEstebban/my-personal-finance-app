@@ -2,8 +2,16 @@
 
 import { z } from "zod";
 import { authedAction } from "@/lib/action";
-import { cardChargeInput, cardCycleInput, createCardInput, updateCardInput } from "./schemas";
+import {
+  cardChargeInput,
+  cardCycleInput,
+  createCardInput,
+  payCardInput,
+  recordStatementInput,
+  updateCardInput,
+} from "./schemas";
 import * as service from "./service";
+import * as statements from "./statements";
 
 export const createCardAction = authedAction(createCardInput, (input, user) => service.createCard(user.id, input));
 
@@ -27,4 +35,14 @@ export const deleteCardCycleAction = authedAction(
 
 export const recordCardChargeAction = authedAction(cardChargeInput, (input, user) =>
   service.recordCardCharge(user.id, input),
+);
+
+export const recordStatementAction = authedAction(recordStatementInput, (input, user) =>
+  statements.recordStatement(user.id, input),
+);
+
+export const payCardAction = authedAction(payCardInput, (input, user) => statements.payCard(user.id, input));
+
+export const undoCardPaymentAction = authedAction(z.object({ transactionId: z.string() }), ({ transactionId }, user) =>
+  statements.undoCardPayment(user.id, transactionId),
 );

@@ -423,6 +423,7 @@ Funciones que otros módulos (sobre todo Resumen/Tableros) deben consumir. **Man
 | telegram | `listTelegramLinks`, `isTelegramBotConfigured`, `getTelegramBotUsername`, `sendCdtReminders`, `handleWebhookUpdate` | ✅ |
 | dashboard | `getMonthlyCashflow(userId, {end?, count?})` → `{months[{month,income,expense,net,savingsRate}], missingRate}`; `getMonthSummary(userId, month?)` → `{current, previous, missingRate}`; `getExpensesByCategory(userId, month?)` → `{items[{categoryId,name,color,icon,total,pct}], total, missingRate}`; `getNetWorth(userId)` → `{total, assets, byType[], byInstitution[], missingRate, usdRate, cdtAccruedInterest}`; `getNetWorthHistory(userId, {end?, count?})` → `{points[{month,date,total,byType,missingRate}], missingRate}` | ✅ |
 | recurring | `nextOccurrence`, `dueOccurrences`, `upcomingDates`, `planRun` (dominio); `listRecurringRules(userId)`, `runDueRecurring({userId?, today?})` → `{rules, created, skipped, paused, finished, errors}` | ✅ |
+| cards | `listCards(userId, {includeArchived?})`, `getCardDetail(userId, cardId)`; `getCardsOverview(userId)` → `{cards[{id,name,last4,network,institution,debt,creditLimit,available,usedPct,currentPeriod,pendingStatement}], totalDebt, totalLimit, nextPayment{cardId,name,dueDate,amount,status}, overdueCount}`; `closeStatement(userId, cardId, closingDate)` (idempotente, para el cron), `payCard(userId, input, {source?})`, `syncCardPayment(tx, userId, transactionId)` (lo llama `transactions/service`) | ✅ (18.4) |
 
 ---
 
@@ -1321,7 +1322,7 @@ el cron y el bot de Telegram.
 | 18.1 | **Modelo de datos y migración**: `AccountType.CREDIT_CARD`; enums `CardKind` (`CREDIT`, `DEBIT`), `CardNetwork` (`VISA`, `MASTERCARD`, `AMEX`, `OTHER`), `CardPaymentKind` (`MINIMUM`, `STATEMENT_TOTAL`, `FULL_BALANCE`, `PARTIAL`); tablas `Card` (userId, kind, name, network, last4?, institutionId?, accountId: la cuenta `CREDIT_CARD` propia o la cuenta de banco/billetera que debita, creditLimit?, archived), `CardCycle` (cardId, effectiveFrom, closingDay 1–31, dueDay? o dueDaysAfterClosing?), `CardStatement` (cardId, periodStart, closingDate, dueDate, statementBalance, minimumPayment?, source `SYSTEM`/`WEB`), `CardPayment` (transactionId único, statementId?, kind); `Transaction.cardId` (`SetNull`); índices y `onDelete: Cascade` desde `User`. `ledger.ts`: etiqueta y ruta del tipo nuevo (no entra en `BASIC_ACCOUNT_TYPES`). Verificación: `npm run db:migrate`, `prisma validate`, tipos y pruebas existentes | ✅ (ver detalle abajo) |
 | 18.2 | **Dominio puro con pruebas** (`modules/cards/domain/`): fecha de corte de un mes (días 29–31 en meses cortos → último día), ciclo vigente según historial, a qué periodo pertenece una compra, fecha límite (día fijo o N días después del corte, cruce de mes y año), saldo facturado y deuda del periodo en curso, cupo disponible, montos de cada tipo de pago, estado del extracto a partir de los pagos (incluido "vencido" y "mínimo no cubierto") y validaciones (abono > 0 y ≤ deuda; aviso si es menor al mínimo). Meta: ≥ 30 pruebas | ✅ (ver detalle abajo) |
 | 18.3 | **Servicio de tarjetas y ciclos**: crear tarjeta (crédito: crea su cuenta `CREDIT_CARD`, el ciclo inicial y la deuda inicial opcional como saldo de apertura; débito: valida que la cuenta sea banco o billetera), editar, archivar y borrar (solo sin movimientos); **cambiar fechas de corte** con "aplica desde" (recalcula solo el extracto abierto); cargos del banco (intereses y cuota de manejo como `FEE`) y devoluciones. Queries `listCards`, `getCardDetail`. `schemas.ts` + `actions.ts` con `authedAction`. Pruebas de integración (`cards/cards.int.test.ts`) | ✅ |
-| 18.4 | **Extractos y pagos**: `closeStatement` (crea o actualiza el extracto de un periodo con el saldo al corte; idempotente), registrar los datos del extracto del banco (saldo y pago mínimo), **`payCard`** (*Pago mínimo*, *Pago total* del extracto, *Pago total* de la deuda o *Abono*, desde una cuenta y en una fecha → `TRANSFER` + `CardPayment` en una sola transacción de BD), deshacer un pago; una transferencia normal hacia la tarjeta hecha desde Movimientos se toma como abono al extracto abierto. Contrato `getCardsOverview(userId)` para Resumen. Pruebas de integración: compra → corte → mínimo → abono → total; cambio de fecha de corte; tarjeta de débito sin pasivo; nada a medias si algo falla | ⬜ |
+| 18.4 | **Extractos y pagos**: `closeStatement` (crea o actualiza el extracto de un periodo con el saldo al corte; idempotente), registrar los datos del extracto del banco (saldo y pago mínimo), **`payCard`** (*Pago mínimo*, *Pago total* del extracto, *Pago total* de la deuda o *Abono*, desde una cuenta y en una fecha → `TRANSFER` + `CardPayment` en una sola transacción de BD), deshacer un pago; una transferencia normal hacia la tarjeta hecha desde Movimientos se toma como abono al extracto abierto. Contrato `getCardsOverview(userId)` para Resumen. Pruebas de integración: compra → corte → mínimo → abono → total; cambio de fecha de corte; tarjeta de débito sin pasivo; nada a medias si algo falla | ✅ |
 | 18.5 | **Pantalla Tarjetas** (`/tarjetas`, en `NAV_ITEMS` después de Cuentas): tarjetas de crédito con deuda, cupo disponible (barra), próximo corte, fecha límite, pago mínimo y estado (texto + ícono, no solo color); tarjetas de débito con su cuenta y el gasto del mes. Diálogos: *Nueva tarjeta*, *Editar*, *Fechas de corte* (con "aplica desde" y el historial), *Registrar extracto*, **Pagar tarjeta** (opciones *Pago mínimo* / *Pago total* / *Abono* con montos prellenados, cuenta de origen y fecha), *Cargo del banco*. Detalle `/tarjetas/[id]`: extractos con su estado, movimientos del periodo y gráfica de la deuda por mes con "Ver como tabla" | ⬜ |
 | 18.6 | **Integración con lo existente**: formulario *Registrar* con "Pagar con" (cuenta o tarjeta: la de débito usa su cuenta y guarda `cardId`; la de crédito usa su cuenta `CREDIT_CARD`); Movimientos (filtro "Tarjeta", insignia en la fila, columna "Tarjeta" en el CSV); Cuentas (las tarjetas de crédito como deudas, enlazadas a su pantalla); Recurrentes (suscripciones cargadas a una tarjeta de crédito); validaciones del servicio de movimientos para el tipo nuevo; cuadrar saldo de una tarjeta | ⬜ |
 | 18.7 | **Resumen y Tableros**: widget "Tarjetas" en Resumen (deuda total, próximo pago y mínimo, alertas de vencidas); patrimonio con la deuda de tarjetas como pasivo (comprobar total, distribución por tipo y por entidad, e historial); flujo de caja sin doble conteo (verificado con una prueba); Tableros: gasto por tarjeta y mes, intereses y cuotas de manejo pagados, evolución de la deuda; tablas alternativas en cada gráfica nueva | ⬜ |
@@ -1403,6 +1404,34 @@ una columna opcional; no toca datos existentes):
 - `cards/cards.int.test.ts`: **13 pruebas** contra la BD. Detectan errores: sin archivar la cuenta o permitiendo una
   regla el mismo día de un corte cerrado fallan 3 (se restauró).
 - Verificación: `npm run check` (tipos, lint, formato, unitarias, build) y `npm run test:integration` (45 pruebas).
+
+**Resultado de 18.4 (2026-12-15).** Extractos y pagos en `src/modules/cards/statements.ts`:
+- `closeStatement(userId, cardId, closingDate)`: solo en una fecha de corte del historial y ya llegada; saldo
+  facturado = deuda de la cuenta de la tarjeta al corte (incluido ese día; es toda la deuda, también la no pagada del
+  extracto anterior), con periodo y fecha límite del dominio. Idempotente: un extracto automático (`SYSTEM`) se
+  recalcula al cerrarlo de nuevo (compras registradas tarde); uno con datos del banco (`WEB`) no se toca. Para leer el
+  saldo dentro de la transacción de BD se agregó `accountBalanceAsOf(client, accountId, asOf)` en `accounts/queries`.
+- `recordStatement`: datos del extracto del banco (saldo opcional —sin él queda el calculado— y pago mínimo ≤ saldo);
+  lo crea si faltaba y queda `WEB`.
+- `payCard` (*Pago mínimo*, *Pago total del extracto*, *Pago total de la deuda*, *Abono*; desde banco, billetera,
+  efectivo o cajita activos en la moneda de la tarjeta; sin fecha futura) → `TRANSFER` con `cardId` + `CardPayment`
+  en una sola transacción de BD. El extracto que paga es el último corte antes de la fecha del pago (si aún no estaba
+  cerrado, se cierra ahí mismo); el pago se enlaza mientras a ese extracto le falte algo, si no queda para el periodo
+  abierto. Sin monto, mínimo y totales usan lo que falta (`paymentOptions`); errores claros si no hay extracto, no hay
+  mínimo registrado, el mínimo ya está cubierto o el extracto ya está pagado; devuelve el aviso de `checkPayment` si un
+  abono queda por debajo del mínimo. `undoCardPayment` borra la transferencia y su enlace.
+- **Transferencias desde Movimientos** (y bot y recurrentes): `createTransaction`/`updateTransaction` llaman
+  `syncCardPayment` en la misma transacción: una transferencia hacia una tarjeta de crédito es un *Abono* enlazado con
+  la misma regla (con su `cardId`); si se edita para otro destino, pierde el enlace. Un avance (desde la tarjeta) no es
+  pago. En pagos entre monedas el extracto cuenta lo que llega a la tarjeta.
+- Contrato `getCardsOverview(userId)` (sección 10) para Resumen. Acciones `recordStatementAction`, `payCardAction`,
+  `undoCardPaymentAction`.
+- `cards/statements.int.test.ts`: **10 pruebas** (compra → corte → mínimo → abono → total del extracto → total de la
+  deuda → deshacer; recalcular y datos del banco; nada a medias —ni el extracto que el pago habría cerrado—; cambio de
+  fecha de corte; débito sin pasivo; resumen). Detectan errores: enlazando pagos a extractos ya pagados o sin
+  sincronizar al editar fallan 5 (se restauró).
+- Pendiente para 18.9: el cron cierra los cortes que falten; mientras, se cierran al pagar o al registrar el extracto.
+- Verificación: `npm run check` (316 unitarias, build), `npm run test:integration` (55) y `npm run test:e2e`.
 
 *Aceptación de la fase:* se puede crear una tarjeta de crédito y una de débito, registrar compras con cada una (web y
 Telegram), cambiar las fechas de corte, ver el extracto del periodo y pagar con mínimo, total o abono; la deuda aparece

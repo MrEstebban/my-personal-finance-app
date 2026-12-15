@@ -4,6 +4,7 @@ import { db, type Tx } from "@/lib/db";
 import { UserError } from "@/lib/action-result";
 import { toDbDate } from "@/lib/dates";
 import { assertOwnedAccount } from "@/modules/accounts/service";
+import { syncCardPayment } from "@/modules/cards/statements";
 import type { TransactionData } from "./schemas";
 
 /**
@@ -66,6 +67,8 @@ export async function createTransaction(
         recurringRuleId: meta.recurringRuleId,
       },
     });
+    // Una transferencia hacia una tarjeta de crédito es un abono a su extracto.
+    await syncCardPayment(tx, userId, created.id);
     return { id: created.id };
   });
 }
@@ -82,6 +85,7 @@ export async function updateTransaction(userId: string, id: string, input: Trans
       where: { id },
       data: toData(input, counterpartAmount),
     });
+    await syncCardPayment(tx, userId, id);
   });
 }
 

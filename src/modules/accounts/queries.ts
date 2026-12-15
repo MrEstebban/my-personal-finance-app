@@ -1,7 +1,7 @@
 import "server-only";
 import { Prisma } from "@/generated/prisma/client";
 import type { AccountType, Currency } from "@/generated/prisma/enums";
-import { db } from "@/lib/db";
+import { db, type Tx } from "@/lib/db";
 import { fromDbDate, todayIso, toDbDate, type IsoDate, type MonthKey } from "@/lib/dates";
 import { round2, toNumber } from "@/lib/money";
 import { SQL_ACCOUNT_DELTA } from "@/modules/transactions/domain/ledger";
@@ -39,6 +39,29 @@ export async function ledgerDeltas(userId: string, asOf: IsoDate = todayIso()): 
     ) m
     GROUP BY account_id`;
   return new Map(rows.map((r) => [r.accountId, r.delta]));
+}
+
+/**
+ * Saldo de una cuenta hasta `asOf` (incluido), con la misma regla que `ledgerDeltas`. Recibe el cliente de una
+ * transacción de BD para ver lo que ya se escribió en ella.
+ */
+export async function accountBalanceAsOf(client: Tx | typeof db, accountId: string, asOf: IsoDate): Promise<number> {
+  const account = await client.account.findUniqueOrThrow({
+    where: { id: accountId },
+    select: { openingBalance: true, openingDate: true },
+  });
+  const [{ delta }] = await client.$queryRaw<{ delta: number | null }[]>`
+    SELECT SUM(delta)::float8 AS delta FROM (
+      SELECT ${Prisma.raw(SQL_ACCOUNT_DELTA)} AS delta
+      FROM "Transaction" t
+      WHERE t."accountId" = ${accountId} AND t.date <= ${toDbDate(asOf)}::date
+      UNION ALL
+      SELECT COALESCE(t."counterpartAmount", t.amount)
+      FROM "Transaction" t
+      WHERE t."counterpartAccountId" = ${accountId} AND t.date <= ${toDbDate(asOf)}::date
+    ) m`;
+  const opening = fromDbDate(account.openingDate) <= asOf ? toNumber(account.openingBalance) : 0;
+  return round2(opening + (delta ?? 0));
 }
 
 /** Movimiento neto por cuenta y por mes (para reconstruir saldos históricos). */
