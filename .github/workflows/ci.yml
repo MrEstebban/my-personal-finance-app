@@ -1,5 +1,5 @@
 # CI: corre en cada push a main y en cada pull request (también a mano desde la pestaña Actions).
-#  - calidad: tipos, lint, pruebas unitarias y build (lo mismo que `npm run check`; no necesita BD).
+#  - calidad: tipos, lint, formato, pruebas unitarias y build (lo mismo que `npm run check`; no necesita BD).
 #  - base-de-datos: migraciones sobre un Postgres vacío, pruebas de integración y la prueba de humo E2E.
 # Los secretos de este archivo son de usar y tirar: solo existen dentro de la corrida.
 name: CI
@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   calidad:
-    name: Tipos, lint, pruebas y build
+    name: Tipos, lint, formato, pruebas y build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -34,6 +34,8 @@ jobs:
         run: npm run typecheck
       - name: Lint (sin advertencias)
         run: npm run lint
+      - name: Formato (Prettier)
+        run: npm run format:check
       - name: Pruebas unitarias
         run: npm test
       - name: Build

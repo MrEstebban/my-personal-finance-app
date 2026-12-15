@@ -1101,7 +1101,24 @@ glifo del logo de la barra lateral):
 | 15.2 | Pruebas de integración de servicios contra BD local (liquidación de CDT, snapshots de fondo, trades) | ✅ (ver detalle abajo) |
 | 15.3 | Playwright: humo (login → registrar gasto → aparece en Movimientos y Resumen) | ✅ (ver detalle abajo) |
 | 15.4 | GitHub Actions: typecheck, lint, test, build | ✅ (ver detalle abajo) |
-| 15.5 | Configuración de Prettier y formateo inicial | ⬜ |
+| 15.5 | Configuración de Prettier y formateo inicial | ✅ (ver detalle abajo) |
+
+**Resultado de 15.5 (2026-12-15).** Prettier configurado y todo el código formateado:
+- `.prettierrc.json`: `printWidth` **120** (se midió el cambio con 80, 100 y 120: con 120 cambian menos archivos, 161 frente
+  a 201 y 223, porque es el ancho con el que ya estaba escrita la mayoría), comillas dobles y punto y coma (los valores
+  por defecto) y `prettier-plugin-tailwindcss` (ya estaba instalado pero sin activar) con `globals.css` y ordenando
+  también las clases dentro de `cn()` y `cva()`.
+- `.prettierignore`: `docs/` (Markdown escrito a mano; Prettier realinearía cada tabla del plan de pruebas que se marca a
+  mano), `AGENTS.md` (lo regenera `next dev`) y `package-lock.json`; lo de `.gitignore` ya se ignora solo.
+- **Dos commits**: `f3362e5` solo con el formateo (183 archivos, sin cambios de lógica) y este con la configuración de uso.
+  `.git-blame-ignore-revs` lista el primero para que `git blame` (y GitHub) muestre quién escribió cada línea y no el
+  formateo; en local: `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
+- Riesgo revisado: el plugin reordena clases, y dentro de `cn()` la última de dos clases en conflicto gana. Se comparó
+  con `cn` el resultado de las **1.094 cadenas de clases** antes y después: idéntico (la comparación sí detecta un caso
+  como `px-2 px-4` → `px-4 px-2`).
+- Uso: `npm run format` / `npm run format:check`; `npm run check` y la CI (trabajo de calidad) ahora también fallan si
+  algo no está formateado.
+- Verificación: `npm run check` desde cero (tipos, lint, formato, 253 pruebas, build), 22 de integración y la E2E pasan.
 
 **Resultado de 15.4 (2026-12-15).** `.github/workflows/ci.yml` (push a `main`, pull requests y manual; cancela corridas
 viejas de la misma rama; permisos de solo lectura; acciones `checkout`/`setup-node`/`upload-artifact` @v7, Node 24 con
