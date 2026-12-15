@@ -473,6 +473,8 @@ Con `npm run dev` corriendo. En otra terminal: `source .env` (carga `CRON_SECRET
 | TRV-14 | [ ] | Con sesión, abrir `/esto-no-existe`, `/cajitas/abc` y `/fondos/abc`. | "No encontramos esta página" con la barra lateral visible y el botón "Ir al resumen". |
 | TRV-15 | [ ] | Navegar entre secciones con la red lenta (DevTools → Network → "Slow 4G"). | Mientras carga se ve el esqueleto gris en el contenido (la barra lateral no desaparece). |
 | TRV-16 | [ ] | Con la app abierta, detener la base (Ctrl+C en la terminal de `npm run db:dev`) y entrar a otra sección. Volver a levantarla y tocar "Reintentar". | "Algo salió mal" en español con "Reintentar", "Ir al resumen" y un "Código del error"; no aparecen detalles técnicos. Con la base arriba, "Reintentar" carga la página. |
+| TRV-17 | [ ] | Mirar la pestaña del navegador (login y app) y abrir `/manifest.webmanifest`. En Chrome: DevTools → Application → Manifest. | Ícono morado con la billetera blanca (no el triángulo de Next). El manifest muestra "Mis Finanzas", inicio `/resumen`, íconos 192/512 y maskable sin errores ni advertencias. |
+| TRV-18 | [ ] | **Al publicar (Fase 16):** instalar en el celular (iPhone: Compartir → Agregar a inicio; Android: ⋮ → Instalar app) y abrirla. | Ícono de la marca en la pantalla de inicio (en Android, recortado sin cortar la billetera); abre en Resumen a pantalla completa, sin barra del navegador. |
 
 ---
 
@@ -494,8 +496,8 @@ Con `npm run dev` corriendo. En otra terminal: `source .env` (carga `CRON_SECRET
 | 11 — Recurrentes | 15 | 11 | 0 | ⬜ Pendiente |
 | 12 — Telegram | 16 | 12 | 0 | ⬜ Pendiente |
 | 13 — Cron diario | 17 | 4 | 0 | ⬜ Pendiente |
-| Transversales | 18 | 16 | 0 | ⬜ Pendiente |
-| **Total** | | **243** | **0** | **65 pasan** |
+| Transversales | 18 | 18 | 0 | ⬜ Pendiente |
+| **Total** | | **245** | **0** | **65 pasan** |
 
 
 ### Discrepancias detectadas al escribir este plan (posibles bugs, sin corregir)

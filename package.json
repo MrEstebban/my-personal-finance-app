@@ -19,7 +19,8 @@
     "db:studio": "prisma studio",
     "user:create": "tsx --conditions=react-server scripts/create-user.ts",
     "bot:dev": "tsx --conditions=react-server scripts/telegram-dev-polling.ts",
-    "telegram:set-webhook": "tsx --conditions=react-server scripts/telegram-set-webhook.ts"
+    "telegram:set-webhook": "tsx --conditions=react-server scripts/telegram-set-webhook.ts",
+    "icons:favicon": "tsx scripts/generate-favicon.tsx"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

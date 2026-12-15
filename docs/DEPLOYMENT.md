@@ -228,6 +228,7 @@ JSON con lo que hizo en cada tarea. Sin el encabezado correcto responde 401; sin
 | `npm run bot:dev` | Bot de Telegram en local por long polling (sección 4.3) |
 | `npm run telegram:set-webhook -- [--info | --delete | --url … | --drop-pending]` | Registra, consulta o quita el webhook del bot (producción) |
 | `curl -H "Authorization: Bearer $CRON_SECRET" localhost:3000/api/cron/daily` | Corre el cron diario a mano (sección 4.4) |
+| `npm run icons:favicon` | Regenera `src/app/favicon.ico` si cambia el ícono de la marca |
 
 Después de un `git pull`: `npm install` (si cambió `package.json`) → `npm run db:deploy` → `npm run dev`.
 
@@ -282,5 +283,8 @@ Después de un `git pull`: `npm install` (si cambió `package.json`) → `npm ru
      un 401 es secreto distinto, un 500 es que alguna tarea falló y el log dice cuál). Ahí también se puede desactivar.
    - Para probarlo sin esperar: `curl -H "Authorization: Bearer <CRON_SECRET de Vercel>" https://<tu-proyecto>.vercel.app/api/cron/daily`.
      Repetirlo no duplica nada (ni movimientos recurrentes ni recordatorios).
+10. **Instalar en el celular** (PWA): abre la URL de producción y, en **iPhone** (Safari): *Compartir → Agregar a
+    inicio*; en **Android** (Chrome): menú ⋮ → *Instalar app*. Se abre como app, sin la barra del navegador, en
+    Resumen. Necesita HTTPS, por eso no se puede instalar desde `http://<ip-de-tu-mac>:3000`.
 
 Neon guarda historial para restaurar la base (*point-in-time restore*) según tu plan.

@@ -1031,9 +1031,27 @@ contra la documentación actual de Vercel:
 | Paso | Descripción | Estado |
 |---|---|---|
 | 14.1 | `loading.tsx`, `error.tsx` y `not-found.tsx` en la zona privada | ✅ (ver detalle abajo) |
-| 14.2 | Manifest PWA (`app/manifest.ts`), íconos con la marca, `apple-icon` | ⬜ |
+| 14.2 | Manifest PWA (`app/manifest.ts`), íconos con la marca, `apple-icon` | ✅ (ver detalle abajo) |
 | 14.3 | Revisión responsive en celular de todas las pantallas y en modo oscuro | ⬜ |
 | 14.4 | Accesibilidad: foco, etiquetas, contraste; tabla alternativa en gráficas clave | ✅ (ver detalle abajo) |
+
+**Resultado de 14.2 (2026-12-15).** PWA instalable con los íconos de la marca (billetera blanca sobre `#8847BA`, el mismo
+glifo del logo de la barra lateral):
+- `components/brand/brand-icon.tsx`: un solo dibujo para todos los íconos (`ImageResponse` de `next/og`, sin archivos de
+  imagen que mantener).
+- `app/icon.tsx` (`generateImageMetadata`: 32, 192 y 512 px, esquinas redondeadas), `app/apple-icon.tsx` (180 px,
+  cuadrado: iOS redondea solo) y `app/icons/maskable/route.tsx` (512 px a sangre, billetera dentro de la zona segura del
+  80 %; aparte para que el navegador no lo tome como favicon). Todos se generan en el build (estáticos).
+- `app/favicon.ico`: era el logo por defecto de Next; ahora es la marca (16/32/48 px), generado con
+  `npm run icons:favicon` (`scripts/generate-favicon.tsx`: PNG dentro de un contenedor ICO). Solo se vuelve a correr si
+  cambia el ícono.
+- `app/manifest.ts`: "Mis Finanzas" / "Finanzas", `lang` es-CO, inicia en `/resumen`, `display: standalone`, colores
+  del fondo claro, íconos `any` + `maskable` y atajos a Movimientos y Cajitas. **Sin service worker** a propósito (no
+  hace falta para instalar y no se guardan datos financieros sin conexión). El proxy ya dejaba públicos el manifest y
+  `/icon…`; la CSP (`'self'`) los permite.
+- Verificación: tipos, lint, build; con `next start` y sin sesión: manifest 200 (`application/manifest+json`), los 6
+  íconos 200 `image/png`/`image/x-icon`, y el `<head>` incluye `manifest`, 4 `icon` y `apple-touch-icon`; revisados a
+  ojo 32, 512 y maskable. La instalación real necesita HTTPS: se prueba en el celular al publicar (Fase 16).
 
 **Resultado de 14.1 (2026-12-15).** Estados de carga, error y 404 (según la guía de Next 16: `error.tsx` recibe
 `retry()` y `error: unknown`):
