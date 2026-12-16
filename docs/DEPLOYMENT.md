@@ -225,7 +225,7 @@ JSON con lo que hizo en cada tarea. Sin el encabezado correcto responde 401; sin
 | `npm run user:create -- …` | Crear usuario / `--reset-password` / `--disable-2fa` |
 | `npm run typecheck` · `npm run lint` · `npm test` | Calidad (tipos, lint sin advertencias, pruebas unitarias) |
 | `npm run test:integration` | Pruebas de integración contra la base local (necesita `npm run db:dev`): CDTs, fondos e inversiones. Crean un usuario temporal y lo borran; se niegan a correr contra una base que no sea local |
-| `npm run test:e2e` | Prueba de humo en el navegador (Playwright): compila, levanta la app en el puerto 3210, inicia sesión con un usuario temporal, registra un gasto y revisa Movimientos, Resumen y Cuentas. La primera vez: `npx playwright install chromium`. Necesita `npm run db:dev` |
+| `npm run test:e2e` | Prueba de humo en el navegador (Playwright): compila, levanta la app en el puerto 3210, inicia sesión con un usuario temporal, registra un gasto y revisa Movimientos, Resumen y Cuentas; y crea una tarjeta de crédito, compra con ella, registra el extracto y paga el mínimo (`e2e/cards.spec.ts`). La primera vez: `npx playwright install chromium`. Necesita `npm run db:dev` |
 | `npm run format` · `npm run format:check` | Formatea todo el código con Prettier / solo revisa que esté formateado. Recomendado: extensión *Prettier* en VS Code con *Format on Save* (usa `.prettierrc.json`) |
 | `npm run check` | Tipos, lint, formato, pruebas y `npm run build`, en orden (lo mismo que revisa la CI). Antes de hacer push |
 | `npm run build` | Build de producción (lo mismo que hará Vercel) |

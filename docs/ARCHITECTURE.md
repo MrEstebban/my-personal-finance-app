@@ -127,7 +127,7 @@ esquema, la llamada a la acción y los avisos (*toasts*).
 prisma/                  schema.prisma (comentado) y migrations/
 prisma.config.ts         Prisma 7: URL y shadow DB desde .env
 scripts/                 create-user, telegram-set-webhook, telegram-dev-polling, generate-favicon, e2e-user
-e2e/                     Playwright: global-setup (usuario temporal) y smoke.spec.ts
+e2e/                     Playwright: global-setup (usuario temporal), smoke.spec.ts y cards.spec.ts
 .github/workflows/       ci.yml (calidad + integración/E2E sobre Postgres)
 vercel.json              cron diario
 src/
@@ -473,9 +473,9 @@ Resumen (detalle en D-12 y D-26 del plan; en la Fase 17 tendrá su propio docume
 
 ```mermaid
 flowchart BT
-  unit["Unitarias (Vitest) · 253<br/>dominio, parser del bot, formatos, esquemas<br/>npm test — sin BD"]
-  int["Integración (Vitest) · 22<br/>servicios reales contra Postgres: CDTs, fondos, inversiones<br/>npm run test:integration"]
-  e2e["Humo E2E (Playwright) · 1<br/>login → registrar gasto → Movimientos, Resumen, Cuentas<br/>npm run test:e2e"]
+  unit["Unitarias (Vitest) · 360<br/>dominio, parser del bot, formatos, esquemas<br/>npm test — sin BD"]
+  int["Integración (Vitest) · 74<br/>servicios reales contra Postgres: CDTs, fondos, inversiones, tarjetas, bot, cron<br/>npm run test:integration"]
+  e2e["Humo E2E (Playwright) · 2<br/>login → registrar gasto → Movimientos, Resumen, Cuentas;<br/>tarjeta → gasto → extracto → pago mínimo<br/>npm run test:e2e"]
   unit --> int --> e2e
 ```
 

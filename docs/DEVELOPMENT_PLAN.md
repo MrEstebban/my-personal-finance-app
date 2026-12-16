@@ -1328,7 +1328,7 @@ el cron y el bot de Telegram.
 | 18.7 | **Resumen y Tableros**: widget "Tarjetas" en Resumen (deuda total, próximo pago y mínimo, alertas de vencidas); patrimonio con la deuda de tarjetas como pasivo (comprobar total, distribución por tipo y por entidad, e historial); flujo de caja sin doble conteo (verificado con una prueba); Tableros: gasto por tarjeta y mes, intereses y cuotas de manejo pagados, evolución de la deuda; tablas alternativas en cada gráfica nueva | ✅ |
 | 18.8 | **Telegram**: `@tarjeta` por nombre, últimos 4 dígitos (`@4321`) o franquicia (`@visa`) en la coincidencia difusa (la de débito registra en su cuenta con `cardId`; `CREDIT_CARD` entra en las cuentas del chat); comando `/tarjetas` (deuda, cupo, corte, fecha límite, mínimo y estado); **pagar desde el chat** (`pago tarjeta visa minimo` / `total` / `200k` + `@cuenta de origen`) siempre como borrador con botones de confirmación, y "↩️ Deshacer"; tarjetas en el contexto de la IA; `BOT_COMMANDS`, `HELP_TEXT` y pruebas del parser y los mensajes | ✅ |
 | 18.9 | **Cron y recordatorios**: en `runDailyJobs`, cerrar los extractos cuyo corte ya pasó (idempotente y recupera cortes perdidos); recordatorio por Telegram N días antes de la fecha límite (por defecto 3, configurable en Preferencias) y el mismo día, y aviso de pago vencido o mínimo no cubierto; marcado por extracto antes de enviar (como `lastCdtReminderOn`) para no duplicar; pruebas | ✅ |
-| 18.10 | **Pruebas E2E y plan de pruebas**: nueva prueba de humo (crear tarjeta de crédito → gasto con la tarjeta → pago mínimo → ver deuda en Tarjetas y Resumen); `docs/PLAN_DE_PRUEBAS.md`: sección "Fase 18 — Tarjetas" (TAR-01…: crear, fechas de corte, registrar con tarjeta, extracto, los tres pagos, deshacer, Telegram, recordatorios, Resumen/Tableros, celular y modo oscuro) y tabla resumen recalculada | ⬜ |
+| 18.10 | **Pruebas E2E y plan de pruebas**: nueva prueba de humo (crear tarjeta de crédito → gasto con la tarjeta → pago mínimo → ver deuda en Tarjetas y Resumen); `docs/PLAN_DE_PRUEBAS.md`: sección "Fase 18 — Tarjetas" (TAR-01…: crear, fechas de corte, registrar con tarjeta, extracto, los tres pagos, deshacer, Telegram, recordatorios, Resumen/Tableros, celular y modo oscuro) y tabla resumen recalculada | ✅ |
 | 18.11 | **Documentación técnica**: `DATA_MODEL.md` (tablas, enums, campos, reglas de integridad y migración nuevas), `ARCHITECTURE.md` (módulo `cards` en la tabla y el grafo de dependencias, ER de §7.2, cron de §6.5), `FINANCIAL_CALCULATIONS.md` (ciclo de facturación, extracto, cupo, los tres tipos de pago y estados, con ejemplos calculados con las funciones reales), `SECURITY.md` (qué datos de tarjeta se guardan y cuáles nunca; montos en los recordatorios de Telegram), `DESIGN_SYSTEM.md` (estados de pago, cómo se muestra una deuda, gráficas nuevas), `DEPLOYMENT.md` (migración nueva y `db:deploy`), y este plan (secciones 3, 6, 8, 9 y 10: contratos de `cards`) | ⬜ |
 | 18.12 | **Documentación de usuario**: `USER_GUIDE.md` (pantalla Tarjetas, registrar con tarjeta, fechas de corte, registrar extracto, pagar con mínimo/total/abono, glosario: fecha de corte, fecha límite, pago mínimo, cupo, avance, cuota de manejo; preguntas frecuentes como "¿por qué pagar la tarjeta no es un gasto?"), `TELEGRAM_BOT.md` (`@tarjeta`, `/tarjetas`, pagos con confirmación, recordatorios, con ejemplos pasados por el parser real) y `README.md` (funcionalidades). Comprobar enlaces y anclas de todos los documentos | ⬜ |
 | 18.13 | *(Opcional, decidir después de usar 18.1–18.12)* **Compras diferidas a cuotas**: número de cuotas y tasa por compra, tabla de amortización, cuota del mes dentro del extracto e intereses causados; si no se hace, pasa al backlog | ⬜ |
@@ -1568,6 +1568,28 @@ una columna opcional; no toca datos existentes):
   detectaba la falta de marca condicional.
 - No se probó contra Telegram real (bloqueado en esta red) ni la pantalla de Preferencias en el navegador.
 - Verificación: `npm run check` (360 unitarias, build), `npm run test:integration` (74) y `npm run test:e2e`.
+
+**Resultado de 18.10 (2026-12-16).** Pruebas E2E y plan de pruebas de tarjetas:
+- **`e2e/cards.spec.ts`** (por pasos): entrar → crear una tarjeta de crédito ("registrada desde" hace dos meses, corte
+  el 28, así siempre hay un corte ya pasado) → gasto con la tarjeta en "Pagar con" (fecha del mes anterior) →
+  "Registrar extracto" con el mínimo → "Pagar tarjeta" con *Pago mínimo* desde "Nómina E2E" → la tarjeta dice
+  "Debes $ 270.000" y "Mínimo cubierto" → Resumen: widget "Tarjetas" y "deudas" en el patrimonio → Movimientos: el
+  pago es una transferencia con la insignia de la tarjeta.
+- Comparte el usuario con la prueba de humo general sin afectarla: la compra va en el mes anterior (no cambia "Gastos
+  del mes") y el pago sale de una segunda cuenta, "Nómina E2E", que ahora crea `scripts/e2e-user.ts` (no cambia el
+  saldo de "Ahorros E2E"). Las dos pasan en cualquier orden (la de tarjetas corre primero).
+- La prueba detecta errores: si el pago no se enlaza al extracto falla en "Mínimo cubierto" (se restauró).
+- **`docs/PLAN_DE_PRUEBAS.md`**: sección **18. Fase 18 — Tarjetas** con 36 casos (TAR-01 a TAR-36: pantalla y
+  detalle, fechas de corte, archivar/eliminar, "Pagar con", Movimientos y CSV, transferencias como abono, Cuentas,
+  recurrentes, extracto estimado y del banco, los tres pagos, abono bajo el mínimo, deshacer, cargos del banco,
+  cuadrar deuda, Resumen, flujo de caja sin doble conteo, Tableros, Telegram, cron y recordatorios, celular, modo
+  oscuro y datos que nunca se piden), verificados contra el código. Se renumeraron las secciones siguientes (19 a 21)
+  y el índice (sin anclas rotas), se actualizaron BASE-01 (menú con Tarjetas), REG-02 ("Pagar con"), MOV-22 (columna
+  Tarjeta) y TG-09 (texto del bot), y la tabla resumen: **283 casos** (65 pasan); en la fila de la Fase 18 se pide
+  repetir BASE-01, REG-02 y MOV-22.
+- `ARCHITECTURE.md` (estructura y diagrama de pruebas: 360 unitarias, 74 de integración, 2 E2E) y `DEPLOYMENT.md`
+  (`test:e2e`) mencionan la prueba nueva.
+- Verificación: `npm run check` (360 unitarias, build), `npm run test:integration` (74) y `npm run test:e2e` (2).
 
 *Aceptación de la fase:* se puede crear una tarjeta de crédito y una de débito, registrar compras con cada una (web y
 Telegram), cambiar las fechas de corte, ver el extracto del periodo y pagar con mínimo, total o abono; la deuda aparece

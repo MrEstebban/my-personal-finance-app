@@ -32,6 +32,10 @@ async function main() {
         const account = await tx.account.create({
           data: { userId: created.id, type: "BANK", name: "Ahorros E2E", openingBalance: 1_000_000 },
         });
+        // Segunda cuenta: la prueba de tarjetas paga desde aquí sin cambiar el saldo que revisa la de humo.
+        await tx.account.create({
+          data: { userId: created.id, type: "BANK", name: "Nómina E2E", openingBalance: 2_000_000 },
+        });
         return tx.user.update({ where: { id: created.id }, data: { defaultAccountId: account.id } });
       });
       process.stdout.write(JSON.stringify({ username, password, displayName: user.displayName }));

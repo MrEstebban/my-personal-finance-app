@@ -1,7 +1,8 @@
 # Plan de pruebas en el navegador — Mis Finanzas
 
-> Pruebas manuales de todo lo construido en las **Fases 0 a 13** del [plan de desarrollo](DEVELOPMENT_PLAN.md)
-> (sección 11). Las etiquetas, mensajes y reglas de este documento se verificaron contra el código el 2026-12-14.
+> Pruebas manuales de todo lo construido en las **Fases 0 a 13 y 18 (tarjetas)** del [plan de desarrollo](DEVELOPMENT_PLAN.md)
+> (sección 11). Las etiquetas, mensajes y reglas de este documento se verificaron contra el código el 2026-12-14
+> (la sección 18, de tarjetas, el 2026-12-16).
 > Para instalar y arrancar la app, sigue [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Índice
@@ -23,9 +24,10 @@
 15. [Fase 11 — Recurrentes](#15-fase-11--recurrentes)
 16. [Fase 12 — Telegram](#16-fase-12--telegram)
 17. [Fase 13 — Cron diario](#17-fase-13--cron-diario)
-18. [Pruebas transversales](#18-pruebas-transversales)
-19. [Resumen por fase](#19-resumen-por-fase)
-20. [Registro de resultados](#20-registro-de-resultados)
+18. [Fase 18 — Tarjetas](#18-fase-18--tarjetas)
+19. [Pruebas transversales](#19-pruebas-transversales)
+20. [Resumen por fase](#20-resumen-por-fase)
+21. [Registro de resultados](#21-registro-de-resultados)
 
 ---
 
@@ -107,7 +109,7 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
-| BASE-01 | [x] | Escritorio (≥ 1024 px): mirar la barra lateral. | Barra oscura con "Mis Finanzas" y: Resumen, Movimientos, Cuentas, Cajitas, CDTs, Fondos, Inversiones, Tableros, Configuración. La sección actual aparece resaltada. Abajo: "Modo oscuro" y "Cerrar sesión". |
+| BASE-01 | [x] | Escritorio (≥ 1024 px): mirar la barra lateral. | Barra oscura con "Mis Finanzas" y: Resumen, Movimientos, Cuentas, Tarjetas (desde la Fase 18), Cajitas, CDTs, Fondos, Inversiones, Tableros, Configuración. La sección actual aparece resaltada. Abajo: "Modo oscuro" y "Cerrar sesión". |
 | BASE-02 | [x] | Escritorio: botón "Registrar" arriba a la derecha. | Abre el diálogo "Registrar movimiento". |
 | BASE-03 | [x] | Celular (DevTools, ~390 px): mirar la barra inferior. | Barra con Resumen, Movimientos, Cajitas y "Más". El encabezado muestra "Mis Finanzas". No hay barra lateral. |
 | BASE-04 | [x] | Celular: pulsar "Más". | Se abre un panel "Menú" desde abajo con todas las secciones, "Tema" y "Salir". Al elegir una sección, el panel se cierra y navega. |
@@ -179,7 +181,7 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
 | REG-01 | [x] | Sin ninguna cuenta creada, abrir "Registrar". | Mensaje "Primero crea una cuenta en la sección **Cuentas**." |
-| REG-02 | [x] | Abrir "Registrar". | Tipo "Gasto" seleccionado, cuenta = la predeterminada, fecha = hoy, foco en Monto. "Fecha" va debajo de "Cuenta" (en transferencias, "Monto recibido" debajo de "Hacia"); con nombres de cuenta largos nada se encima. |
+| REG-02 | [x] | Abrir "Registrar". | Tipo "Gasto" seleccionado, "Pagar con" (desde la Fase 18; antes "Cuenta") = la predeterminada, fecha = hoy, foco en Monto. "Fecha" va debajo de "Cuenta" (en transferencias, "Monto recibido" debajo de "Hacia"); con nombres de cuenta largos nada se encima. |
 | REG-03 | [x] | Guardar sin monto. | Error bajo Monto ("Monto inválido" o "El monto debe ser mayor a 0"); no se guarda. |
 | REG-04 | [x] | Registrar el Gasto de la sección 2 ("Guardar movimiento"). | Aviso "Movimiento registrado"; el diálogo se cierra (texto corregido en 17.4: el formulario no se limpia para otro, se cierra); el saldo de la cuenta baja $ 45.000. |
 | REG-05 | [x] | Pestaña "Ingreso": la lista de categorías cambia a categorías de ingreso. Registrar el Ingreso. | Aviso "Movimiento registrado"; el saldo sube. |
@@ -213,7 +215,7 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 | MOV-19 | [x] | Eliminar (papelera) un movimiento → confirmar. | "¿Eliminar este movimiento?" → aviso "Movimiento eliminado"; los saldos se recalculan. |
 | MOV-20 | [x] | Celular (~390 px). | La tabla se convierte en lista compacta; los filtros caben sin scroll horizontal. |
 | MOV-21 | [x] | Pulsar "CSV" con filtros activos. | Descarga `movimientos-AAAA-MM-DD.csv` solo con lo filtrado. |
-| MOV-22 | [x] | Abrir el CSV en Excel o Numbers. | Columnas Fecha;Tipo;Categoría;Cuenta;Entidad;Cuenta destino;Monto;Moneda;Nota;Origen. Tildes correctas (archivo con BOM UTF-8), separador `;`, decimales con coma; gastos con signo negativo. La columna Origen dice Web, Telegram o Automático (D-4, corregido: antes salía WEB/SYSTEM). |
+| MOV-22 | [x] | Abrir el CSV en Excel o Numbers. | Columnas Fecha;Tipo;Categoría;Cuenta;Entidad;Cuenta destino;Tarjeta;Monto;Moneda;Nota;Origen (la columna Tarjeta, desde la Fase 18). Tildes correctas (archivo con BOM UTF-8), separador `;`, decimales con coma; gastos con signo negativo. La columna Origen dice Web, Telegram o Automático (D-4, corregido: antes salía WEB/SYSTEM). |
 | MOV-23 | [x] | Registrar un gasto con nota `=1+1` y exportar. | En la hoja la nota aparece como texto `'=1+1` (no se ejecuta como fórmula). |
 | MOV-25 | [ ] | Registrar un gasto en la Cuenta USD (sin TRM registrada) y mirar los totales de Movimientos. | Los totales no incluyen el monto en USD y aparece el aviso "Hay movimientos en USD de meses sin TRM registrada…" (D-3, corregido: antes sumaba dólares como pesos). Con TRM registrada (tarjeta "TRM (dólar)" → "Actualizar" en Inversiones) el monto se convierte con la TRM al cierre de su mes y el aviso cambia a "Totales en pesos…". |
 | MOV-24 | [x] | Tras registrar una compra en Inversiones (INV-07), buscarla en Movimientos ("Compra inversión"). | No tiene botón de eliminar ni de editar en Movimientos: se gestiona desde Inversiones. |
@@ -434,7 +436,7 @@ Necesitas un bot de pruebas y `npm run bot:dev` corriendo (ver [DEPLOYMENT.md](D
 | TG-06 | [ ] | Enviar `g 25k almuerzo`. | Responde con el resumen ($ 25.000, Restaurantes por la palabra "almuerzo", la cuenta predeterminada, hoy) y botones "↩️ Deshacer" y "🏷️ Cambiar categoría". En Movimientos aparece con origen Telegram. |
 | TG-07 | [ ] | `gasto 18.500 uber #transporte @nequi` y `i 1,5M freelance ayer`. | El primero: Transporte en Nequi. El segundo: ingreso de $ 1.500.000 con fecha de ayer. |
 | TG-08 | [ ] | En un movimiento: "Cambiar categoría" → elegir otra; luego "Deshacer". Registrar otro y enviar `/deshacer`. | La categoría cambia en la app; deshacer lo borra (desaparece de Movimientos). |
-| TG-09 | [ ] | `/saldo`, `/resumen`, `/ultimos`, `/cuentas`, `/categorias`, `/ayuda`; abrir el menú "/" del chat. | Cada uno responde con sus datos; el menú lista los comandos con su descripción. Un texto sin monto ("hola"): sin `ANTHROPIC_API_KEY`, "No entendí el monto 🤔…"; con la IA activa, "Solo sé registrar gastos e ingresos 🙂…". |
+| TG-09 | [ ] | `/saldo`, `/resumen`, `/ultimos`, `/cuentas`, `/categorias`, `/ayuda`; abrir el menú "/" del chat. | Cada uno responde con sus datos; el menú lista los comandos con su descripción. Un texto sin monto ("hola"): sin `ANTHROPIC_API_KEY`, "No entendí el monto 🤔…"; con la IA activa, "Solo sé registrar gastos, ingresos y pagos de tarjeta 🙂…" (texto de la Fase 18). |
 | TG-10 | [ ] | En la app, "Desvincular" el chat → confirmar. Escribir al bot. | "Chat desvinculado"; el bot responde "Este chat no está vinculado 🔒…" y no registra nada. |
 | TG-11 | [ ] | Agregar el bot a un grupo y escribirle. | "Solo funciono en chats privados 🔒." |
 | TG-12 | [ ] | `npm run telegram:set-webhook -- --info` con el bot de pruebas; luego `npm run telegram:set-webhook` con `APP_URL=http://localhost:3000`. | `--info` muestra "Webhook actual: (ninguno…)". Sin `TELEGRAM_WEBHOOK_SECRET`: "✗ Falta TELEGRAM_WEBHOOK_SECRET…"; con el secreto y sin HTTPS: "✗ Telegram exige HTTPS…". Necesita conexión con Telegram. (El registro real se prueba al publicar, Fase 16.) |
@@ -455,7 +457,82 @@ Con `npm run dev` corriendo. En otra terminal: `source .env` (carga `CRON_SECRET
 
 ---
 
-## 18. Pruebas transversales
+## 18. Fase 18 — Tarjetas
+
+Tarjetas de crédito y débito: pantalla `/tarjetas`, registrar con tarjeta, extractos, pagos, Resumen, Tableros,
+Telegram y cron. Para los casos de extracto, crea una tarjeta de crédito "registrada desde" hace dos meses con un día
+de corte ya pasado este mes o el anterior (así hay un corte cerrado). La prueba automática `e2e/cards.spec.ts`
+cubre el camino crear → gasto → extracto → pago mínimo; estos casos revisan el resto a mano.
+
+### 18.1 Pantalla Tarjetas (`/tarjetas`)
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| TAR-01 | [ ] | Mirar el menú en escritorio y en el celular ("Más"). Sin tarjetas, abrir `/tarjetas`. | "Tarjetas" aparece después de "Cuentas". Sin tarjetas: "Aún no tienes tarjetas" con el botón "Nueva tarjeta". |
+| TAR-02 | [ ] | "Nueva tarjeta" → Crédito: escribir `12a4` en los últimos 4 dígitos, día de corte `0`, "Día fijo del mes" con `32`; luego datos válidos (nombre, Visa, `4321`, cupo $ 5.000.000, deuda actual $ 800.000, corte 15, pago 15 días después) → "Crear tarjeta". | Solo se pueden escribir números en los 4 dígitos y con menos de 4 sale "Escribe solo los últimos 4 dígitos (4 números)"; "El día de corte debe estar entre 1 y 31"; el día fijo 32 da error. Válida: "Tarjeta creada"; la tarjeta muestra "Debes $ 800.000", la barra "16 % de $ 5.000.000", el próximo corte y la fecha límite. El diálogo dice que nunca se guarda el número completo, la fecha de vencimiento ni el código de seguridad. |
+| TAR-03 | [ ] | "Nueva tarjeta" → Débito: abrir "Cuenta que debita". Crearla. | Solo ofrece cuentas de banco y billeteras activas. Queda en "Tarjetas de débito" con "debita de \<cuenta\>" y "gastado este mes". |
+| TAR-04 | [ ] | Crear otra tarjeta con el mismo nombre (con otra mayúscula o sin tilde). | "Ya tienes una tarjeta con ese nombre". |
+| TAR-05 | [ ] | Menú "⋯" → Editar: cambiar el nombre y el cupo. | "Tarjeta actualizada"; cambian el nombre (también en Cuentas → "Tarjetas de crédito (deudas)") y el porcentaje usado. Con una deuda mayor al cupo, la barra se pone roja y dice "sobre el cupo". |
+| TAR-06 | [ ] | Detalle de la tarjeta → "Fechas de corte" → "Cambiar fechas": corte 20, "Día fijo del mes" 5, aplica desde mañana. Luego intentar una fecha anterior al registro de la tarjeta y otra en o antes de un extracto cerrado. Borrar la regla nueva (papelera). | La regla nueva queda "Programada" y la actual "Vigente" (cambia mañana). Errores: "La tarjeta se registra desde el …" y "Ya hay un extracto cerrado el …: la nueva fecha debe aplicar después". La primera regla no tiene papelera. |
+| TAR-07 | [ ] | Menú "⋯" → Archivar; luego Restaurar. Intentar Eliminar una tarjeta con movimientos y otra recién creada sin movimientos. | Archivada: pasa a "Archivadas" y su deuda sale del total. Con movimientos: "La tarjeta tiene movimientos. Archívala en lugar de borrarla."; sin movimientos se elimina (la de crédito, con su cuenta). |
+| TAR-08 | [ ] | Detalle de una tarjeta de crédito con movimientos de varios meses. Abrir "Ver como tabla" bajo "Deuda al cierre de cada mes" y tocar la fecha de un extracto en "Extractos". | La tabla repite los valores de la gráfica. La fecha lleva a Movimientos filtrado por la cuenta de la tarjeta y las fechas del periodo. "Movimientos del periodo" lista lo del periodo abierto. |
+| TAR-09 | [ ] | Detalle de una tarjeta de débito. | "Gastado este mes con la tarjeta", "Cuenta que debita" y "Movimientos con la tarjeta". |
+
+### 18.2 Registrar con tarjeta y Movimientos
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| TAR-10 | [ ] | "Registrar" → Gasto → abrir "Pagar con". Elegir la tarjeta de crédito y guardar. | Grupos "Tarjetas de crédito", "Tarjetas de débito" (con su cuenta) y las cuentas; la cuenta de la tarjeta de crédito no se repite como cuenta. La deuda de la tarjeta sube y el saldo del banco no cambia. |
+| TAR-11 | [ ] | Gasto con la tarjeta de débito. Cambiar el tipo a Ingreso y a Transferencia. | Sale de la cuenta del banco. En Ingreso y Transferencia el campo vuelve a ser "Cuenta" / "Desde" (sin tarjetas de débito). |
+| TAR-12 | [ ] | Movimientos: buscar las filas anteriores; filtro "Tarjeta"; editar una; descargar el CSV. | Insignia "•••• 4321" (o el nombre) en la fila. El filtro agrupa Crédito y Débito (también archivadas). Al editar, "Pagar con" trae la tarjeta. El CSV tiene la columna "Tarjeta". |
+| TAR-13 | [ ] | Movimientos → Registrar una transferencia de una cuenta hacia la tarjeta de crédito. Luego editarla hacia otra cuenta. | Cuenta como abono: baja la deuda y el estado del extracto cambia. Al cambiar el destino deja de contar como pago de la tarjeta. |
+| TAR-14 | [ ] | Cuentas. | Sección "Tarjetas de crédito (deudas)" con "Debes $ X" de cada una (enlaza a su pantalla) y en el encabezado "· Debes $ X en tarjetas de crédito"; el saldo disponible no la resta. |
+| TAR-15 | [ ] | Configuración → Recurrentes → "Nuevo recurrente": Gasto "Streaming" con la tarjeta de crédito; cambiar a Ingreso. | El campo dice "Cuenta o tarjeta de crédito" y ofrece la tarjeta; al pasar a Ingreso la tarjeta desaparece de la lista (y se quita si estaba elegida). Los movimientos que crea llevan la tarjeta. |
+
+### 18.3 Extractos y pagos
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| TAR-16 | [ ] | Tarjeta con un corte ya pasado y sin extracto registrado. Mirar la tarjeta y abrir "Registrar extracto". | La tarjeta muestra "Extracto del \<corte\>" con la insignia "Estimado" y "Pago mínimo: Sin registrar". El diálogo lista solo cortes ya pasados (nunca el de hoy) con su saldo; con un mínimo mayor al saldo: "El pago mínimo no puede ser mayor que el saldo del extracto". |
+| TAR-17 | [ ] | "Pagar tarjeta" antes de registrar el mínimo. | "Pago mínimo" deshabilitado con "Registra el mínimo del extracto". "Pago total del extracto" y "Pago total de la deuda" con sus montos; el texto aclara que pagar la tarjeta es una transferencia, no un gasto. |
+| TAR-18 | [ ] | Registrar el mínimo del banco → "Pagar tarjeta" → "Pago mínimo" desde una cuenta → "Registrar pago". | Monto prellenado; aviso "Pago de $ X registrado" con "Deshacer". La tarjeta queda "Mínimo cubierto" y la insignia "Estimado" desaparece. |
+| TAR-19 | [ ] | "Abono" por menos del mínimo pendiente. | Antes de pagar aparece "Es menos que el pago mínimo pendiente (…): el banco puede cobrar intereses de mora"; se puede pagar igual y el estado queda "Pago parcial". |
+| TAR-20 | [ ] | "Pago total del extracto"; luego "Pago total de la deuda" con compras después del corte; luego abrir "Pagar tarjeta" otra vez. | Estado "Pagado"; "Pago mínimo" y "Pago total del extracto" quedan deshabilitados ("Ya está cubierto", "El extracto ya está pagado"). Sin deuda: "La tarjeta no tiene deuda por pagar." |
+| TAR-21 | [ ] | "Deshacer" en el aviso de un pago; otro pago borrado desde Movimientos. | "Pago deshecho": la deuda vuelve a subir y el estado del extracto se recalcula. Igual al borrarlo en Movimientos. |
+| TAR-22 | [ ] | Menú "⋯" → "Cargo del banco": Intereses $ 28.000; luego "Devolución o reverso" $ 50.000 (con la categoría "Reembolsos" creada). | "Registrado". Los intereses suben la deuda, salen en Movimientos como "Comisión" ("Intereses · \<tarjeta\>") y no suman a "Gastos del mes". La devolución baja la deuda y es ingreso en "Reembolsos". |
+| TAR-23 | [ ] | Menú "⋯" → "Cuadrar deuda": escribir lo que dice el banco (más y luego menos). | "La deuda subió $ X" / "La deuda bajó $ X"; queda un ajuste en Movimientos. El diálogo recomienda "Cargo del banco" para intereses o cuota de manejo. |
+
+### 18.4 Resumen y Tableros
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| TAR-24 | [ ] | Resumen con una tarjeta de crédito con deuda. | Widget "Tarjetas": "Debes en 1 tarjeta" (solo cuenta las que tienen deuda), "Próximo pago" con "Pago mínimo antes del …" (o "Total del extracto") y, si hay vencidos, "1 extracto vencido sin cubrir el mínimo" con ícono. |
+| TAR-25 | [ ] | Resumen: "Patrimonio hoy" y "Distribución del patrimonio" (Por tipo y Por entidad), con el banco y la tarjeta de la misma entidad. | "Activos $ … − deudas $ …"; el centro de la dona dice "Activos" y debajo "Deudas de tarjetas de crédito: −$ X · Patrimonio: $ Y". La entidad del banco muestra su saldo completo (la deuda no lo achica). La evolución del patrimonio termina en el mismo valor. |
+| TAR-26 | [ ] | Mes con una compra con tarjeta de crédito, el pago de la tarjeta e intereses. Comparar "Gastos del mes" y Tableros → "Flujo de caja". | Cuenta la compra una sola vez; el pago (transferencia) y los intereses no suman a los gastos. |
+| TAR-27 | [ ] | Tableros → "Tarjetas" (también en la barra de secciones). Abrir "Ver como tabla" de las tres gráficas y cambiar el rango de meses. | "Gastado con tarjetas", "Intereses y cuotas de manejo" y "Deuda al final del rango"; gráficas "Gasto por tarjeta", "Intereses y cuotas de manejo" y "Deuda de las tarjetas de crédito" con sus tablas. Al cambiar el rango, cada tarjeta conserva su color. Los ejes no mezclan "K" y "k". |
+
+### 18.5 Telegram y cron
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| TAR-28 | [ ] | En el bot: `g 25k almuerzo @4321` (débito), `g 80k mercado @visa` (crédito), `10000 pan @<cuenta del banco>`. | Los dos primeros responden con "💳 \<tarjeta\> •••• …" (el de débito sale de su cuenta; el de crédito sube la deuda). El tercero usa la cuenta, aunque haya una tarjeta de débito con un nombre parecido. |
+| TAR-29 | [ ] | `/tarjetas` y `/ayuda`; abrir el menú "/". | Cada tarjeta de crédito con "Debes", "Cupo disponible", "Próximo corte", el extracto (o "(estimado)"), "Fecha límite", "Pago mínimo" y su estado; las de débito aparte. La ayuda tiene la sección "Tarjetas" y el menú incluye /tarjetas y /pagar. |
+| TAR-30 | [ ] | `pago tarjeta visa minimo @<cuenta>` → "✅ Pagar"; en el mensaje de confirmación, "↩️ Deshacer". Repetir y usar `/deshacer`. | "💳 ¿Registro este pago?" con tipo, monto, cuenta de origen, fecha y extracto; nada se paga hasta tocar "✅ Pagar". Luego "✅ Pago registrado" y la deuda baja en la app; "Deshacer" y `/deshacer` lo eliminan ("↩️ Pago eliminado"). |
+| TAR-31 | [ ] | `pago tarjeta visa`, `pago tarjeta visa minimo` sin mínimo registrado, `pago tarjeta visa 9 millones`, y con dos tarjetas de crédito `pago tarjeta deuda`. | La ayuda de pagos; "Registra el pago mínimo del extracto del …"; "El pago supera la deuda de la tarjeta (…)"; la lista de tarjetas para elegir. `pagué 12000 parqueadero` sigue siendo un gasto. |
+| TAR-32 | [ ] | Tarjeta con un corte pasado sin extracto (ver CRON-02 para simular fechas con `db:studio`). Correr el cron dos veces. | 1.ª: `statements.data.created` ≥ 1 y el extracto aparece (sin "Estimado"). 2.ª: `created` 0 (recalcula, no duplica). Un extracto con datos del banco no cambia. |
+| TAR-33 | [ ] | Configuración → Preferencias → "Recordatorios de tarjetas": elegir "3 días antes" → "Guardar". Con el bot vinculado y una tarjeta cuya fecha límite sea en ≤ 3 días (mínimo sin cubrir), correr el cron dos veces; luego "No enviar recordatorios" y repetir otro día. | "Recordatorios actualizados". Llega "🔔 Recordatorio de tarjetas" con "Vencen pronto" (o "Vencen hoy" / "Vencidos sin cubrir el mínimo"), el monto y el ejemplo `pago tarjeta … minimo`; la 2.ª corrida no envía otro. Apagado: "Recordatorios apagados" y no llega nada. |
+
+### 18.6 Celular, modo oscuro y datos sensibles
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| TAR-34 | [ ] | A ~390 px: `/tarjetas`, el detalle y los diálogos "Nueva tarjeta", "Pagar tarjeta" y "Fechas de corte". | Sin scroll horizontal; las opciones de pago se leen completas; los diálogos tienen scroll interno y el botón **+** no tapa "Registrar pago". |
+| TAR-35 | [ ] | Modo oscuro en `/tarjetas`, el detalle, Resumen y Tableros. | Estados con ícono y texto legibles (Pendiente, Mínimo cubierto, Pago parcial, Pagado, Vencido, Estimado); barra del cupo visible (roja sobre el cupo); gráficas y tablas con buen contraste. |
+| TAR-36 | [ ] | Revisar todos los formularios de tarjetas. | En ninguno se pide el número completo de la tarjeta, la fecha de vencimiento del plástico ni el código de seguridad; los últimos 4 dígitos son opcionales. |
+
+---
+
+## 19. Pruebas transversales
 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
@@ -480,7 +557,7 @@ Con `npm run dev` corriendo. En otra terminal: `source .env` (carga `CRON_SECRET
 
 ---
 
-## 19. Resumen por fase
+## 20. Resumen por fase
 
 | Fase | Sección | Casos | Bloqueados | Estado |
 |---|---|---|---|---|
@@ -498,8 +575,9 @@ Con `npm run dev` corriendo. En otra terminal: `source .env` (carga `CRON_SECRET
 | 11 — Recurrentes | 15 | 11 | 0 | ⬜ Pendiente |
 | 12 — Telegram | 16 | 12 | 0 | ⬜ Pendiente |
 | 13 — Cron diario | 17 | 4 | 0 | ⬜ Pendiente |
-| Transversales | 18 | 18 | 0 | ⬜ Pendiente |
-| **Total** | | **247** | **0** | **65 pasan** |
+| 18 — Tarjetas | 18 | 36 | 0 | ⬜ Pendiente · por cambios de la Fase 18, repetir BASE-01, REG-02 y MOV-22 |
+| Transversales | 19 | 18 | 0 | ⬜ Pendiente |
+| **Total** | | **283** | **0** | **65 pasan** |
 
 
 ### Discrepancias detectadas al escribir este plan (posibles bugs, sin corregir)
@@ -513,7 +591,7 @@ Con `npm run dev` corriendo. En otra terminal: `source .env` (carga `CRON_SECRET
 
 ---
 
-## 20. Registro de resultados
+## 21. Registro de resultados
 
 ### Ronda 1 — 2026-12-14 (Mac, escritorio y celular)
 
