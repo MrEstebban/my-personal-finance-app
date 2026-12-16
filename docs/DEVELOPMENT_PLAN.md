@@ -1350,7 +1350,7 @@ el cron y el bot de Telegram.
 | 18.9 | **Cron y recordatorios**: en `runDailyJobs`, cerrar los extractos cuyo corte ya pasó (idempotente y recupera cortes perdidos); recordatorio por Telegram N días antes de la fecha límite (por defecto 3, configurable en Preferencias) y el mismo día, y aviso de pago vencido o mínimo no cubierto; marcado por extracto antes de enviar (como `lastCdtReminderOn`) para no duplicar; pruebas | ✅ |
 | 18.10 | **Pruebas E2E y plan de pruebas**: nueva prueba de humo (crear tarjeta de crédito → gasto con la tarjeta → pago mínimo → ver deuda en Tarjetas y Resumen); `docs/PLAN_DE_PRUEBAS.md`: sección "Fase 18 — Tarjetas" (TAR-01…: crear, fechas de corte, registrar con tarjeta, extracto, los tres pagos, deshacer, Telegram, recordatorios, Resumen/Tableros, celular y modo oscuro) y tabla resumen recalculada | ✅ |
 | 18.11 | **Documentación técnica**: `DATA_MODEL.md` (tablas, enums, campos, reglas de integridad y migración nuevas), `ARCHITECTURE.md` (módulo `cards` en la tabla y el grafo de dependencias, ER de §7.2, cron de §6.5), `FINANCIAL_CALCULATIONS.md` (ciclo de facturación, extracto, cupo, los tres tipos de pago y estados, con ejemplos calculados con las funciones reales), `SECURITY.md` (qué datos de tarjeta se guardan y cuáles nunca; montos en los recordatorios de Telegram), `DESIGN_SYSTEM.md` (estados de pago, cómo se muestra una deuda, gráficas nuevas), `DEPLOYMENT.md` (migración nueva y `db:deploy`), y este plan (secciones 3, 6, 8, 9 y 10: contratos de `cards`) | ✅ |
-| 18.12 | **Documentación de usuario**: `USER_GUIDE.md` (pantalla Tarjetas, registrar con tarjeta, fechas de corte, registrar extracto, pagar con mínimo/total/abono, glosario: fecha de corte, fecha límite, pago mínimo, cupo, avance, cuota de manejo; preguntas frecuentes como "¿por qué pagar la tarjeta no es un gasto?"), `TELEGRAM_BOT.md` (`@tarjeta`, `/tarjetas`, pagos con confirmación, recordatorios, con ejemplos pasados por el parser real) y `README.md` (funcionalidades). Comprobar enlaces y anclas de todos los documentos | ⬜ |
+| 18.12 | **Documentación de usuario**: `USER_GUIDE.md` (pantalla Tarjetas, registrar con tarjeta, fechas de corte, registrar extracto, pagar con mínimo/total/abono, glosario: fecha de corte, fecha límite, pago mínimo, cupo, avance, cuota de manejo; preguntas frecuentes como "¿por qué pagar la tarjeta no es un gasto?"), `TELEGRAM_BOT.md` (`@tarjeta`, `/tarjetas`, pagos con confirmación, recordatorios, con ejemplos pasados por el parser real) y `README.md` (funcionalidades). Comprobar enlaces y anclas de todos los documentos | ✅ |
 | 18.13 | *(Opcional, decidir después de usar 18.1–18.12)* **Compras diferidas a cuotas**: número de cuotas y tasa por compra, tabla de amortización, cuota del mes dentro del extracto e intereses causados; si no se hace, pasa al backlog | ⬜ |
 
 **Resultado de 18.0 (2026-12-15).** El usuario respondió las 8 preguntas (tabla de arriba; todas como la recomendación):
@@ -1650,6 +1650,34 @@ una columna opcional; no toca datos existentes):
 - Verificación: sin enlaces ni anclas rotas en `docs/` (entre documentos y dentro de cada uno); `npm run check` (360
   unitarias, build).
 
+**Resultado de 18.12 (2026-12-16).** Documentación de usuario de tarjetas:
+- `USER_GUIDE.md`: sección nueva **6. Tarjetas** (qué muestra; crear una de crédito o débito; registrar compras con
+  "Pagar con"; fechas de corte con "aplica desde"; registrar el extracto del banco; pagar con mínimo, total del
+  extracto, total de la deuda o abono, y deshacer; cargos del banco y devoluciones; cuadrar la deuda; detalle;
+  editar/archivar/eliminar; recordatorios). Además: orden recomendado para configurar, menú, Resumen (widget, patrimonio
+  con las deudas restadas), Movimientos ("Pagar con", insignia, filtro "Tarjeta", columna del CSV, transferencia hacia
+  la tarjeta = pago), Cuentas (deudas), Tableros (11.4 Tarjetas), Recurrentes (suscripción a la tarjeta), Telegram y
+  Preferencias (recordatorios). **Glosario** con abono, avance, cuota de manejo, cupo, extracto de la tarjeta, fecha de
+  corte, fecha límite, pago mínimo, pago total, saldo a favor, tarjeta de crédito y de débito, y patrimonio menos
+  deudas. **Preguntas frecuentes**: por qué pagar la tarjeta no es un gasto, "Estimado", por qué no se puede elegir
+  "Pago mínimo", la deuda no coincide con el banco y el extracto viejo que sigue "Vencido". Se renumeraron las secciones
+  7–14 con un mapa de anclas viejas → nuevas (43 enlaces internos, ninguno roto) y se corrigió una numeración repetida
+  en CDTs (dos "7.4").
+- `TELEGRAM_BOT.md` (lo escribió un sub-agente y se revisó): `@tarjeta` (§4.6 "Cuenta o tarjeta con `@`" con puntajes),
+  sección nueva **5. Pagar una tarjeta** (sintaxis, tipos, ejemplos válidos y rechazados, errores reales, borrador,
+  deshacer), `/tarjetas` y `/pagar`, la línea 💳, la IA con tarjetas, **9. Recordatorios (CDTs y tarjetas)**, solución de
+  problemas y sección técnica; ejemplos **pasados por el parser real**. El documento estaba **dañado** desde el commit
+  `fece2ee` (una copia parcial pegada delante de la completa y una viñeta cortada por la terminal): se reparó antes de
+  editarlo.
+- `README.md`: tarjetas en la descripción y en "Qué hace" (Resumen, Movimientos, Tarjetas, Tableros, Recurrentes y bot).
+- Errores encontrados al documentar y **corregidos** (con pruebas): `pago tarjeta deuda` sin deuda decía "El pago debe
+  ser mayor a 0" (ahora "La tarjeta no tiene deuda por pagar": `checkPayment` revisa la deuda primero); "pago tarjeta
+  **de crédito** minimo" tomaba "crédito" como el nombre de la tarjeta; el ejemplo del recordatorio sugería `minimo`
+  aunque la tarjeta no tuviera mínimo registrado (ahora `total`). Queda en la §12: el borrador de un pago por chat con
+  fecha pasada calcula con la deuda de hoy.
+- Verificación: 283 enlaces y anclas de todos los documentos sin rotos; `npm run check` (361 unitarias, build),
+  `npm run test:integration` (74) y `npm run test:e2e` (2).
+
 *Aceptación de la fase:* se puede crear una tarjeta de crédito y una de débito, registrar compras con cada una (web y
 Telegram), cambiar las fechas de corte, ver el extracto del periodo y pagar con mínimo, total o abono; la deuda aparece
 en Cuentas, Tarjetas y el patrimonio, sin contar dos veces el gasto; llegan los recordatorios de pago.
@@ -1721,6 +1749,10 @@ de despliegue puede adelantarse si quieres publicar antes).
   cambiar su saldo inicial. Mismo patrón que CDTs y cajitas. Tampoco hay índice único en `Card.accountId` (una ficha por
   cuenta de crédito lo garantiza el código). Con un monto escrito, *Pago mínimo* / *Pago total del extracto* no exigen
   extracto (la UI y el bot no lo permiten así).
+- *Tarjetas: pago por chat con fecha pasada* (18.12): el borrador calcula el monto con la deuda y el extracto de **hoy**
+  y `payCard`, al confirmar, con los de la fecha del pago; con una fecha pasada el monto confirmado puede diferir del
+  mostrado (o un abono puede fallar al confirmar). Raro en la práctica (se paga con fecha de hoy); está documentado en
+  TELEGRAM_BOT.md. Opción: calcular el borrador con la deuda a la fecha del pago.
 
 ---
 

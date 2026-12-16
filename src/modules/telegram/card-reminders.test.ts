@@ -42,4 +42,9 @@ describe("cardReminderText", () => {
     expect(text).not.toContain("Vencen hoy");
     expect(text).not.toContain("Vencidos");
   });
+
+  it("sin mínimo registrado, el ejemplo de pago usa el total (el mínimo daría error)", () => {
+    const text = cardReminderText([item({ minimumRemaining: null })], TODAY, "https://x.co");
+    expect(text).toContain("pago tarjeta visa_oro total");
+  });
 });

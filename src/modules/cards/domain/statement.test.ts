@@ -148,6 +148,8 @@ describe("validación de un pago", () => {
     expect(checkPayment("PARTIAL", 0, 500_000, null).error).toMatch(/mayor a 0/);
     expect(checkPayment("PARTIAL", -10, 500_000, null).error).toMatch(/mayor a 0/);
     expect(checkPayment("FULL_BALANCE", 100, 0, null).error).toMatch(/no tiene deuda/);
+    // Sin deuda, el pago total de la deuda sugiere $ 0: el mensaje debe decir que no hay deuda.
+    expect(checkPayment("FULL_BALANCE", 0, 0, null).error).toBe("La tarjeta no tiene deuda por pagar");
   });
 
   it("no puede superar la deuda", () => {

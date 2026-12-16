@@ -13,14 +13,15 @@
 3. [Resumen](#3-resumen)
 4. [Movimientos](#4-movimientos)
 5. [Cuentas](#5-cuentas)
-6. [Cajitas](#6-cajitas)
-7. [CDTs](#7-cdts)
-8. [Fondos](#8-fondos)
-9. [Inversiones](#9-inversiones)
-10. [Tableros](#10-tableros)
-11. [Configuración](#11-configuración)
-12. [Glosario](#12-glosario)
-13. [Preguntas frecuentes](#13-preguntas-frecuentes)
+6. [Tarjetas](#6-tarjetas)
+7. [Cajitas](#7-cajitas)
+8. [CDTs](#8-cdts)
+9. [Fondos](#9-fondos)
+10. [Inversiones](#10-inversiones)
+11. [Tableros](#11-tableros)
+12. [Configuración](#12-configuración)
+13. [Glosario](#13-glosario)
+14. [Preguntas frecuentes](#14-preguntas-frecuentes)
 
 ---
 
@@ -46,7 +47,7 @@ Cosas que pueden pasar:
 
 ### 1.2 Si tienes activada la verificación en dos pasos
 
-Si activaste la verificación en dos pasos (ver [Seguridad](#111-seguridad)), después de la contraseña aparece la
+Si activaste la verificación en dos pasos (ver [Seguridad](#121-seguridad)), después de la contraseña aparece la
 pantalla **Verificación en dos pasos**:
 
 1. Abre Google Authenticator (o la app que uses: Authy, 1Password…) y escribe el código de 6 dígitos. Al completar
@@ -75,12 +76,14 @@ Salud, Salario, Honorarios…). No tienes que crearlas; solo ajústalas si te fa
 2. **Elige la cuenta predeterminada**: la primera cuenta que creas queda como predeterminada. Si prefieres otra, en
    Cuentas abre el menú **⋯** de esa cuenta → **Usar por defecto** (o en Configuración → Preferencias). Es la que
    viene elegida al registrar un movimiento, en la web y en Telegram.
-3. **Agrega tus productos de ahorro e inversión** si los tienes: [Cajitas](#6-cajitas), [CDTs](#7-cdts),
-   [Fondos](#8-fondos) e [Inversiones](#9-inversiones).
-4. **Activa la verificación en dos pasos** en Configuración → [Seguridad](#111-seguridad). Muy recomendado: tu app
+3. **Registra tus tarjetas** de crédito y débito en [Tarjetas](#6-tarjetas): con la deuda que tienen hoy y sus
+   fechas de corte y de pago.
+4. **Agrega tus productos de ahorro e inversión** si los tienes: [Cajitas](#7-cajitas), [CDTs](#8-cdts),
+   [Fondos](#9-fondos) e [Inversiones](#10-inversiones).
+5. **Activa la verificación en dos pasos** en Configuración → [Seguridad](#121-seguridad). Muy recomendado: tu app
    tiene toda tu información financiera.
-5. **Vincula Telegram** (opcional) en Configuración → [Telegram](#115-telegram) para registrar gastos con un mensaje.
-6. **Crea tus recurrentes** (opcional) en Configuración → [Recurrentes](#114-recurrentes): salario, arriendo,
+6. **Vincula Telegram** (opcional) en Configuración → [Telegram](#125-telegram) para registrar gastos con un mensaje.
+7. **Crea tus recurrentes** (opcional) en Configuración → [Recurrentes](#124-recurrentes): salario, arriendo,
    suscripciones.
 
 ---
@@ -90,7 +93,7 @@ Salud, Salario, Honorarios…). No tienes que crearlas; solo ajústalas si te fa
 ### 2.1 En el computador
 
 A la izquierda está la **barra lateral** con "Mis Finanzas", tu nombre y el menú, en este orden: **Resumen,
-Movimientos, Cuentas, Cajitas, CDTs, Fondos, Inversiones, Tableros y Configuración**. La sección en la que estás
+Movimientos, Cuentas, Tarjetas, Cajitas, CDTs, Fondos, Inversiones, Tableros y Configuración**. La sección en la que estás
 aparece resaltada. Abajo están **Modo oscuro** (o **Modo claro**) y **Cerrar sesión**.
 
 Arriba a la derecha está el botón **Registrar**, para anotar un movimiento desde cualquier pantalla.
@@ -145,6 +148,8 @@ La app instalada **no guarda tus datos para usarlos sin conexión**: necesita in
 - **Gastos por categoría**: dona con las categorías del mes (las más grandes y el resto en "Otros").
 - **Evolución del patrimonio**: cómo ha cambiado mes a mes.
 - **Distribución del patrimonio**: pestañas **Por tipo** (cuentas, cajitas, CDTs…) y **Por entidad** (bancos).
+- **Tarjetas** (si tienes tarjetas de crédito): lo que debes, el **Próximo pago** (mínimo o total, con la fecha
+  límite) y un aviso si tienes extractos vencidos sin cubrir el mínimo. **Ver tarjetas** lleva a Tarjetas.
 - **Próximos vencimientos**: CDTs que vencen en los próximos 60 días o que ya vencieron. **Ver CDTs** lleva a CDTs.
 - **Metas de ahorro**: avance de las cajitas que tienen meta. **Ver cajitas** lleva a Cajitas.
 - **Últimos movimientos**: los más recientes. **Ver todos** lleva a Movimientos.
@@ -154,12 +159,14 @@ La app instalada **no guarda tus datos para usarlos sin conexión**: necesita in
 - Los ingresos y gastos del Resumen solo cuentan movimientos de tipo **Ingreso** y **Gasto**. Los rendimientos,
   impuestos, ajustes y transferencias entre tus cuentas no cuentan como ingreso ni gasto.
 - **Patrimonio hoy** suma tus cuentas, cajitas (con el estimado de hoy), CDTs (por el capital), fondos e inversiones
-  (efectivo + posiciones). Lo que está en dólares se pasa a pesos con la TRM. Si tienes CDTs activos, la tarjeta te
+  (efectivo + posiciones) y **resta lo que debes en tarjetas de crédito** (la tarjeta dice "Activos … − deudas …").
+  Lo que está en dólares se pasa a pesos con la TRM. En **Distribución del patrimonio** la dona reparte tus activos y
+  debajo aparecen las deudas de tarjetas; la deuda de una tarjeta no le resta al banco en **Por entidad**. Si tienes CDTs activos, la tarjeta te
   dice cuántos intereses causados **no** está contando todavía.
 - Si cambias a un mes anterior, las tarjetas y gráficas muestran ese mes, pero **Patrimonio hoy** sigue siendo el de
   hoy.
 - Si ves el aviso "Hay montos en dólares sin TRM registrada…", registra la TRM en
-  [Inversiones](#94-la-trm-dólar).
+  [Inversiones](#104-la-trm-dólar).
 
 ---
 
@@ -174,7 +181,8 @@ fondos e inversiones. Aquí buscas, filtras, corriges y exportas.
 - Cuatro tarjetas con lo que estás viendo: **Movimientos** (cuántos), **Ingresos**, **Gastos** y **Neto (ingresos −
   gastos)**.
 - La lista: **Fecha, Tipo, Categoría, Cuenta, Nota y Monto**, del más reciente al más antiguo. Las transferencias se
-  ven como "Cuenta A → Cuenta B". Un ícono junto a la nota indica si el movimiento llegó por Telegram o si lo creó la
+  ven como "Cuenta A → Cuenta B". Lo que hiciste con una tarjeta lleva una insignia con la tarjeta (por ejemplo,
+  "•••• 4321"). Un ícono junto a la nota indica si el movimiento llegó por Telegram o si lo creó la
   app (automático).
 - Si hay más de 50 resultados, abajo aparecen **Anterior**, "Página X de Y" y **Siguiente**.
 
@@ -186,7 +194,8 @@ inversión y Venta inversión.
 1. Pulsa **Registrar** (computador) o **+** (celular). Se abre **Registrar movimiento**.
 2. Elige el tipo: **Gasto** (viene marcado) o **Ingreso**.
 3. Escribe el **Monto**.
-4. Revisa la **Cuenta** (viene la predeterminada) y la **Fecha** (viene hoy).
+4. Revisa **Pagar con** (en un gasto; viene la cuenta predeterminada y puedes elegir una de tus tarjetas, ver
+   [6.2](#62-registrar-compras-con-la-tarjeta)) o la **Cuenta** (en un ingreso), y la **Fecha** (viene hoy).
 5. Elige la **Categoría** (opcional; si no eliges, queda "Sin categoría"). La lista cambia según sea gasto o ingreso.
 6. Si quieres, escribe una **Nota (opcional)**: te sirve después para buscar.
 7. Pulsa **Guardar movimiento**. Verás "Movimiento registrado" y el saldo de la cuenta se actualiza.
@@ -201,7 +210,9 @@ como ingreso.
    de origen.
 3. **Guardar movimiento**.
 
-En **Desde** y **Hacia** también aparecen tus cajitas, CDTs, fondos y cuentas de inversión, agrupados por tipo.
+En **Desde** y **Hacia** también aparecen tus cajitas, CDTs, fondos, cuentas de inversión y tarjetas de crédito,
+agrupados por tipo. Una transferencia **hacia** una tarjeta de crédito es un pago de la tarjeta (ver
+[6.5](#65-pagar-la-tarjeta)).
 
 ### 4.3 Transferencia entre monedas (pesos ↔ dólares)
 
@@ -222,7 +233,7 @@ Ese campo es obligatorio: si lo dejas vacío verás "Escribe cuánto llega a la 
 - **Eliminar** (ícono de papelera): confirma en "¿Eliminar este movimiento?". Los saldos se recalculan solos.
 - Los rendimientos, impuestos y ajustes no tienen lápiz (sí papelera).
 - Las compras, ventas y dividendos de inversiones no se pueden editar ni borrar aquí: hazlo desde
-  [Inversiones](#9-inversiones).
+  [Inversiones](#10-inversiones).
 - Los movimientos que crea la app al liquidar un CDT, registrar un extracto de un fondo o abrir un producto conviene
   corregirlos desde su propia sección (por ejemplo, **Revertir** en CDTs), para que todo quede cuadrado.
 
@@ -238,6 +249,7 @@ exactamente lo mismo.
 - **Tipo**: marca uno o varios (Gasto, Ingreso, Transferencia, Rendimiento, Ajuste…).
 - **Cuenta**: una o varias. Incluye las transferencias en las que esa cuenta es el destino.
 - **Categoría**: una o varias, agrupadas en Gastos e Ingresos.
+- **Tarjeta**: una o varias tarjetas, agrupadas en Crédito y Débito (también las archivadas).
 - **Entidad**: **Todas las entidades** o un banco; muestra los movimientos de las cuentas de esa entidad.
 - **Origen**: **Todo origen**, **Web** (lo que registraste en la app), **Telegram** o **Automático** (lo que crea la
   app: recurrentes, aperturas, liquidaciones de CDT, rendimientos de fondos).
@@ -249,27 +261,29 @@ conserva el rango de fechas**.
 ### 4.6 Exportar a CSV (Excel)
 
 Pulsa **CSV**. Se descarga `movimientos-AAAA-MM-DD.csv` **solo con lo que estás filtrando** (todas las páginas). Abre
-bien en Excel en español: columnas Fecha, Tipo, Categoría, Cuenta, Entidad, Cuenta destino, Monto, Moneda, Nota y
-Origen; separadas por `;`, con tildes y con los gastos en negativo.
+bien en Excel en español: columnas Fecha, Tipo, Categoría, Cuenta, Entidad, Cuenta destino, Tarjeta, Monto, Moneda,
+Nota y Origen; separadas por `;`, con tildes y con los gastos en negativo.
 
 ### 4.7 Montos en dólares en los totales
 
 Las tarjetas de totales están en pesos. Los movimientos en USD se convierten con la TRM del cierre de su mes. Si ese
 mes no tiene TRM registrada, no entran en los totales y verás "Hay movimientos en USD de meses sin TRM registrada: no
-se incluyen en los totales". Registra la TRM en [Inversiones](#94-la-trm-dólar).
+se incluyen en los totales". Registra la TRM en [Inversiones](#104-la-trm-dólar).
 
 ---
 
 ## 5. Cuentas
 
 **Para qué sirve**: tus cuentas bancarias, billeteras digitales y efectivo, que es de donde sale y a donde llega el
-dinero del día a día. Las cajitas, CDTs, fondos y cuentas de inversión tienen su propia sección.
+dinero del día a día. Las tarjetas, cajitas, CDTs, fondos y cuentas de inversión tienen su propia sección.
 
 **Qué muestra**
 
 - Arriba, el **saldo disponible** sumando cuentas, billeteras y efectivo (solo las de pesos).
 - Las cuentas agrupadas por **entidad** (las que no tienen entidad, en "Sin entidad"), con el subtotal de cada grupo
   y el saldo de cada cuenta. La predeterminada lleva la insignia **Predeterminada**.
+- Si tienes tarjetas de crédito, la sección **Tarjetas de crédito (deudas)** con lo que debes en cada una (te lleva a
+  la tarjeta). El total de esas deudas aparece arriba, junto al saldo disponible, y no se le resta.
 - Abajo, la sección **Archivadas**, si tienes alguna.
 
 ### 5.1 Crear una cuenta
@@ -321,7 +335,155 @@ aparece en tus gastos por categoría.
 
 ---
 
-## 6. Cajitas
+## 6. Tarjetas
+
+**Para qué sirve**: llevar tus tarjetas de crédito (cuánto debes, el cupo, las fechas de corte y de pago, los
+extractos y los pagos) y de débito (cuánto gastas con cada una).
+
+Cómo las entiende la app:
+
+- Una **tarjeta de crédito** es una **deuda**: cada compra la sube y cada pago la baja. La compra cuenta como gasto
+  **el día que compras**; pagar la tarjeta es una transferencia desde tu cuenta, así que **no** vuelve a contar como
+  gasto (ver [preguntas frecuentes](#14-preguntas-frecuentes)).
+- Una **tarjeta de débito** no tiene saldo propio: lo que pagas con ella sale de la cuenta que debita. La app solo
+  recuerda con qué tarjeta pagaste.
+- De la tarjeta solo se guardan el nombre, la franquicia, la entidad y, si quieres, los **últimos 4 dígitos**. Nunca
+  el número completo, la fecha de vencimiento ni el código de seguridad.
+
+**Qué muestra**
+
+- Arriba: **Deuda total**, **Cupo disponible** y **Próximo pago** (el monto del mínimo, o del total, con la fecha
+  límite más cercana).
+- Una tarjeta por cada tarjeta de crédito con **Debes** (o **Saldo a favor**), la barra del cupo usado (en rojo y con
+  "sobre el cupo" si te pasaste), el **Próximo corte**, la **Fecha límite de pago**, el **Extracto del …**, el **Pago
+  mínimo** y el estado (con texto e ícono): **Pendiente**, **Pago parcial**, **Mínimo cubierto**, **Pagado**,
+  **Vencido** o **Sin saldo por pagar**. Si el último corte aún no tiene extracto, verás **Estimado**.
+- **Tarjetas de débito**: cada una con la cuenta que debita y lo **gastado este mes** con ella.
+- Abajo, **Archivadas**, si tienes alguna.
+
+### 6.1 Crear una tarjeta
+
+1. **Nueva tarjeta** y elige **Crédito** o **Débito**.
+2. **Nombre** (por ejemplo, "Visa Bancolombia"), **Entidad**, **Franquicia** (Visa, Mastercard, American Express u
+   Otra) y, si quieres, los **Últimos 4 dígitos** (te sirven para reconocerla y para escribir `@4321` en Telegram).
+3. Si es de **crédito**:
+   - **Cupo (opcional)**.
+   - **Deuda actual**: lo que debes hoy en la tarjeta (0 si está en cero).
+   - **Registrar desde**: la fecha de esa deuda; las compras posteriores las registras como movimientos.
+   - **Fechas del extracto**: el **Día de corte** y la **Fecha límite de pago**, que puede ser **Días después del
+     corte** (por ejemplo, 15) o un **Día fijo del mes** (por ejemplo, el 5). Cópialas de tu extracto. Si el mes no
+     tiene ese día (29, 30 o 31), el corte es el último día del mes.
+4. Si es de **débito**: elige la **Cuenta que debita** (solo cuentas bancarias y billeteras).
+5. **Crear tarjeta**.
+
+No puedes tener dos tarjetas activas con el mismo nombre ("Ya tienes una tarjeta con ese nombre").
+
+### 6.2 Registrar compras con la tarjeta
+
+En **Registrar** → **Gasto**, el campo **Pagar con** tiene tus **Tarjetas de crédito**, tus **Tarjetas de débito**
+(con la cuenta que debitan) y tus cuentas:
+
+- Con una tarjeta de **crédito**, la deuda de la tarjeta sube y tu cuenta del banco no cambia.
+- Con una de **débito**, el gasto sale de su cuenta.
+
+En Movimientos esos gastos llevan una insignia con la tarjeta (por ejemplo, "•••• 4321") y puedes filtrarlos con
+**Tarjeta**. Una compra en dólares regístrala por el **valor en pesos** que te cobró el banco. En Telegram, escribe la
+tarjeta con `@` (ver [TELEGRAM_BOT.md](TELEGRAM_BOT.md)). Para cargar una suscripción a la tarjeta cada mes, crea un
+[recurrente](#124-recurrentes) de gasto con la tarjeta.
+
+### 6.3 Fechas de corte
+
+Si el banco cambia el día de corte o la fecha límite, no edites la tarjeta: abre su detalle → **Fechas de corte** →
+**Cambiar fechas** (o el menú **⋯** → **Fechas de corte**):
+
+1. Escribe el nuevo **Día de corte** y la **Fecha límite de pago**.
+2. **Aplica desde**: el día desde el que rige el cambio.
+3. **Guardar fechas**.
+
+Los extractos ya cerrados no cambian. En el historial, la regla que rige hoy dice **Vigente** y una futura,
+**Programada**; puedes borrar una regla con la papelera (no la primera). No se puede aplicar un cambio antes del día en
+que empezaste a registrar la tarjeta, ni en o antes de un extracto ya cerrado.
+
+### 6.4 Registrar el extracto del banco
+
+Después de cada corte la app cierra el extracto sola (al día siguiente del corte) con el saldo que calcula con tus
+movimientos. Lo que no puede saber es el **pago mínimo**: ese lo pone el banco. Cuando te llegue el extracto:
+
+1. **Registrar extracto**.
+2. Elige la **Fecha de corte** (solo aparecen cortes que ya pasaron).
+3. Copia el **Pago mínimo**. El **Saldo del extracto** viene calculado; cámbialo solo si el banco dice otra cosa (por
+   ejemplo, por intereses que aún no registraste).
+4. **Guardar extracto**.
+
+Mientras el último corte no tenga extracto, la tarjeta lo muestra como **Estimado** (con el saldo calculado y sin
+mínimo).
+
+### 6.5 Pagar la tarjeta
+
+1. **Pagar tarjeta**. Arriba ves cuánto debes y el extracto que vas a pagar con su fecha límite.
+2. Elige cómo pagar (cada opción trae su monto calculado):
+   - **Pago mínimo**: lo que falta del mínimo del extracto. Se habilita cuando registras el mínimo.
+   - **Pago total del extracto**: lo que falta del saldo del extracto.
+   - **Pago total de la deuda**: todo lo que debes, incluidas las compras después del corte.
+   - **Abono**: el monto que quieras.
+
+   Las que no aplican aparecen deshabilitadas con el motivo ("Registra el mínimo del extracto", "Ya está cubierto", "El
+   extracto ya está pagado").
+3. Revisa el **Monto**, la **Fecha** y **Pagar desde** (una cuenta bancaria, billetera, efectivo o cajita en pesos).
+4. **Registrar pago**. Verás "Pago de $ … registrado" con **Deshacer**, por si te equivocaste.
+
+Si un abono queda por debajo del mínimo, la app te avisa antes de pagar ("Es menos que el pago mínimo pendiente…: el
+banco puede cobrar intereses de mora"); puedes pagarlo igual. El estado del extracto cambia solo según lo que pagas:
+**Mínimo cubierto** cuando cubres el mínimo, **Pagado** con el total y **Vencido** si pasa la fecha límite sin cubrir
+el mínimo.
+
+También cuenta como pago una **transferencia** que registres desde tu cuenta **hacia** la tarjeta en Movimientos, y el
+pago que hagas desde Telegram (`pago tarjeta visa minimo`), que siempre te pide confirmar.
+
+### 6.6 Intereses, cuota de manejo y devoluciones
+
+Menú **⋯** de la tarjeta → **Cargo del banco**:
+
+- **Intereses**, **Cuota de manejo** u **Otro cargo del banco**: suben la deuda. Cuentan aparte como gasto financiero
+  (tipo **Comisión**), no en los "Gastos del mes", y se ven en [Tableros](#11-tableros).
+- **Devolución o reverso**: baja la deuda y entra como ingreso en la categoría **Reembolsos**.
+
+### 6.7 Cuadrar la deuda con el banco
+
+Si lo que debes según la app no coincide con el banco: menú **⋯** → **Cuadrar deuda** → escribe **Lo que debes según
+el banco** → **Cuadrar deuda**. La app crea un ajuste por la diferencia ("La deuda subió…" o "La deuda bajó…"). Si la
+diferencia son intereses o la cuota de manejo, mejor usa **Cargo del banco**: así quedan como gasto financiero.
+
+### 6.8 Detalle de una tarjeta
+
+Toca el nombre de la tarjeta:
+
+- **Debes**, **Cupo disponible** y **Próximo corte** (con el periodo y la fecha límite).
+- **Deuda al cierre de cada mes**: gráfica con **Ver como tabla**.
+- **Próximo pago** y la barra del cupo.
+- **Extractos**: cada uno con su corte, fecha límite, saldo, mínimo, lo pagado y el estado. La fecha del corte te
+  lleva a los movimientos de ese periodo.
+- **Fechas de corte**: el historial.
+- **Movimientos del periodo**: lo que va desde el último corte.
+
+El detalle de una tarjeta de débito muestra lo gastado este mes, la cuenta que debita y los movimientos con la tarjeta.
+
+### 6.9 Editar, archivar o eliminar
+
+- **Editar** (menú **⋯**): nombre, franquicia, últimos 4 dígitos, entidad y cupo (en débito, también la cuenta que
+  debita). Para las fechas de corte usa **Fechas de corte**.
+- **Archivar**: la esconde (de "Pagar con" también) y su deuda sale del total; **Restaurar** la devuelve.
+- **Eliminar** solo funciona sin movimientos ("La tarjeta tiene movimientos. Archívala en lugar de borrarla.").
+
+### 6.10 Recordatorios de pago
+
+Si vinculaste [Telegram](#125-telegram), el bot te avisa antes de la fecha límite (3 días antes, si no lo cambias), el
+mismo día y, si se venció sin cubrir el mínimo, al día siguiente. Solo te avisa si te falta cubrir el mínimo. Cámbialo o
+apágalo en Configuración → [Preferencias](#126-preferencias) → **Recordatorios de tarjetas**.
+
+---
+
+## 7. Cajitas
 
 **Para qué sirve**: llevar tus bolsillos de ahorro que pagan intereses todos los días (como las cajitas de Nu), con
 su tasa E.A., cuánto llevas ganado y, si quieres, una meta.
@@ -337,7 +499,7 @@ su tasa E.A., cuánto llevas ganado y, si quieres, una meta.
 registrado** es lo que tú has anotado. El **estimado hoy** es ese saldo más los intereses que la app calcula con tus
 tasas desde la última vez que registraste rendimientos. Ver [FINANCIAL_CALCULATIONS.md](FINANCIAL_CALCULATIONS.md).
 
-### 6.1 Crear una cajita
+### 7.1 Crear una cajita
 
 1. **Nueva cajita**.
 2. **Nombre** y **Entidad**. Opcional: **Vive dentro de** (la cuenta o billetera donde está la cajita, por ejemplo tu
@@ -351,14 +513,14 @@ tasas desde la última vez que registraste rendimientos. Ver [FINANCIAL_CALCULAT
    cambies "Vigente desde" a mano, sigue a la fecha de apertura.
 6. **Crear cajita**.
 
-### 6.2 Agregar o retirar dinero
+### 7.2 Agregar o retirar dinero
 
 - **Agregar dinero**: elige **Desde** qué cuenta, el **Monto** y la **Fecha** → **Agregar dinero**.
 - **Retirar**: elige **Hacia** qué cuenta → **Retirar dinero**.
 
 Ambas son transferencias entre tus cuentas (no son ingreso ni gasto).
 
-### 6.3 Registrar los rendimientos que te pagó el banco
+### 7.3 Registrar los rendimientos que te pagó el banco
 
 Cuando tu banco te muestre los intereses (por ejemplo, a fin de mes):
 
@@ -369,7 +531,7 @@ Cuando tu banco te muestre los intereses (por ejemplo, a fin de mes):
 El saldo registrado sube, aparece un movimiento de tipo **Rendimiento** y la próxima estimación arranca desde esa
 fecha. Si la cajita perdió dinero (poco común), escribe el valor con signo menos. No acepta 0.
 
-### 6.4 Cambiar la tasa
+### 7.4 Cambiar la tasa
 
 Las tasas de las cajitas cambian seguido. No edites la cajita para eso: usa **Cambiar tasa**.
 
@@ -379,7 +541,7 @@ Las tasas de las cajitas cambian seguido. No edites la cajita para eso: usa **Ca
 Los días anteriores conservan la tasa que tenían, así que el estimado sigue siendo correcto. Puedes registrar una
 tasa con fecha futura: queda **Programada** y empieza a contar ese día.
 
-### 6.5 Detalle de una cajita
+### 7.5 Detalle de una cajita
 
 Pulsa el nombre de la cajita o **⋯ → Ver detalle**. Verás:
 
@@ -390,13 +552,13 @@ Pulsa el nombre de la cajita o **⋯ → Ver detalle**. Verás:
   conservar al menos una). Con 2 o más tasas aparece la gráfica **Tasa E.A. por mes**.
 - **Movimientos** de la cajita, con **Ver todos**.
 
-### 6.6 Metas
+### 7.6 Metas
 
 Ponle a la cajita una **Meta** y, opcional, una **Fecha meta** (al crearla o con **⋯ → Editar**). La barra muestra
 el porcentaje, cuánto falta, cuánto tendrías que ahorrar al mes para llegar a tiempo y "¡Meta alcanzada!" cuando
 llegas. El avance se mide con el **saldo registrado**. Las metas también aparecen en [Resumen](#3-resumen).
 
-### 6.7 Editar, archivar o eliminar
+### 7.7 Editar, archivar o eliminar
 
 En el menú **⋯**: **Editar** (nombre, entidad, "Vive dentro de", meta, saldo inicial y fecha de apertura),
 **Archivar** / **Restaurar** y **Eliminar**. Igual que las cuentas, solo se eliminan cajitas sin movimientos; si
@@ -404,7 +566,7 @@ tiene historia, archívala. Una cajita archivada sale de los totales.
 
 ---
 
-## 7. CDTs
+## 8. CDTs
 
 **Para qué sirve**: llevar tus certificados de depósito a término: cuándo vencen, cuánto llevas causado, cuánta
 retención te van a descontar y cuánto vas a recibir.
@@ -422,7 +584,7 @@ retención te van a descontar y cuánto vas a recibir.
 - **Liquidados**: los CDTs que ya cobraste, con la fecha, a dónde llegó la plata, el total recibido y los intereses
   netos.
 
-### 7.1 Crear un CDT
+### 8.1 Crear un CDT
 
 1. **Nuevo CDT**.
 2. **Banco o entidad**, **Monto invertido**, **Fecha de apertura**.
@@ -439,7 +601,7 @@ retención te van a descontar y cuánto vas a recibir.
      apertura.
 8. **Crear CDT**.
 
-### 7.2 Liquidar un CDT (cuando el banco te paga)
+### 8.2 Liquidar un CDT (cuando el banco te paga)
 
 Cuando el CDT vence y el banco te consigna, liquídalo para registrar los intereses y a dónde llegó la plata. Si está
 vencido, el botón **Liquidar** aparece resaltado.
@@ -458,10 +620,10 @@ transferencia del total a la cuenta destino. El CDT pasa a **Liquidados**.
 Si liquidas antes del vencimiento, la app te avisa: los intereses sugeridos son los causados hasta esa fecha, y
 muchos bancos no permiten redimir un CDT antes de tiempo.
 
-Si vinculaste [Telegram](#115-telegram), el bot te envía cada mañana un "Recordatorio de CDTs" con los que vencen
+Si vinculaste [Telegram](#125-telegram), el bot te envía cada mañana un "Recordatorio de CDTs" con los que vencen
 hoy, los que vencen en 3 días y los vencidos que aún no has liquidado.
 
-### 7.3 Registrar los intereses de un CDT con pago periódico
+### 8.3 Registrar los intereses de un CDT con pago periódico
 
 Si tu CDT paga los intereses cada mes, trimestre o semestre, registra cada pago cuando el banco te consigne; así la
 liquidación final no los vuelve a contar.
@@ -476,7 +638,7 @@ liquidación final no los vuelve a contar.
 El pago aparece en **Pagos de intereses recibidos** con un botón para deshacerlo. Los intereses del **último
 período** se registran al **liquidar** (el diálogo de liquidar ya descuenta lo que recibiste y te lo avisa).
 
-### 7.4 Renovar un CDT
+### 8.4 Renovar un CDT
 
 Si el banco renovó tu CDT (o lo vas a renovar):
 
@@ -490,13 +652,13 @@ Si el banco renovó tu CDT (o lo vas a renovar):
 Si cierras la ventana sin renovar, el CDT queda liquidado y en **Liquidados** tiene el botón **Renovar** para hacerlo
 después. Un CDT renovado muestra "Renovado en …".
 
-### 7.4 Revertir una liquidación
+### 8.5 Revertir una liquidación
 
 Si liquidaste por error o con valores equivocados: en **Liquidados**, **Revertir** → confirma. Se borran los
 intereses, la retención y la transferencia de la liquidación y el CDT vuelve a **Activos**. Si ese CDT ya se renovó,
 primero elimina el CDT de la renovación.
 
-### 7.5 Editar o eliminar
+### 8.6 Editar o eliminar
 
 - **Editar** (solo CDTs activos): si cambias el monto o la fecha, también se ajusta la transferencia de apertura (si
   la hubo). Para editar uno liquidado, revierte primero la liquidación.
@@ -505,7 +667,7 @@ primero elimina el CDT de la renovación.
 
 ---
 
-## 8. Fondos
+## 9. Fondos
 
 **Para qué sirve**: llevar tus fondos de inversión colectiva (FIC). Su valor cambia todos los días, así que la
 forma de saber cuánto rinden de verdad es **registrar el extracto cada mes**.
@@ -518,7 +680,7 @@ forma de saber cuánto rinden de verdad es **registrar el extracto cada mes**.
   al mes). Botones **Registrar extracto**, **Aportar**, **Retirar** y **Ver detalle**.
 - **Archivados**, si tienes alguno.
 
-### 8.1 Crear un fondo
+### 9.1 Crear un fondo
 
 1. **Nuevo fondo**.
 2. **Nombre**, **Entidad**, **Nombre oficial del fondo (opcional)** (como aparece en el extracto), **Perfil de
@@ -529,7 +691,7 @@ forma de saber cuánto rinden de verdad es **registrar el extracto cada mes**.
      transferencia.
 4. **Crear fondo**.
 
-### 8.2 Registrar el extracto del mes
+### 9.2 Registrar el extracto del mes
 
 1. **Registrar extracto**. El diálogo te muestra el saldo que tiene el fondo en la app.
 2. **Fecha de corte**: viene sugerido el último día del mes anterior.
@@ -542,12 +704,12 @@ La diferencia entre el saldo del extracto y el saldo de la app se registra como 
 y verás, por ejemplo, "Extracto guardado · rendimiento +$ 12.000". No se pueden registrar extractos con fecha futura,
 anterior a la apertura o en una fecha que ya tiene extracto.
 
-### 8.3 Aportes y retiros
+### 9.3 Aportes y retiros
 
 Usa **Aportar** y **Retirar** cada vez que metes o sacas plata del fondo. Así el rendimiento del extracto no se
 confunde con el dinero que tú pones o sacas. Ambos son transferencias con una de tus cuentas.
 
-### 8.4 Detalle de un fondo y descuadres
+### 9.4 Detalle de un fondo y descuadres
 
 **Ver detalle** muestra tarjetas (**Saldo**, **Rentabilidad E.A.**, **Rendimientos acumulados**, **Aportes
 históricos**, **Retiros históricos**, **Comisión de administración**), las gráficas **Saldo mes a mes** y
@@ -565,7 +727,7 @@ históricos**, **Retiros históricos**, **Comisión de administración**), las g
 
 ---
 
-## 9. Inversiones
+## 10. Inversiones
 
 **Para qué sirve**: llevar tus ETFs, acciones, bonos y demás en tus cuentas de broker (por ejemplo, Trii), en pesos o
 en dólares. **La app no consulta precios ni la TRM en internet: los registras tú.**
@@ -581,7 +743,7 @@ en dólares. **La app no consulta precios ni la TRM en internet: los registras t
 - A la derecha (abajo en el celular): **TRM (dólar)**, **Distribución** (dona en pesos por instrumento y efectivo),
   **Instrumentos y precios** y **¿Qué es un ETF?**.
 
-### 9.1 Primeros pasos en Inversiones
+### 10.1 Primeros pasos en Inversiones
 
 1. **Nueva cuenta de inversión**: **Nombre** (por ejemplo, "Trii USD"), **Entidad (opcional)**, **Moneda de la
    cuenta** (Dólares o Pesos) y **Notas** → **Crear cuenta**. La moneda no se puede cambiar después.
@@ -592,7 +754,7 @@ en dólares. **La app no consulta precios ni la TRM en internet: los registras t
    Cripto u Otro), **Cotiza en** (USD o COP) y **Bolsa (opcional)** → **Crear instrumento**.
 4. Registra tu primera compra (siguiente punto).
 
-### 9.2 Compras, ventas y dividendos
+### 10.2 Compras, ventas y dividendos
 
 1. **Registrar operación** (arriba o en la tarjeta de la cuenta).
 2. Elige **Compra**, **Venta** o **Dividendo**.
@@ -613,7 +775,7 @@ Consejos:
   que tenías en esa fecha.
 - Cada operación crea su movimiento de efectivo en Movimientos, pero se edita y se borra **solo desde aquí**.
 
-### 9.3 Actualizar precios
+### 10.3 Actualizar precios
 
 Una posición se valora con el último precio que conozca la app: el que registres o, si no hay uno más reciente, el
 de tu última compra o venta ("de la última operación").
@@ -622,7 +784,7 @@ Para registrar el precio de hoy: ícono de **etiqueta** (**Actualizar precio**) 
 **Instrumentos y precios** → **Precio por unidad** y **Fecha** → **Guardar precio**. Hazlo cada vez que quieras ver
 tu ganancia actualizada (por ejemplo, una vez al mes).
 
-### 9.4 La TRM (dólar)
+### 10.4 La TRM (dólar)
 
 La TRM es lo que vale un dólar en pesos. La app la usa para pasar a pesos todo lo que está en dólares: el Resumen,
 el patrimonio, los totales de Movimientos y esta pantalla.
@@ -634,7 +796,7 @@ el patrimonio, los totales de Movimientos y esta pantalla.
 - Para lo de hoy se usa la TRM más reciente. Para los movimientos de un mes se usa la TRM vigente al cierre de ese mes.
   Por eso conviene registrarla al menos una vez al mes.
 
-### 9.5 Editar, archivar o eliminar
+### 10.5 Editar, archivar o eliminar
 
 - **Instrumentos**: lápiz para editar. Si ya tiene operaciones, "Cotiza en" queda bloqueado y no se puede eliminar.
 - **Cuenta de inversión**: **Editar** (la moneda queda bloqueada), **Archivar** / **Restaurar** y **Eliminar** (solo
@@ -643,15 +805,15 @@ el patrimonio, los totales de Movimientos y esta pantalla.
 
 ---
 
-## 10. Tableros
+## 11. Tableros
 
 **Para qué sirve**: análisis más profundos que el Resumen: tu flujo de caja en varios meses, tus gastos más grandes,
 comparaciones entre períodos y cuánto rinde cada producto.
 
-Debajo del título hay accesos directos a cada sección: **Flujo de caja**, **Top de gastos**, **Comparar por
-categoría** y **Rentabilidad**. Si aún no tienes datos, verás un solo mensaje "Aún no hay datos para tus tableros".
+Debajo del título hay accesos directos a cada sección: **Flujo de caja**, **Top de gastos**, **Tarjetas** (si
+tienes), **Comparar por categoría** y **Rentabilidad**. Si aún no tienes datos, verás un solo mensaje "Aún no hay datos para tus tableros".
 
-### 10.1 Rango de meses (Flujo de caja y Top de gastos)
+### 11.1 Rango de meses (Flujo de caja y Top de gastos)
 
 Arriba de todo eliges el rango: atajos **Últimos 3 meses**, **Últimos 6 meses**, **Últimos 12 meses** (el que viene
 por defecto), **Este año** y **Año anterior**, o tus propios meses en **Desde** y **Hasta** → **Aplicar**.
@@ -663,7 +825,7 @@ por defecto), **Este año** y **Año anterior**, o tus propios meses en **Desde*
 - **Top de gastos**: los 10 gastos individuales más grandes del rango, con fecha, categoría, cuenta y qué porcentaje
   del gasto total representan.
 
-### 10.2 Comparar por categoría
+### 11.2 Comparar por categoría
 
 Compara tus gastos (o ingresos) por categoría entre dos períodos.
 
@@ -673,7 +835,7 @@ Compara tus gastos (o ingresos) por categoría entre dos períodos.
   del período anterior.
 - Verás una gráfica de barras por categoría y una tabla con la diferencia de cada una (con flecha y signo) y el total.
 
-### 10.3 Rentabilidad de tus productos
+### 11.3 Rentabilidad de tus productos
 
 Cuánto rinden tus **cajitas, CDTs y fondos** (las inversiones en bolsa no entran aquí):
 
@@ -683,14 +845,26 @@ Cuánto rinden tus **cajitas, CDTs y fondos** (las inversiones en bolsa no entra
   registrar**.
 - **Productos cerrados**: los CDTs ya liquidados, cuyos rendimientos siguen contando en el acumulado.
 
+### 11.4 Tarjetas
+
+Con el mismo rango de meses de arriba (si tienes tarjetas):
+
+- **Gastado con tarjetas** (crédito y débito), **Intereses y cuotas de manejo** (lo que te cobró el banco) y **Deuda
+  al final del rango** de tus tarjetas de crédito.
+- **Gasto por tarjeta**: barras por mes, una por tarjeta.
+- **Intereses y cuotas de manejo**: lo que te cobraron cada mes.
+- **Deuda de las tarjetas de crédito**: cómo cambió lo que debes en cada una.
+
+Cada gráfica tiene **Ver como tabla**, y cada tarjeta conserva su color aunque cambies el rango.
+
 ---
 
-## 11. Configuración
+## 12. Configuración
 
 Tiene seis pestañas: **Seguridad**, **Entidades**, **Categorías**, **Recurrentes**, **Telegram** y **Preferencias**.
 La pestaña elegida queda en la dirección de la página, así que puedes recargar o guardar el enlace.
 
-### 11.1 Seguridad
+### 12.1 Seguridad
 
 **Verificación en dos pasos** (muy recomendada): además de la contraseña, la app te pide un código de 6 dígitos de
 tu celular al iniciar sesión.
@@ -717,7 +891,7 @@ puedes pulsar **Cerrar**. Cierra las que no reconozcas.
 **Intentos de inicio de sesión**: los 10 más recientes con tu usuario (fecha, IP y si fue exitoso o fallido). Si ves
 fallos que no hiciste tú, cambia la contraseña.
 
-### 11.2 Entidades
+### 12.2 Entidades
 
 Los bancos, billeteras y brokers donde tienes productos. Sirven para agrupar tus cuentas y como filtro en Movimientos.
 Cada una muestra cuántos productos tiene.
@@ -726,7 +900,7 @@ Cada una muestra cuántos productos tiene.
 - Lápiz para editar; papelera para eliminar. Al eliminar una entidad, sus cuentas **no se borran**: quedan "Sin
   entidad".
 
-### 11.3 Categorías
+### 12.3 Categorías
 
 Clasifican tus ingresos y gastos. Hay dos pestañas: **Gastos** e **Ingresos**.
 
@@ -737,7 +911,7 @@ Clasifican tus ingresos y gastos. Hay dos pestañas: **Gastos** e **Ingresos**.
 - Las categorías no se borran: se **archivan**. Una categoría archivada ya no aparece al registrar, pero los
   movimientos viejos la conservan. Puedes restaurarla cuando quieras.
 
-### 11.4 Recurrentes
+### 12.4 Recurrentes
 
 Ingresos y gastos que se repiten: salario, arriendo, suscripciones. La app crea los movimientos por ti cuando llega
 cada fecha.
@@ -746,7 +920,9 @@ cada fecha.
 
 1. **Nuevo recurrente** (se habilita cuando tienes al menos una cuenta, billetera, efectivo o cajita).
 2. **Gasto** o **Ingreso**.
-3. **Nombre** (será la nota de cada movimiento, por ejemplo "Arriendo"), **Monto**, **Cuenta** y **Categoría**.
+3. **Nombre** (será la nota de cada movimiento, por ejemplo "Arriendo"), **Monto**, **Cuenta** y **Categoría**. En
+   un gasto el campo se llama **Cuenta o tarjeta de crédito**: elige la tarjeta para una suscripción que te cobran en
+   ella (a una tarjeta solo se cargan gastos).
 4. **Se repite**: Diario, Semanal, Quincenal (cada 14 días) o Mensual.
 5. **Primera fecha**. En los mensuales, se repite ese día de cada mes; si es 31, en los meses cortos cae el último día
    del mes.
@@ -768,11 +944,11 @@ cuántos). Los movimientos que crea un recurrente tienen origen **Automático**.
   fecha final; para reactivarlo, edítalo y cambia o quita "Hasta").
 - **Eliminar**: deja de crear movimientos. Los que ya creó **se conservan** en Movimientos (bórralos allí si quieres).
 
-### 11.5 Telegram
+### 12.5 Telegram
 
 Te permite registrar gastos e ingresos escribiéndole un mensaje a tu bot de Telegram, por ejemplo `g 25k almuerzo`.
 Solo los chats vinculados pueden usarlo. Aquí solo se explica cómo vincularlo; cómo escribir los mensajes, los
-comandos (`/saldo`, `/resumen`, `/ultimos`, `/deshacer`…) y los recordatorios están en
+comandos (`/saldo`, `/resumen`, `/ultimos`, `/tarjetas`, `/deshacer`…), cómo pagar una tarjeta y los recordatorios están en
 [TELEGRAM_BOT.md](TELEGRAM_BOT.md).
 
 Si la pestaña dice que el bot aún no está configurado, primero hay que crearlo y conectarlo (pasos técnicos en
@@ -789,44 +965,58 @@ Si la pestaña dice que el bot aún no está configurado, primero hay que crearl
 Si el código vence, pulsa **Generar otro código**. Para dejar de usar un chat: **Desvincular**. Los movimientos que ya
 registraste por Telegram se conservan.
 
-### 11.6 Preferencias
+### 12.6 Preferencias
 
 - **Cuenta predeterminada**: elige la cuenta que viene marcada al registrar un movimiento (en la web y en Telegram) y
   pulsa **Guardar**. Solo aparecen cuentas bancarias, billeteras y efectivo.
+- **Recordatorios de tarjetas**: cuántos días antes de la fecha límite te avisa el bot de Telegram (1, 2, 3, 5 o 7) o
+  **No enviar recordatorios**, y **Guardar**. También te avisa el mismo día y, si se venció sin cubrir el mínimo, al
+  día siguiente (ver [6.10](#610-recordatorios-de-pago)).
 - **Tu usuario**: tu usuario y tu nombre. Se definen al crear el usuario y no se cambian desde la app.
 
 ---
 
-## 12. Glosario
+## 13. Glosario
 
 | Término | Qué significa |
 |---|---|
+| **Abono** | Pago a una tarjeta de crédito por el monto que tú elijas (puede ser menos que el mínimo). |
 | **Ajuste** | Movimiento que crea "Cuadrar saldo" para igualar el saldo al del banco. No es ingreso ni gasto. |
 | **Archivar** | Esconder una cuenta, cajita, fondo o categoría sin perder su historia. Se puede restaurar. |
+| **Avance** | Sacar efectivo con la tarjeta de crédito: es deuda de la tarjeta. Se registra como transferencia desde la tarjeta a tu cuenta o efectivo. |
 | **Cajita** | Bolsillo de ahorro que paga intereses diarios con una tasa que puede cambiar (como las de Nu). |
 | **Causado** | Interés que ya se ganó con el paso de los días, aunque todavía no te lo hayan pagado. |
 | **CDT** | Certificado de depósito a término: le prestas plata al banco por un plazo fijo a una tasa fija. |
 | **Cuenta predeterminada** | La que viene elegida al registrar un movimiento. |
+| **Cuota de manejo** | Lo que cobra el banco por tener la tarjeta. En la app es un gasto financiero ("Cargo del banco"). |
+| **Cupo** | Lo máximo que te presta la tarjeta de crédito. **Cupo disponible** = cupo − lo que debes. |
 | **E.A. (efectiva anual)** | Cuánto crece tu plata en un año, con intereses sobre intereses. Sirve para comparar. |
 | **Entidad** | El banco, billetera o broker donde tienes un producto. |
 | **ETF** | Fondo que se compra y vende en bolsa como una acción y que reúne muchas empresas (por ejemplo, VOO). |
-| **Extracto** | El reporte que te envía el fondo con el saldo a una fecha de corte. |
+| **Extracto** | El reporte del fondo (su saldo a una fecha) o de la tarjeta (lo que debías al corte, el pago mínimo y la fecha límite). |
+| **Fecha de corte** | El día en que la tarjeta cierra el periodo: las compras hasta ese día (inclusive) van en ese extracto. |
+| **Fecha límite de pago** | Hasta cuándo puedes pagar el extracto sin mora. |
 | **FIC** | Fondo de inversión colectiva: la plata de muchas personas se invierte junta; su valor cambia a diario. |
 | **Ganancia no realizada** | Lo que ganarías (o perderías) si vendieras hoy, según el último precio registrado. |
 | **Ganancia realizada** | Lo que ganaste (o perdiste) en lo que ya vendiste. |
 | **Liquidar** | Registrar que el CDT terminó y el banco te pagó capital más intereses. |
 | **Origen** | Cómo llegó un movimiento: Web, Telegram o Automático (creado por la app). |
-| **Patrimonio** | Todo lo que tienes: cuentas, cajitas, CDTs, fondos e inversiones, en pesos. |
+| **Pago mínimo** | Lo menos que debes pagar del extracto para estar al día. Lo fija el banco; en la app lo copias del extracto. |
+| **Pago total** | **Del extracto**: lo que debías al corte. **De la deuda**: todo lo que debes hoy, con las compras después del corte. |
+| **Patrimonio** | Todo lo que tienes (cuentas, cajitas, CDTs, fondos e inversiones) menos lo que debes en tarjetas de crédito, en pesos. |
 | **Recurrente** | Regla que crea sola un ingreso o gasto que se repite (salario, arriendo). |
 | **Rendimiento** | Lo que te pagó una cajita, un CDT o un fondo. Se registra aparte de los ingresos. |
 | **Retención en la fuente** | Impuesto que el banco descuenta de los intereses (en CDTs suele ser 4 %). |
+| **Saldo a favor** | Cuando pagaste a la tarjeta más de lo que debías: el banco te lo descuenta de las próximas compras. |
+| **Tarjeta de crédito** | Te presta plata: cada compra es deuda que pagas después. En la app es una cuenta de deuda. |
+| **Tarjeta de débito** | Paga con la plata de tu cuenta, al momento. En la app solo dice con qué tarjeta pagaste. |
 | **Tasa de ahorro** | Qué parte de tus ingresos no gastaste: (ingresos − gastos) ÷ ingresos. |
 | **Transferencia** | Mover plata entre dos cuentas tuyas. No es ingreso ni gasto. |
 | **TRM** | Tasa representativa del mercado: cuántos pesos vale un dólar. En la app la registras tú. |
 
 ---
 
-## 13. Preguntas frecuentes
+## 14. Preguntas frecuentes
 
 **¿Por qué el saldo de una cuenta no coincide con el de mi banco?**
 Casi siempre falta registrar algo (una compra, una cuota de manejo, un rendimiento) o hay algo con la fecha
@@ -836,7 +1026,7 @@ usa **Cuadrar saldo** ([5.3](#53-cuadrar-el-saldo-con-el-banco)): la app crea un
 **¿Por qué un monto en dólares aparece en pesos? ¿Y por qué a veces no aparece en los totales?**
 Los totales, el Resumen y el patrimonio están en pesos: lo que está en dólares se convierte con la TRM que registras
 en Inversiones. Si no hay TRM registrada (o no la hay para ese mes), esos montos no se suman y la app te lo avisa.
-Registra la TRM ([9.4](#94-la-trm-dólar)).
+Registra la TRM ([10.4](#104-la-trm-dólar)).
 
 **¿Qué pasa si borro una regla recurrente?**
 Deja de crear movimientos nuevos. Los movimientos que ya había creado se quedan en Movimientos; si también quieres
@@ -871,11 +1061,32 @@ Pasa cuando el aporte (o retiro) tiene fecha anterior a un extracto ya guardado.
 **Recalcular rendimientos**.
 
 **¿Por qué no puedo borrar una compra de acciones desde Movimientos?**
-Las operaciones de inversión se editan y se borran desde [Inversiones](#9-inversiones), para que la app pueda revisar
+Las operaciones de inversión se editan y se borran desde [Inversiones](#10-inversiones), para que la app pueda revisar
 que ninguna venta posterior quede vendiendo unidades que ya no tienes.
 
 **¿Por qué el valor de mis inversiones no cambia?**
-La app no consulta precios en internet. Actualízalos con **Actualizar precio** ([9.3](#93-actualizar-precios)).
+La app no consulta precios en internet. Actualízalos con **Actualizar precio** ([10.3](#103-actualizar-precios)).
+
+**¿Por qué pagar la tarjeta no es un gasto?**
+Porque el gasto ya se contó el día de la compra. Pagar la tarjeta es mover plata de tu cuenta a la deuda: si también
+contara como gasto, ese mercado quedaría dos veces en tus gastos del mes. Lo que sí cuenta aparte, como gasto
+financiero, es lo que cobra el banco: intereses y cuota de manejo (**Cargo del banco**).
+
+**¿Por qué mi tarjeta dice "Estimado"?**
+Porque el último corte ya pasó y la app todavía no cerró ese extracto (lo hace sola al día siguiente del corte, o al
+pagar o registrar el extracto). Mientras tanto te muestra el saldo calculado con tus movimientos, sin pago mínimo.
+
+**¿Por qué no puedo elegir "Pago mínimo"?**
+Porque la app no conoce el mínimo: lo pone el banco. Cópialo con **Registrar extracto** y la opción se habilita. Si
+dice "Ya está cubierto", ya pagaste el mínimo de ese extracto.
+
+**La deuda de mi tarjeta no coincide con la del banco.**
+Casi siempre falta una compra, los intereses o la cuota de manejo. Registra lo que falte (los cargos con **Cargo del
+banco**). Si aun así no cuadra, usa **Cuadrar deuda** ([6.7](#67-cuadrar-la-deuda-con-el-banco)).
+
+**Un extracto viejo sigue diciendo "Vencido" aunque ya pagué.**
+Si pagaste después de que llegó el extracto siguiente, ese pago cuenta para el siguiente (que ya incluye lo que debías
+del anterior). Tu deuda está bien; el estado del extracto viejo se queda como estaba en el historial.
 
 **¿Las transferencias entre mis cuentas cuentan como gasto?**
 No. Ni las transferencias, ni los rendimientos, impuestos o ajustes cuentan como ingreso o gasto en el Resumen y los

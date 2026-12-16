@@ -366,8 +366,8 @@ export function parseCardPayment(input: string, today: IsoDate): CardPaymentPars
       kind ??= KIND_WORDS[plain];
       continue;
     }
-    // "desde @nomina", "de la deuda": conectores que no son parte de la tarjeta.
-    if (PAY_FILLERS.has(plain) || plain === "desde" || plain === "pago") continue;
+    // "desde @nomina", "de la deuda", "tarjeta de crédito": palabras que no son parte del nombre de la tarjeta.
+    if (PAY_FILLERS.has(plain) || plain === "desde" || plain === "pago" || plain === "credito") continue;
     // Últimos 4 dígitos: un número de 4 cifras sin marca de dinero es la tarjeta, no un monto.
     if (/^\d{4}$/.test(plain) && !cardWords.some((w) => /^\d{4}$/.test(w))) {
       cardWords.push(plain);

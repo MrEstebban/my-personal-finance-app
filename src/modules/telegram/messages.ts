@@ -436,9 +436,11 @@ export function cardReminderText(items: CardReminderItem[], today: IsoDate, appU
     );
   }
   const first = items[0];
+  // Sin mínimo registrado, "minimo" daría error: el ejemplo usa el total del extracto.
+  const kindWord = first?.minimumRemaining === null ? "total" : "minimo";
   blocks.push(
     [
-      first ? `Para pagar: <code>pago tarjeta ${escapeHtml(chatAlias(first.cardName))} minimo</code>` : null,
+      first ? `Para pagar: <code>pago tarjeta ${escapeHtml(chatAlias(first.cardName))} ${kindWord}</code>` : null,
       `O en la app: ${escapeHtml(`${appUrl.replace(/\/$/, "")}/tarjetas`)}`,
       "Cambia o apaga estos avisos en Configuración → Preferencias.",
     ]

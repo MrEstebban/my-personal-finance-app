@@ -143,8 +143,9 @@ export function checkPayment(
   minimumRemaining: number | null,
 ): PaymentCheck {
   const debt = round2(Math.max(0, currentDebt));
-  if (!(amount > 0)) return { error: "El pago debe ser mayor a 0", warning: null };
+  // Sin deuda va primero: "Pago total de la deuda" con deuda 0 sugiere $ 0 y debe decir por qué.
   if (debt === 0) return { error: "La tarjeta no tiene deuda por pagar", warning: null };
+  if (!(amount > 0)) return { error: "El pago debe ser mayor a 0", warning: null };
   if (round2(amount) > debt) {
     return { error: `El pago supera la deuda de la tarjeta (${formatMoney(debt)})`, warning: null };
   }

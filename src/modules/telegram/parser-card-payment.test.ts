@@ -41,6 +41,11 @@ describe("parseCardPayment", () => {
 
   it("sin tarjeta indicada deja la pista vacía (si hay una sola, se usa esa)", () => {
     expect(pay("pago tarjeta minimo")).toMatchObject({ payment: { cardHint: null, kind: "MINIMUM" } });
+    // "tarjeta de crédito" no es el nombre de la tarjeta.
+    expect(pay("pago tarjeta de crédito minimo")).toMatchObject({ payment: { cardHint: null, kind: "MINIMUM" } });
+    expect(pay("pago de la tarjeta de credito visa total")).toMatchObject({
+      payment: { cardHint: "visa", kind: "STATEMENT_TOTAL" },
+    });
   });
 
   it("sin tipo ni monto pide qué pagar; fecha imposible avisa", () => {
