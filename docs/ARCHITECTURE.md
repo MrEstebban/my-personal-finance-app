@@ -1,7 +1,7 @@
 # Arquitectura de Mis Finanzas
 
 > Cómo está construida la app y por qué. Para instalarla y publicarla ver [DEPLOYMENT.md](DEPLOYMENT.md); para el
-> estado de cada paso y las decisiones detalladas (D-1…D-26), el [plan de desarrollo](DEVELOPMENT_PLAN.md).
+> estado de cada paso y las decisiones detalladas (D-1…D-30), el [plan de desarrollo](DEVELOPMENT_PLAN.md).
 > Fuente de verdad del modelo de datos: `prisma/schema.prisma` (comentado).
 
 ## Índice
@@ -22,8 +22,8 @@
 
 ## 1. Visión general
 
-App web personal (un solo usuario, sin registro público) para llevar ingresos y gastos, cuentas, cajitas, CDTs, fondos
-de inversión colectiva, inversiones en bolsa, tableros y un bot de Telegram. En español de Colombia, pesos (COP) y
+App web personal (un solo usuario, sin registro público) para llevar ingresos y gastos, cuentas, tarjetas de crédito y
+débito, cajitas, CDTs, fondos de inversión colectiva, inversiones en bolsa, tableros y un bot de Telegram. En español de Colombia, pesos (COP) y
 dólares (USD).
 
 | Pieza | Tecnología |
@@ -70,7 +70,8 @@ flowchart LR
 - **Navegador**: toda la app es privada; el login usa contraseña y, si está activo, un segundo factor (TOTP).
 - **Telegram**: el bot recibe mensajes por webhook (`/api/telegram/webhook`) y responde con la API de Telegram. En
   local corre por *long polling* (`npm run bot:dev`) con el mismo código.
-- **Vercel Cron**: una llamada diaria genera recurrentes, envía recordatorios de CDT y limpia datos vencidos.
+- **Vercel Cron**: una llamada diaria genera recurrentes, cierra los extractos de las tarjetas, envía recordatorios de
+  CDT y de pago de tarjetas y limpia datos vencidos.
 - **Claude**: solo interpreta mensajes del bot que el parser determinista no entiende, y nunca guarda sin confirmación.
 
 ## 3. Capas y regla de dependencias
@@ -136,7 +137,7 @@ src/
     layout.tsx           raíz: fuentes, tema, avisos, metadatos
     (auth)/login/…       login y segundo paso (2FA)
     (app)/               zona privada: layout con requireUser(), navegación y "Registrar"
-      resumen/ movimientos/ cuentas/ cajitas/ cdts/ fondos/ inversiones/ tableros/ configuracion/
+      resumen/ movimientos/ cuentas/ tarjetas/ cajitas/ cdts/ fondos/ inversiones/ tableros/ configuracion/
       loading.tsx error.tsx not-found.tsx [...ruta]/   estados de carga, error y 404
     api/telegram/webhook/  api/cron/daily/
     manifest.ts icon.tsx apple-icon.tsx icons/maskable/   PWA
@@ -159,23 +160,26 @@ docs/
 | `transactions` | El libro: crear/editar/borrar movimientos, reglas de signos (`ledger.ts`), filtros del historial y CSV |
 | `institutions`, `categories` | Catálogos del usuario (entidades; categorías con ícono, color y palabras clave para el bot) |
 | `onboarding` | Datos iniciales de un usuario nuevo (10 entidades y 24 categorías) |
+| `cards` | Tarjetas de crédito (cuenta `CREDIT_CARD` + ficha) y débito (ficha ligada a una cuenta): ciclo de facturación con historial, extractos (cierre automático y datos del banco), pagos (mínimo, total, abono) y su enlace al extracto, cargos del banco, cuadre de deuda, resumen y recordatorios (D-27 a D-30) |
 | `pockets` | Cajitas: historial de tasas, saldo estimado con interés diario, metas, registrar rendimientos |
 | `cdts` | CDTs: proyección, causado a la fecha, liquidación (intereses, retención, traslado), reversión y renovación |
 | `funds` | Fondos (FIC): extractos mensuales que generan el rendimiento por diferencia, cuadre del libro |
 | `investments` | Cuentas de broker, instrumentos, operaciones, posiciones con costo promedio, precios (`PriceProvider`) |
 | `fx` | TRM manual y conversión USD → COP con la tasa vigente a una fecha |
 | `recurring` | Reglas de ingresos/gastos recurrentes y su generación idempotente |
-| `dashboard` | Lecturas agregadas para Resumen y Tableros (flujo de caja, patrimonio, comparativos, rendimientos) |
-| `telegram` | Parser de mensajes, emparejamiento de cuenta/categoría, bot, IA opcional, vinculación, recordatorios |
+| `dashboard` | Lecturas agregadas para Resumen y Tableros (flujo de caja, patrimonio con las tarjetas como pasivo, comparativos, rendimientos, reporte de tarjetas) |
+| `telegram` | Parser de mensajes (también pagos de tarjeta), emparejamiento de cuenta/tarjeta/categoría, bot, IA opcional, vinculación, recordatorios de CDT y de tarjetas |
 | `cron` | Autorización del cron y orquestación de las tareas diarias |
 
 Dependencias reales entre módulos (qué módulo importa de cuál):
 
 ```mermaid
 flowchart LR
-  dashboard --> accounts & transactions & pockets & cdts & funds & investments & fx
-  telegram --> accounts & transactions
-  cron --> recurring & telegram & auth
+  dashboard --> accounts & transactions & pockets & cdts & funds & investments & fx & cards
+  telegram --> accounts & transactions & cards
+  cron --> recurring & telegram & auth & cards
+  cards --> accounts & transactions
+  cards -. "solo la serie mensual (dominio)" .-> pockets
   recurring --> accounts & transactions
   pockets --> accounts & transactions
   cdts --> accounts & transactions
@@ -183,12 +187,18 @@ flowchart LR
   investments --> accounts & transactions & fx
   transactions --> accounts & fx
   accounts -. "solo ledger.ts (dominio)" .-> transactions
+  transactions -. "solo syncCardPayment" .-> cards
 ```
 
 `accounts` y `transactions` forman el núcleo: los demás módulos crean movimientos con las mismas reglas
 (`createTransaction` o escrituras dentro de su propia transacción de BD) y leen saldos con las mismas consultas. Los
 nombres y formas de las funciones que otros módulos consumen están en la sección 10 del plan de desarrollo
 ("Contratos entre módulos").
+
+Entre `transactions` y `cards` hay un ciclo controlado: `cards` lee movimientos (`listAccountTransactions`,
+`listCardTransactions`) y `transactions/service.ts` llama `syncCardPayment` (`cards/statements.ts`) dentro de la misma
+transacción de BD, para que una transferencia hacia una tarjeta hecha desde Movimientos cuente como abono a su
+extracto. `cards/statements.ts` no importa nada de `transactions`, así que no hay ciclo de archivos.
 
 ## 6. Flujo de una request
 
@@ -292,6 +302,13 @@ sequenceDiagram
   W->>W: compara el secreto en tiempo constante
   W->>Bot: handleWebhookUpdate(update)
   Bot->>DB: ¿chat vinculado? (TelegramLink)
+  Bot->>S: draftCardPaymentFromText(texto)
+  alt es un pago de tarjeta ("pago tarjeta visa minimo @nomina")
+    S->>DB: TelegramDraft (action CARD_PAYMENT)
+    Bot-->>TG: "💳 ¿Registro este pago?" + ✅ Pagar / ❌ Cancelar
+    TG->>Bot: ✅ Pagar → confirmDraft → payCard (TRANSFER + CardPayment)
+    Bot-->>TG: "✅ Pago registrado" + ↩️ Deshacer
+  end
   Bot->>S: recordFromText("g 25k almuerzo @nequi")
   alt el parser entiende
     S->>DB: createTransaction(…, source = TELEGRAM)
@@ -303,6 +320,9 @@ sequenceDiagram
   end
   W-->>TG: 200 siempre que el secreto sea válido, para que Telegram no reintente y duplique
 ```
+
+El pago de tarjeta se detecta **antes** que un gasto ("pagué la tarjeta…" no debe quedar como gasto) y nunca se
+registra sin confirmar. En un gasto, `@…` puede ser una cuenta o una tarjeta (nombre, últimos 4 dígitos o franquicia).
 
 ### 6.5 Cron diario
 
@@ -319,9 +339,12 @@ sequenceDiagram
   R->>R: 503 sin secreto configurado, 401 si no coincide
   R->>J: runDailyJobs(hoy en Bogotá)
   J->>DB: 1. runDueRecurring: crea lo vencido (idempotente, "reclama" cada regla)
-  J->>DB: 2. CDTs que vencen hoy, en 3 días o ya vencidos
+  J->>DB: 2. closeDueStatements: cierra los extractos de tarjetas cuyo corte pasó (≤ 93 días atrás, idempotente)
+  J->>DB: 3. CDTs que vencen hoy, en 3 días o ya vencidos
   J->>TG: recordatorio por chat (marca el día antes de enviar: sin duplicados)
-  J->>DB: 3. limpia códigos, borradores y sesiones vencidas e intentos de más de 90 días
+  J->>DB: 4. extractos con fecha límite cerca, hoy o vencida sin cubrir el mínimo
+  J->>TG: recordatorio de tarjetas (marca cada extracto antes de enviar)
+  J->>DB: 5. limpia códigos, borradores y sesiones vencidas e intentos de más de 90 días
   R-->>C: JSON por tarea, 500 si alguna falló (las demás corren igual)
 ```
 
@@ -343,7 +366,7 @@ erDiagram
 
   Account {
     string id
-    AccountType type "BANK WALLET CASH POCKET CDT FUND BROKERAGE"
+    AccountType type "BANK WALLET CASH POCKET CDT FUND BROKERAGE CREDIT_CARD"
     Currency currency "COP USD"
     decimal openingBalance
     date openingDate
@@ -355,6 +378,7 @@ erDiagram
     decimal amount
     decimal counterpartAmount "si la destino tiene otra moneda"
     TransactionSource source "WEB TELEGRAM SYSTEM"
+    string cardId "tarjeta con la que se hizo"
     string note
   }
   Category {
@@ -375,7 +399,9 @@ en SQL (`ledgerDeltas`, `monthlyLedgerDeltas` en `modules/accounts/queries.ts`) 
 | `TRANSFER` | − monto | + `counterpartAmount ?? monto` (permite COP → USD) |
 
 La regla está en `modules/transactions/domain/ledger.ts` (`accountDelta` y `SQL_ACCOUNT_DELTA`, que deben coincidir).
-Rendimientos, impuestos y comisiones son tipos propios para no inflar los "ingresos" y "gastos" del mes.
+Rendimientos, impuestos y comisiones son tipos propios para no inflar los "ingresos" y "gastos" del mes. Una cuenta
+`CREDIT_CARD` tiene saldo **negativo** cuando se debe (deuda = −saldo): las compras con la tarjeta son `EXPENSE` sobre
+ella y pagarla es una `TRANSFER` hacia ella, así la compra cuenta como gasto una sola vez (D-27).
 
 ### 7.2 Productos (detalle 1:1 de una cuenta)
 
@@ -394,6 +420,12 @@ erDiagram
   Instrument ||--o{ PriceQuote : precios
   User ||--o{ Instrument : sigue
   User ||--o{ ExchangeRate : "TRM USD"
+  Account ||--o{ Card : "CREDIT_CARD propia o cuenta que debita"
+  Card ||--o{ CardCycle : "fechas de corte (aplica desde)"
+  Card ||--o{ CardStatement : extractos
+  CardStatement |o--o{ CardPayment : "pagos del extracto"
+  CardPayment ||--|| Transaction : "TRANSFER del pago"
+  Card |o--o{ Transaction : "cardId"
 
   CdtDetails {
     decimal principal
@@ -415,6 +447,22 @@ erDiagram
     decimal price
     decimal fees
   }
+  Card {
+    CardKind kind "CREDIT DEBIT"
+    CardNetwork network "VISA MASTERCARD AMEX OTHER"
+    string last4 "opcional, nunca el número completo"
+    decimal creditLimit
+  }
+  CardStatement {
+    date closingDate
+    date dueDate
+    decimal statementBalance
+    decimal minimumPayment "del extracto del banco"
+    TransactionSource source "SYSTEM o WEB"
+  }
+  CardPayment {
+    CardPaymentKind kind "MINIMUM STATEMENT_TOTAL FULL_BALANCE PARTIAL"
+  }
 ```
 
 Cada producto mueve dinero con movimientos normales del libro, sobre su propia cuenta:
@@ -425,6 +473,11 @@ Cada producto mueve dinero con movimientos normales del libro, sobre su propia c
 - **Fondo**: cada extracto genera (o ajusta) un `YIELD` por la diferencia con el saldo de la app.
 - **Inversiones**: cada `Trade` tiene su `Transaction` (`INVESTMENT_BUY`, `INVESTMENT_SELL` o `YIELD` para dividendos); el
   saldo de la cuenta del broker es el efectivo y las posiciones se valoran aparte con el último precio.
+- **Tarjeta de crédito**: compras = `EXPENSE` sobre su cuenta `CREDIT_CARD` (con `cardId`); pago = `TRANSFER` hacia ella
+  con su `CardPayment` enlazado al extracto que paga; intereses y cuota de manejo = `FEE`; devolución = `INCOME`
+  ("Reembolsos"); avance = `TRANSFER` desde ella. El extracto guarda el saldo al corte y el mínimo del banco; su estado
+  (pendiente, mínimo cubierto, pagado, vencido…) se deriva de los pagos. Una **tarjeta de débito** no tiene cuenta propia:
+  sus compras son `EXPENSE` sobre la cuenta que debita, con `cardId`.
 
 ### 7.3 Lo demás
 
@@ -468,6 +521,8 @@ Resumen (detalle en D-12 y D-26 del plan; en la Fase 17 tendrá su propio docume
 - **Encabezados HTTP** (`next.config.ts`): CSP con recursos solo del propio sitio (`'self'`; scripts y estilos además con
   `'unsafe-inline'`, que exigen las librerías de UI), `X-Frame-Options: DENY`, HSTS, `nosniff`; `noindex`.
 - **Variables de entorno validadas** con Zod de forma perezosa (`src/lib/env.ts`), para que el build no las necesite.
+- **Tarjetas** (D-27): solo nombre, franquicia, entidad y últimos 4 dígitos opcionales; nunca el número completo, la
+  fecha de vencimiento ni el código de seguridad. Pagar desde Telegram siempre pasa por un borrador con confirmación.
 
 ## 10. Pruebas y CI
 
@@ -475,7 +530,7 @@ Resumen (detalle en D-12 y D-26 del plan; en la Fase 17 tendrá su propio docume
 flowchart BT
   unit["Unitarias (Vitest) · 360<br/>dominio, parser del bot, formatos, esquemas<br/>npm test — sin BD"]
   int["Integración (Vitest) · 74<br/>servicios reales contra Postgres: CDTs, fondos, inversiones, tarjetas, bot, cron<br/>npm run test:integration"]
-  e2e["Humo E2E (Playwright) · 2<br/>login → registrar gasto → Movimientos, Resumen, Cuentas;<br/>tarjeta → gasto → extracto → pago mínimo<br/>npm run test:e2e"]
+  e2e["Humo E2E (Playwright) · 2<br/>login → registrar gasto → Movimientos, Resumen, Cuentas<br/>tarjeta → gasto → extracto → pago mínimo<br/>npm run test:e2e"]
   unit --> int --> e2e
 ```
 

@@ -77,7 +77,7 @@ export function CreditLimitBar({ credit }: { credit: NonNullable<CardSummary["cr
       <Progress
         value={Math.min(100, credit.usedPct)}
         className={cn("h-2 bg-quaternary/50", over && "[&>*]:bg-expense")}
-        aria-label={`Cupo usado: ${credit.usedPct} %`}
+        aria-label={`Cupo usado: ${credit.usedPct.toLocaleString("es-CO")} %`}
       />
     </div>
   );

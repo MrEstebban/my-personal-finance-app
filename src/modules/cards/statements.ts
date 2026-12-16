@@ -283,7 +283,8 @@ export async function undoCardPayment(userId: string, transactionId: string) {
 }
 
 /**
- * Mantiene el `CardPayment` de un movimiento creado o editado desde Movimientos (o el bot o los recurrentes): una
+ * Mantiene el `CardPayment` de un movimiento creado o editado con `createTransaction`/`updateTransaction` (en la
+ * práctica, transferencias desde Movimientos: el bot y los recurrentes solo crean ingresos y gastos): una
  * transferencia hacia una tarjeta de crédito cuenta como *Abono* al extracto que paga; si deja de serlo, pierde el
  * enlace. Se llama dentro de la misma transacción de BD que guarda el movimiento.
  */

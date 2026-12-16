@@ -97,7 +97,9 @@ Requisitos funcionales (solicitados por el usuario):
 12. Carpeta `docs/` con `ARCHITECTURE.md`, `DEPLOYMENT.md` y demás documentación.
 13. **Tarjetas de crédito y débito** (pedido el 2026-12-15): registrar las tarjetas y los gastos hechos con cada una;
     pagar las de crédito con **pago mínimo, pago total o abono**; definir las **fechas de corte** (y de pago) y
-    editarlas cuando se quiera; integrado con todo lo existente, incluido Telegram. Se construye en la **Fase 18**.
+    editarlas cuando se quiera; integrado con todo lo existente, incluido Telegram. Construido en la **Fase 18**
+    (18.1–18.10): pantalla Tarjetas, "Pagar con" al registrar, extractos y pagos, Resumen y Tableros, Telegram
+    (`@tarjeta`, `/tarjetas`, pagar con confirmación) y recordatorios de pago.
 
 Referencia visual: app con pestañas Resumen / Registrar / Historial / Configuración, KPIs en tarjetas,
 dona de gastos por categoría, barras ingresos vs gastos, línea de saldo y metas de ahorro con barra de
@@ -329,17 +331,29 @@ la fecha de vencimiento del plástico ni el CVV.
 
 **D-28. Ciclo de facturación con historial.** `CardCycle` (como `PocketRate`): día de corte 1–31 (en meses cortos, el
 último día) y fecha límite como **día fijo del mes o N días después del corte** (se permiten las dos), con "aplica
-desde". Editar las fechas solo afecta al extracto abierto y a los siguientes, nunca a los cerrados.
+desde". Editar las fechas solo afecta al extracto abierto y a los siguientes, nunca a los cerrados. *Al implementar
+(18.2–18.3):* cada regla genera los cortes desde su "aplica desde" hasta la siguiente (en el mes del cambio puede haber
+dos cortes); el periodo va del día siguiente al corte anterior hasta el corte inclusive; una regla no puede aplicar
+antes del inicio de la tarjeta ni en o antes de un extracto ya cerrado, y no se borran la primera ni la única.
 
 **D-29. Extractos y pagos.** `CardStatement` por periodo: el **cron diario lo crea al pasar el corte** con el saldo
 calculado (idempotente, recupera cortes perdidos) y el usuario lo **edita a mano** con los datos del banco. El **pago
 mínimo se copia del extracto del banco** (la app no lo calcula). Pagos con tipo (`CardPayment`: `MINIMUM`,
 `STATEMENT_TOTAL`, `FULL_BALANCE`, `PARTIAL`) enlazados al extracto; el estado (pendiente, mínimo cubierto, parcial,
 pagado, vencido) se deriva, no se guarda. Desde Telegram se paga **siempre con borrador y confirmación** (como la IA, D-24),
-y los recordatorios de pago siguen el esquema idempotente de los de CDT (D-25).
+y los recordatorios de pago siguen el esquema idempotente de los de CDT (D-25). *Al implementar (18.4–18.9):* el
+extracto se cierra desde el **día siguiente** al corte (ese día el periodo sigue abierto); el cron mira hasta 93 días
+atrás, recalcula los automáticos (`SYSTEM`) y no toca los copiados del banco (`WEB`); mientras el último corte no se
+cierra, la app muestra su extracto **estimado**. Un pago se enlaza al último extracto cerrado antes de su fecha mientras
+le falte algo, valida la deuda **a la fecha del pago**, y una transferencia hacia la tarjeta hecha desde Movimientos
+también cuenta como abono (`syncCardPayment`). Recordatorios: N días antes (por defecto 3, configurable o
+apagado en Preferencias), el mismo día y uno al vencer sin cubrir el mínimo, con `CardStatement.lastReminderOn`.
 
 **D-30. Intereses y cuota de manejo** de la tarjeta son `FEE`: **gasto financiero aparte** de "Gastos del mes" (como
 D-9) y **visibles en Tableros**. Las compras diferidas a cuotas quedan fuera del alcance inicial (paso opcional 18.13).
+*Al implementar (18.7):* en el patrimonio las tarjetas son **pasivos** (restan del total, se reportan en `liabilities` y
+no achican la entidad en la distribución); el reporte de Tableros suma intereses, cuota de manejo y otros cargos juntos
+(la app no guarda cuál es cuál).
 
 ---
 
@@ -369,19 +383,19 @@ Fuente de verdad: `prisma/schema.prisma` (está comentado). Resumen:
 
 | Grupo | Tablas |
 |---|---|
-| Autenticación | `User` (username, passwordHash, totpSecretEnc, totpEnabled, totpLastStep, defaultAccountId), `Session`, `RecoveryCode`, `LoginAttempt` |
-| Núcleo contable | `Institution`, `Account` (type, currency, openingBalance, openingDate, parentAccountId, archived), `Category` (kind, icon, color, keywords[]), `Transaction` (date, type, amount, accountId, counterpartAccountId, counterpartAmount, categoryId, note, source, recurringRuleId) |
+| Autenticación | `User` (username, passwordHash, totpSecretEnc, totpEnabled, totpLastStep, defaultAccountId, cardReminderDays), `Session`, `RecoveryCode`, `LoginAttempt` |
+| Núcleo contable | `Institution`, `Account` (type, currency, openingBalance, openingDate, parentAccountId, archived), `Category` (kind, icon, color, keywords[]), `Transaction` (date, type, amount, accountId, counterpartAccountId, counterpartAmount, categoryId, cardId, note, source, recurringRuleId) |
 | Cajitas | `PocketDetails` (goalAmount, goalDate), `PocketRate` (effectiveFrom, rateEa) |
 | CDTs | `CdtDetails` (principal, startDate, termDays, maturityDate, rateEa, interestPayment, withholdingPct, certificateNumber, autoRenew, status, liquidatedAt, renewedToId) |
 | Fondos | `FundDetails` (fundName, riskProfile, annualFeePct), `FundSnapshot` (date, balance, rateEa, accumulatedReturns, totalContributions, totalWithdrawals, yieldTransactionId) |
 | Inversiones | `Instrument` (ticker, kind, currency), `Trade` (type, qty, price, fees, transactionId), `PriceQuote`, `ExchangeRate` |
 | Recurrentes | `RecurringRule` (type, amount, accountId, categoryId, frequency, nextDate, endDate, active) |
 | Telegram | `TelegramLink` (chatId), `TelegramLinkCode` (código temporal), `TelegramDraft` (borrador IA) |
-| Tarjetas (Fase 18) | `Card` (kind, name, network, last4, accountId, creditLimit), `CardCycle` (effectiveFrom, closingDay, dueDay o dueDaysAfterClosing), `CardStatement` (periodStart, closingDate, dueDate, statementBalance, minimumPayment, source), `CardPayment` (transactionId, statementId, kind); `Transaction.cardId`; `AccountType.CREDIT_CARD` |
+| Tarjetas (Fase 18) | `Card` (kind, name, network, last4, accountId, creditLimit), `CardCycle` (effectiveFrom, closingDay, dueDay o dueDaysAfterClosing), `CardStatement` (periodStart, closingDate, dueDate, statementBalance, minimumPayment, source, lastReminderOn), `CardPayment` (transactionId, statementId, kind); `Transaction.cardId`; `AccountType.CREDIT_CARD`; `User.cardReminderDays` |
 
 Migraciones existentes: `20261213043549_init`, `20261213044520_user_totp_last_step`,
 `20261215163834_telegram_cdt_reminder_day`, `20261215213507_cards`, `20261216202951_card_reminder_days` (Fase 18). Detalle de cada tabla en
-[DATA_MODEL.md](DATA_MODEL.md) (las de tarjetas se documentan en 18.11).
+[DATA_MODEL.md](DATA_MODEL.md), incluidas las de tarjetas.
 Datos por defecto al crear usuario (`src/modules/onboarding/defaults.ts`): 10 entidades colombianas y 24
 categorías (16 de gasto, 8 de ingreso) con palabras clave para el bot.
 
@@ -399,8 +413,14 @@ categorías (16 de gasto, 8 de ingreso) con palabras clave para el bot.
 | Fondo | rendimiento de snapshot = saldo extracto − saldo contable | `modules/funds/domain/fund-math.ts` |
 | Posiciones | costo promedio ponderado; ventas reducen a costo promedio; G/P realizada y no realizada | `modules/investments/domain/positions.ts` |
 | TRM | conversión a COP con la última tasa ≤ fecha | `modules/fx/domain/convert.ts` |
+| Ciclo de tarjeta | corte del mes (29–31 → último día), fecha límite (día fijo o N días después), historial "aplica desde", periodo = día siguiente al corte anterior … corte | `modules/cards/domain/cycle.ts` |
+| Deuda y cupo | deuda = −saldo de la cuenta `CREDIT_CARD`; disponible = cupo − deuda (+ saldo a favor); % usado | `modules/cards/domain/statement.ts` |
+| Extracto y pagos | saldo facturado = deuda al corte; mínimo del banco; montos de mínimo / total del extracto / total de la deuda (nunca más que la deuda); estado derivado de los pagos | `modules/cards/domain/statement.ts`, `modules/cards/statements.ts` |
+| Recordatorios de tarjeta | N días antes, el mismo día y al vencer sin cubrir el mínimo (una vez cada uno) | `modules/cards/domain/reminders.ts` |
+| Patrimonio con tarjetas | las de crédito son pasivo: restan del total, fuera de la distribución por entidad | `modules/dashboard/domain/net-worth.ts` |
 
-Ejemplo verificado en pruebas: CDT de $10.000.000 a 90 días al 12 % E.A. → interés bruto ≈ $283.381,57.
+Ejemplo verificado en pruebas: CDT de $10.000.000 a 90 días al 12 % E.A. → interés bruto ≈ $283.381,57. Fórmulas y
+ejemplos de tarjetas en [FINANCIAL_CALCULATIONS.md](FINANCIAL_CALCULATIONS.md).
 
 ---
 
@@ -410,7 +430,7 @@ Funciones que otros módulos (sobre todo Resumen/Tableros) deben consumir. **Man
 
 | Módulo | Función | Estado |
 |---|---|---|
-| accounts | `listAccounts(userId, {types?, includeArchived?, asOf?})`, `ledgerDeltas(userId, asOf)`, `monthlyLedgerDeltas(userId)`, `listAccountOptions(userId)`, `getAccount` | ✅ |
+| accounts | `listAccounts(userId, {types?, includeArchived?, asOf?})`, `ledgerDeltas(userId, asOf)`, `monthlyLedgerDeltas(userId)`, `accountBalanceAsOf(client, accountId, asOf)` (dentro de una transacción de BD), `listAccountOptions(userId)`, `getAccount` | ✅ |
 | accounts/service | `assertOwnedAccount(client, userId, accountId, allowedTypes?)`, `assertOwnedInstitution` | ✅ |
 | transactions | `createTransaction(userId, input, {source?, recurringRuleId?})` (ingreso/gasto con `cardId` opcional, validado o deducido de la cuenta de una tarjeta de crédito), `updateTransaction`, `deleteTransaction`, `listTransactions(userId, filters)`, `exportTransactions`, `listRecentTransactions`, `listAccountTransactions`, `getTransaction` | ✅ |
 | categories | `listCategories`, `listCategoryOptions` | ✅ |
@@ -420,10 +440,10 @@ Funciones que otros módulos (sobre todo Resumen/Tableros) deben consumir. **Man
 | funds | `getFundsOverview(userId)` → `{ funds[{id,name,institution,balance,rateEa,lastSnapshotDate,yieldLast30d}], totalBalance }`, `listFunds`, `getFundDetail` | ✅ |
 | investments | `listInstruments(userId)` → `[{id,ticker,name,kind,currency,exchange,lastQuote,tradeCount}]`; `getPositionsValueByAccount(userId, asOf?)` → `Map<accountId, valor>`; `getPositionsValueSeries(userId, monthEnds[])` → `Map<fecha, Map<accountId, valor>>`; `getPortfolio(userId)` → `{accounts[{id,name,currency,cash,open[],closed[],totals,totalValue,totalValueCop}], totalsCop, usdRate, missingRate, recentTrades[]}`. Valores en la moneda de la cuenta (sin efectivo en ByAccount/Series) | ✅ |
 | fx | `getRateAsOf(userId, currency, date?)`, `listRates`, `listRecentRates` | ✅ |
-| telegram | `listTelegramLinks`, `isTelegramBotConfigured`, `getTelegramBotUsername`, `sendCdtReminders`, `sendCardReminders`, `handleWebhookUpdate` | ✅ |
+| telegram | `listTelegramLinks`, `isTelegramBotConfigured`, `getTelegramBotUsername`, `sendCdtReminders`, `sendCardReminders`, `handleWebhookUpdate`; para el bot: `recordFromText`, `draftCardPaymentFromText`, `confirmDraft`, `getChatCards` | ✅ |
 | dashboard | `getMonthlyCashflow(userId, {end?, count?})` → `{months[{month,income,expense,net,savingsRate}], missingRate}`; `getMonthSummary(userId, month?)` → `{current, previous, missingRate}`; `getExpensesByCategory(userId, month?)` → `{items[{categoryId,name,color,icon,total,pct}], total, missingRate}`; `getNetWorth(userId)` → `{total, assets, liabilities, byType[], byInstitution[], missingRate, usdRate, cdtAccruedInterest}` (tarjetas de crédito como pasivo, fuera de `byInstitution`); `getNetWorthHistory(userId, {end?, count?})` → `{points[{month,date,total,byType,missingRate}], missingRate}`; `getCardsReport(userId, {from, to})` → `{hasCards, hasCreditCards, series[{key,name,colorIndex}], creditSeries, spend[], fees[], debt[], totals{spend,fees,debtNow}, missingRate}` | ✅ |
 | recurring | `nextOccurrence`, `dueOccurrences`, `upcomingDates`, `planRun` (dominio); `listRecurringRules(userId)`, `runDueRecurring({userId?, today?})` → `{rules, created, skipped, paused, finished, errors}` | ✅ |
-| cards | `listCards(userId, {includeArchived?})`, `getCardDetail(userId, cardId)`; `getCardsOverview(userId)` → `{cards[{id,name,last4,network,institution,debt,creditLimit,available,usedPct,currentPeriod,pendingStatement (cerrado o estimado)}], totalDebt, totalLimit, nextPayment{cardId,name,dueDate,amount,isMinimum,status}, overdueCount}`; `paymentPreview`, `nextCardPayment` (`cards/preview.ts`); `closeStatement(userId, cardId, closingDate)` (idempotente, para el cron), `payCard(userId, input, {source?})`, `syncCardPayment(tx, userId, transactionId)` (lo llama `transactions/service`); `listCardOptions(userId, {includeArchived?})` (selectores), `adjustCardDebt`; `closeDueStatements({userId?, today?})` → `{cards, created, recalculated, errors}` (cron) | ✅ (18.4, 18.6, 18.9) |
+| cards | `listCards(userId, {includeArchived?})`, `getCardDetail(userId, cardId)`; `getCardsOverview(userId)` → `{cards[{id,name,last4,network,institution,debt,creditLimit,available,usedPct,currentPeriod,pendingStatement (cerrado o estimado)}], totalDebt, totalLimit, nextPayment{cardId,name,dueDate,amount,isMinimum,status}, overdueCount}`; `paymentPreview`, `nextCardPayment` (`cards/preview.ts`); `closeStatement(userId, cardId, closingDate)` (idempotente), `recordStatement(userId, input)` (datos del banco), `payCard(userId, input, {source?})` → `{id, amount, statementId, warning}`, `undoCardPayment(userId, transactionId)`, `syncCardPayment(tx, userId, transactionId)` (lo llama `transactions/service`); `listCardOptions(userId, {includeArchived?})` (selectores), `adjustCardDebt`; `closeDueStatements({userId?, today?})` → `{cards, created, recalculated, errors}` (cron); `getCardReminderDays`, `setCardReminderDays`; dominio: `suggestedPaymentAmount`, `checkPayment`, `statementState`, `cardReminderKind` | ✅ (18.4–18.9) |
 
 ---
 
@@ -1329,7 +1349,7 @@ el cron y el bot de Telegram.
 | 18.8 | **Telegram**: `@tarjeta` por nombre, últimos 4 dígitos (`@4321`) o franquicia (`@visa`) en la coincidencia difusa (la de débito registra en su cuenta con `cardId`; `CREDIT_CARD` entra en las cuentas del chat); comando `/tarjetas` (deuda, cupo, corte, fecha límite, mínimo y estado); **pagar desde el chat** (`pago tarjeta visa minimo` / `total` / `200k` + `@cuenta de origen`) siempre como borrador con botones de confirmación, y "↩️ Deshacer"; tarjetas en el contexto de la IA; `BOT_COMMANDS`, `HELP_TEXT` y pruebas del parser y los mensajes | ✅ |
 | 18.9 | **Cron y recordatorios**: en `runDailyJobs`, cerrar los extractos cuyo corte ya pasó (idempotente y recupera cortes perdidos); recordatorio por Telegram N días antes de la fecha límite (por defecto 3, configurable en Preferencias) y el mismo día, y aviso de pago vencido o mínimo no cubierto; marcado por extracto antes de enviar (como `lastCdtReminderOn`) para no duplicar; pruebas | ✅ |
 | 18.10 | **Pruebas E2E y plan de pruebas**: nueva prueba de humo (crear tarjeta de crédito → gasto con la tarjeta → pago mínimo → ver deuda en Tarjetas y Resumen); `docs/PLAN_DE_PRUEBAS.md`: sección "Fase 18 — Tarjetas" (TAR-01…: crear, fechas de corte, registrar con tarjeta, extracto, los tres pagos, deshacer, Telegram, recordatorios, Resumen/Tableros, celular y modo oscuro) y tabla resumen recalculada | ✅ |
-| 18.11 | **Documentación técnica**: `DATA_MODEL.md` (tablas, enums, campos, reglas de integridad y migración nuevas), `ARCHITECTURE.md` (módulo `cards` en la tabla y el grafo de dependencias, ER de §7.2, cron de §6.5), `FINANCIAL_CALCULATIONS.md` (ciclo de facturación, extracto, cupo, los tres tipos de pago y estados, con ejemplos calculados con las funciones reales), `SECURITY.md` (qué datos de tarjeta se guardan y cuáles nunca; montos en los recordatorios de Telegram), `DESIGN_SYSTEM.md` (estados de pago, cómo se muestra una deuda, gráficas nuevas), `DEPLOYMENT.md` (migración nueva y `db:deploy`), y este plan (secciones 3, 6, 8, 9 y 10: contratos de `cards`) | ⬜ |
+| 18.11 | **Documentación técnica**: `DATA_MODEL.md` (tablas, enums, campos, reglas de integridad y migración nuevas), `ARCHITECTURE.md` (módulo `cards` en la tabla y el grafo de dependencias, ER de §7.2, cron de §6.5), `FINANCIAL_CALCULATIONS.md` (ciclo de facturación, extracto, cupo, los tres tipos de pago y estados, con ejemplos calculados con las funciones reales), `SECURITY.md` (qué datos de tarjeta se guardan y cuáles nunca; montos en los recordatorios de Telegram), `DESIGN_SYSTEM.md` (estados de pago, cómo se muestra una deuda, gráficas nuevas), `DEPLOYMENT.md` (migración nueva y `db:deploy`), y este plan (secciones 3, 6, 8, 9 y 10: contratos de `cards`) | ✅ |
 | 18.12 | **Documentación de usuario**: `USER_GUIDE.md` (pantalla Tarjetas, registrar con tarjeta, fechas de corte, registrar extracto, pagar con mínimo/total/abono, glosario: fecha de corte, fecha límite, pago mínimo, cupo, avance, cuota de manejo; preguntas frecuentes como "¿por qué pagar la tarjeta no es un gasto?"), `TELEGRAM_BOT.md` (`@tarjeta`, `/tarjetas`, pagos con confirmación, recordatorios, con ejemplos pasados por el parser real) y `README.md` (funcionalidades). Comprobar enlaces y anclas de todos los documentos | ⬜ |
 | 18.13 | *(Opcional, decidir después de usar 18.1–18.12)* **Compras diferidas a cuotas**: número de cuotas y tasa por compra, tabla de amortización, cuota del mes dentro del extracto e intereses causados; si no se hace, pasa al backlog | ⬜ |
 
@@ -1591,6 +1611,45 @@ una columna opcional; no toca datos existentes):
   (`test:e2e`) mencionan la prueba nueva.
 - Verificación: `npm run check` (360 unitarias, build), `npm run test:integration` (74) y `npm run test:e2e` (2).
 
+**Resultado de 18.11 (2026-12-16).** Documentación técnica de tarjetas, verificada contra el código:
+- `DATA_MODEL.md`: sección nueva **11. Tarjetas** (tabla del modelo D-27 por operación; `Card`, `CardCycle`,
+  `CardStatement` con sus estados derivados, `CardPayment` y sus enums); `CREDIT_CARD` en §1.1/§1.3 (deuda = saldo
+  negativo, pasivo del patrimonio; el párrafo de `FEE` se actualizó: ya lo crea "Cargo del banco"); `User.cardReminderDays`,
+  `Account.cards`, `Transaction.cardId`/`cardPayment`, recurrentes a tarjeta y borradores de pago en sus tablas; mapa con
+  25 tablas y diagrama de las nuevas; regla 14 de integridad (tarjetas) y ampliación de las demás; migraciones
+  `20261215213507_cards` y `20261216202951_card_reminder_days`; cascadas al borrar un usuario. Se renumeraron 12–15.
+- `ARCHITECTURE.md`: módulo `cards` en la tabla y en el grafo de dependencias (con el ciclo controlado
+  `transactions → syncCardPayment`), `tarjetas/` en la estructura, pago de tarjeta en el flujo del bot (§6.4), cierre de
+  extractos y recordatorios en el cron (§6.5), `CREDIT_CARD` y `cardId` en el ER del libro (§7.1), ER de tarjetas y cómo
+  mueve dinero una tarjeta (§7.2), datos de tarjeta en Seguridad (§9).
+- `FINANCIAL_CALCULATIONS.md`: sección nueva **8. Tarjetas de crédito** (cómo se registra cada operación; reglas del
+  ciclo, deuda/cupo/extracto, los tipos de pago, estados y recordatorios) con ejemplos **calculados ejecutando las
+  funciones reales**: una Visa de punta a punta (extracto con la compra del día de corte, abono con aviso, mínimo, total
+  del extracto, total de la deuda, pago con fecha pasada, extracto estimado, estados alternativos, sobre el cupo y saldo
+  a favor), cambios de fecha de corte (dos cortes en un mes), corte 31 y día fijo en el mes siguiente, recordatorios y
+  tarjetas en Resumen/Tableros. Se renumeraron 9–11 y el mapa fórmula → archivo.
+- `SECURITY.md`: qué datos de tarjeta se guardan y cuáles nunca (número completo, vencimiento, CVV, PIN) y por qué;
+  amenazas nuevas; aislamiento por `userId` en tarjetas; §7.5 nueva (el chat solo usa nombre/franquicia/últimos 4,
+  pagos siempre con borrador y "Deshacer", recordatorios con montos solo a chats privados vinculados, cómo apagarlos y
+  sin duplicados); qué recibe la IA de las tarjetas; CSV y checklist.
+- `DESIGN_SYSTEM.md`: estados del extracto (texto + ícono + variante), insignias "Estimado" y de tarjeta, patrón del
+  diálogo "Pagar tarjeta", §5.9 nueva "Deudas" (Debes / Saldo a favor, barra del cupo, Cuentas, patrimonio, widget),
+  gráficas nuevas con color fijo por tarjeta, y `formatMoneyCompact` siempre con "k".
+- `DEPLOYMENT.md`: el cron cierra extractos y envía recordatorios; migraciones de la Fase 18 tras `git pull` y al
+  desplegar (`vercel-build` ya corre `prisma migrate deploy`; `npm run db:deploy` como confirmación).
+- Este plan: requisito 13 construido (§3); lo que se precisó al implementar D-28, D-29 y D-30 (§6); `User` y
+  `Transaction` y migraciones (§8); reglas de tarjetas (§9); contratos de `accounts`, `cards` y `telegram` (§10).
+- Lo escribieron tres sub-agentes en paralelo (modelo de datos y despliegue; cálculos; seguridad y diseño) y se revisó.
+  Encontraron detalles que se corrigieron aquí: el `aria-label` de la barra del cupo ahora usa coma decimal ("45,5 %");
+  el comentario de `syncCardPayment` (y el texto de la arquitectura y de D-29) decía que el bot y los recurrentes crean
+  pagos, pero solo crean ingresos y gastos; el encabezado de `FINANCIAL_CALCULATIONS.md` citaba la sección 9 del plan
+  para las decisiones (son la 6). Y otros que quedan en la §12 (riesgos): el estado "Vencido" que se queda en
+  extractos viejos ya saldados, y que las acciones de Cuentas aceptan una cuenta `CREDIT_CARD` si se llaman a mano (la
+  UI no lo permite). Menores, sin cambio: en Tableros, con una sola tarjeta de crédito, la gráfica de deuda no la nombra
+  (sí el tooltip y la tabla); el detalle de una tarjeta usa el primer color y Tableros su color fijo.
+- Verificación: sin enlaces ni anclas rotas en `docs/` (entre documentos y dentro de cada uno); `npm run check` (360
+  unitarias, build).
+
 *Aceptación de la fase:* se puede crear una tarjeta de crédito y una de débito, registrar compras con cada una (web y
 Telegram), cambiar las fechas de corte, ver el extracto del periodo y pagar con mínimo, total o abono; la deuda aparece
 en Cuentas, Tarjetas y el patrimonio, sin contar dos veces el gasto; llegan los recordatorios de pago.
@@ -1652,6 +1711,16 @@ de despliegue puede adelantarse si quieres publicar antes).
   lo automático; discutible porque las inicia el usuario).
 - *UI*: no hay botón para borrar precios registrados ni TRM antiguas (las acciones existen); los movimientos automáticos
   (apertura/liquidación de CDT, aperturas) se pueden editar desde Movimientos y descuadrar el producto.
+- *Tarjetas* (encontrado al documentar, 18.11): en el historial de extractos, uno viejo que no se pagó queda "Vencido"
+  para siempre aunque su deuda se haya pagado después (el saldo del extracto siguiente la incluye y los pagos nuevos se
+  enlazan a ese). La deuda y el extracto actual están bien; solo el estado del histórico confunde. Opción: marcar como
+  "Saldado en el extracto del …" un extracto anterior cuando el siguiente queda pagado.
+- *Tarjetas: cuentas `CREDIT_CARD` por las acciones de Cuentas* (18.11): `updateAccount`, `setAccountArchived`,
+  `deleteAccount` y `adjustBalance` aceptan cualquier cuenta propia; la UI no las ofrece para tarjetas (Cuentas solo
+  lista banco, billetera y efectivo), pero una llamada armada a mano podría archivar la cuenta sin la ficha `Card` o
+  cambiar su saldo inicial. Mismo patrón que CDTs y cajitas. Tampoco hay índice único en `Card.accountId` (una ficha por
+  cuenta de crédito lo garantiza el código). Con un monto escrito, *Pago mínimo* / *Pago total del extracto* no exigen
+  extracto (la UI y el bot no lo permiten así).
 
 ---
 

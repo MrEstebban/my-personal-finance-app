@@ -1,7 +1,7 @@
 # Guía de instalación y despliegue — Mis Finanzas
 
 > Cómo ejecutar la app en tu computador (escrita para **macOS**) y, más adelante, publicarla en Vercel + Neon.
-> Última revisión: 2026-12-15. Ver también la [arquitectura](ARCHITECTURE.md), el [plan de desarrollo](DEVELOPMENT_PLAN.md) y el [plan de pruebas](PLAN_DE_PRUEBAS.md).
+> Última revisión: 2026-12-16. Ver también la [arquitectura](ARCHITECTURE.md), el [plan de desarrollo](DEVELOPMENT_PLAN.md) y el [plan de pruebas](PLAN_DE_PRUEBAS.md).
 
 ## Índice
 
@@ -207,10 +207,14 @@ source .env   # carga CRON_SECRET en la terminal
 curl -s -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/daily
 ```
 
-Hace, en orden: genera los movimientos **recurrentes** vencidos (repetirlo no duplica), envía por Telegram los
-**recordatorios de CDTs** que vencen hoy, en 3 días o ya vencieron (si hay bot y chat vinculado) y **limpia** códigos de
-vinculación, borradores del bot y sesiones vencidas, y los intentos de inicio de sesión de más de 90 días. Responde un
-JSON con lo que hizo en cada tarea. Sin el encabezado correcto responde 401; sin `CRON_SECRET` configurado, 503.
+Hace, en orden: genera los movimientos **recurrentes** vencidos (repetirlo no duplica); **cierra los extractos de las
+tarjetas de crédito** cuyo corte ya pasó (desde el día siguiente al corte, recupera los de hasta 93 días atrás y no toca
+los que copiaste del banco); envía por Telegram los **recordatorios de CDTs** que vencen hoy, en 3 días o ya vencieron y
+los **recordatorios de pago de tarjetas** (unos días antes de la fecha límite —por defecto 3, se cambia en
+*Configuración → Preferencias*—, el mismo día y uno al vencer, si falta cubrir el mínimo), en ambos casos si hay bot y
+chat vinculado; y **limpia** códigos de vinculación, borradores del bot y sesiones vencidas, y los intentos de inicio de
+sesión de más de 90 días. Responde un JSON con lo que hizo en cada tarea. Sin el encabezado correcto responde 401; sin
+`CRON_SECRET` configurado, 503.
 
 ---
 
@@ -224,7 +228,7 @@ JSON con lo que hizo en cada tarea. Sin el encabezado correcto responde 401; sin
 | `npm run db:studio` | Prisma Studio: ver y editar la BD en el navegador |
 | `npm run user:create -- …` | Crear usuario / `--reset-password` / `--disable-2fa` |
 | `npm run typecheck` · `npm run lint` · `npm test` | Calidad (tipos, lint sin advertencias, pruebas unitarias) |
-| `npm run test:integration` | Pruebas de integración contra la base local (necesita `npm run db:dev`): CDTs, fondos e inversiones. Crean un usuario temporal y lo borran; se niegan a correr contra una base que no sea local |
+| `npm run test:integration` | Pruebas de integración contra la base local (necesita `npm run db:dev`): CDTs, fondos, inversiones y tarjetas (extractos, pagos, cron, tableros y el bot con tarjetas). Crean un usuario temporal y lo borran; se niegan a correr contra una base que no sea local |
 | `npm run test:e2e` | Prueba de humo en el navegador (Playwright): compila, levanta la app en el puerto 3210, inicia sesión con un usuario temporal, registra un gasto y revisa Movimientos, Resumen y Cuentas; y crea una tarjeta de crédito, compra con ella, registra el extracto y paga el mínimo (`e2e/cards.spec.ts`). La primera vez: `npx playwright install chromium`. Necesita `npm run db:dev` |
 | `npm run format` · `npm run format:check` | Formatea todo el código con Prettier / solo revisa que esté formateado. Recomendado: extensión *Prettier* en VS Code con *Format on Save* (usa `.prettierrc.json`) |
 | `npm run check` | Tipos, lint, formato, pruebas y `npm run build`, en orden (lo mismo que revisa la CI). Antes de hacer push |
@@ -234,7 +238,10 @@ JSON con lo que hizo en cada tarea. Sin el encabezado correcto responde 401; sin
 | `curl -H "Authorization: Bearer $CRON_SECRET" localhost:3000/api/cron/daily` | Corre el cron diario a mano (sección 4.4) |
 | `npm run icons:favicon` | Regenera `src/app/favicon.ico` si cambia el ícono de la marca |
 
-Después de un `git pull`: `npm install` (si cambió `package.json`) → `npm run db:deploy` → `npm run dev`.
+Después de un `git pull`: `npm install` (si cambió `package.json`) → `npm run db:deploy` → `npm run dev`. Por ejemplo,
+la Fase 18 (tarjetas) trae dos migraciones, `20261215213507_cards` y `20261216202951_card_reminder_days`: sin
+`db:deploy` la app da errores de base de datos porque faltan las tablas y columnas nuevas. Las dos solo agregan (no
+tocan tus datos); el detalle está en [DATA_MODEL.md, sección 13](DATA_MODEL.md#13-migraciones).
 
 **CI (GitHub Actions).** Cada `git push` a `main` (y cada pull request) corre `.github/workflows/ci.yml` en GitHub:
 un trabajo con tipos, lint, formato, pruebas unitarias y build, y otro que levanta un Postgres vacío, aplica las migraciones y
@@ -278,6 +285,14 @@ que el primer trabajo.
    opcionalmente `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `ANTHROPIC_API_KEY`.
 5. **Build:** Vercel ejecuta solo el script `vercel-build` de `package.json` (= `prisma generate && prisma migrate deploy && next build`;
    aplica las migraciones en cada despliegue).
+   - **Al desplegar la Fase 18 (tarjetas)** se aplican dos migraciones nuevas, `20261215213507_cards` y
+     `20261216202951_card_reminder_days` (solo agregan tablas, enums y columnas; no tocan datos). Después del despliegue,
+     confírmalo desde tu Mac apuntando a Neon:
+     ```bash
+     DATABASE_URL="<url de Neon>" npm run db:deploy
+     ```
+     Si el build ya las aplicó dice *No pending migrations to apply*; si no (el build falló al migrar, o desplegaste
+     por fuera de `vercel-build`), las aplica en ese momento.
 6. **Usuario de producción**, desde tu Mac apuntando a Neon:
    ```bash
    DATABASE_URL="<url de Neon>" npm run user:create -- --username <tu-usuario> --name "<Tu nombre>"
@@ -298,7 +313,8 @@ que el primer trabajo.
    - Para verlo: proyecto → *Observability* → *Schedules* → *Cron Jobs* → **View Logs** (cada corrida responde un JSON;
      un 401 es secreto distinto, un 500 es que alguna tarea falló y el log dice cuál). Ahí también se puede desactivar.
    - Para probarlo sin esperar: `curl -H "Authorization: Bearer <CRON_SECRET de Vercel>" https://<tu-proyecto>.vercel.app/api/cron/daily`.
-     Repetirlo no duplica nada (ni movimientos recurrentes ni recordatorios).
+     Repetirlo no duplica nada (ni movimientos recurrentes, ni extractos de tarjetas, ni recordatorios de CDTs o de
+     pago de tarjetas). Las tareas son las mismas de la sección 4.4.
 10. **Instalar en el celular** (PWA): abre la URL de producción y, en **iPhone** (Safari): *Compartir → Agregar a
     inicio*; en **Android** (Chrome): menú ⋮ → *Instalar app*. Se abre como app, sin la barra del navegador, en
     Resumen. Necesita HTTPS, por eso no se puede instalar desde `http://<ip-de-tu-mac>:3000`.

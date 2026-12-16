@@ -3,7 +3,8 @@
 > Qué fórmula usa la app para cada número que muestra, dónde está en el código y qué supone. Cada ejemplo se calculó
 > **ejecutando las funciones reales** del dominio (no a mano). Para la estructura general ver
 > [ARCHITECTURE.md](ARCHITECTURE.md); para las tablas y columnas, [DATA_MODEL.md](DATA_MODEL.md); para las decisiones
-> (D-6, D-8, D-20 a D-23) y la tabla resumen de reglas, la sección 9 del [plan de desarrollo](DEVELOPMENT_PLAN.md).
+> (D-6, D-8, D-20 a D-23, D-27 a D-30), la sección 6 del [plan de desarrollo](DEVELOPMENT_PLAN.md), y para la tabla
+> resumen de reglas, su sección 9.
 >
 > Si este documento y el código no coinciden, **manda el código**; corrige el documento.
 
@@ -17,9 +18,10 @@
 5. [Fondos de inversión colectiva (FIC)](#5-fondos-de-inversión-colectiva-fic)
 6. [Inversiones (ETFs y acciones)](#6-inversiones-etfs-y-acciones)
 7. [TRM y dólares](#7-trm-y-dólares)
-8. [Resumen y tableros](#8-resumen-y-tableros)
-9. [Recurrentes: próximas fechas](#9-recurrentes-próximas-fechas)
-10. [Mapa rápido: fórmula → archivo](#10-mapa-rápido-fórmula--archivo)
+8. [Tarjetas de crédito](#8-tarjetas-de-crédito)
+9. [Resumen y tableros](#9-resumen-y-tableros)
+10. [Recurrentes: próximas fechas](#10-recurrentes-próximas-fechas)
+11. [Mapa rápido: fórmula → archivo](#11-mapa-rápido-fórmula--archivo)
 
 ---
 
@@ -175,7 +177,7 @@ Supuestos de la convención "noche":
 - **Saldo registrado** = saldo inicial + movimientos con fecha ≤ hoy.
 - **Línea base** = fecha del último `YIELD` registrado (≤ hoy) o, si no hay, la fecha de apertura.
 - **Causado** = `estimateAccruedYield` desde la línea base hasta hoy, partiendo del saldo a la línea base.
-- **Saldo estimado** = saldo registrado + causado. Es el valor que entra al patrimonio (sección 8).
+- **Saldo estimado** = saldo registrado + causado. Es el valor que entra al patrimonio (sección 9).
 
 **Registrar rendimientos** (`registerPocketYield` en `src/modules/pockets/service.ts`): crea un `YIELD` con el valor
 real que pagó la entidad (origen `WEB`). El diálogo se pre-llena con el causado redondeado a pesos enteros
@@ -305,7 +307,7 @@ $ 10.000.000 desde una cuenta de ahorros):
 | 14/12/2026 | `TRANSFER` "Liquidación de …" a la cuenta destino | − 10.272.047,00 | 0,00 |
 
 La cuenta destino recibe **$ 10.272.047,00**. En los tableros, el rendimiento registrado de ese CDT queda en
-`283.382 − 11.335 = $ 272.047` (sección 8).
+`283.382 − 11.335 = $ 272.047` (sección 9).
 
 ### Ejemplo: pago mensual, $ 10.000.000 a 180 días al 12 % E.A.
 
@@ -496,15 +498,321 @@ transferencia de $ 2.000.000:
 
 ---
 
-## 8. Resumen y tableros
+## 8. Tarjetas de crédito
+
+La tarjeta de crédito vive **dentro del libro contable** (D-27, [ADR 0016](adr/0016-tarjetas-en-el-libro-contable.md)):
+es una cuenta `CREDIT_CARD` en pesos cuyo saldo (sección 2) es **negativo cuando se debe**. La deuda previa entra como
+saldo inicial negativo. Cada operación es un movimiento normal:
+
+| Operación | Movimiento | Efecto en la cuenta de la tarjeta |
+|---|---|---|
+| Compra | `EXPENSE` sobre la tarjeta, **en la fecha de la compra** | − monto (más deuda) |
+| Pago | `TRANSFER` desde banco, billetera, efectivo o cajita hacia la tarjeta (con su `CardPayment`) | + monto (menos deuda) |
+| Intereses, cuota de manejo, otros cargos | `FEE` sin categoría (D-30) | − monto |
+| Devolución o reverso | `INCOME` en "Reembolsos" | + monto |
+| Avance | `TRANSFER` desde la tarjeta | − monto |
+| "El banco dice que debo X" | `ADJUSTMENT` por la diferencia (`adjustCardDebt`, reutiliza `adjustBalance`) | ± diferencia |
+
+Una compra en dólares se registra por el **valor en pesos** que cobra el banco. La tarjeta de **débito** no es un
+pasivo: es solo una ficha `Card` enlazada a una cuenta de banco o billetera (los gastos salen de esa cuenta con su
+`cardId`) y no tiene ciclo, extractos ni deuda.
+
+### Reglas: ciclo de facturación (D-28)
+
+Todo en `src/modules/cards/domain/cycle.ts`. El ciclo es un historial de reglas (`CardCycle`, como las tasas de las
+cajitas) con "aplica desde" (`effectiveFrom`):
+
+| Concepto | Regla | Función |
+|---|---|---|
+| Regla válida | Corte entre 1 y 31; fecha límite como **día fijo** 1–31 **o** como **N días después del corte** (1–60, `MAX_DUE_DAYS_AFTER_CLOSING`), exactamente una de las dos | `validateCycleRule` |
+| Día de corte en meses cortos | Si el mes no tiene ese día, el **último día** del mes (corte 31 → 30/04, 28/02; 29/02 en bisiesto) | `dayInMonth` |
+| Regla vigente en una fecha | La de mayor `effectiveFrom ≤ fecha` | `cycleOn` |
+| Cortes de un rango | Cada regla genera los cortes que caen **desde su `effectiveFrom` hasta antes del `effectiveFrom` de la siguiente**. En el mes del cambio puede haber dos cortes; un cambio a un día que ya pasó ese mes empieza el mes siguiente | `closingDatesBetween` |
+| Fecha límite | N días: `corte + N`. Día fijo: ese día del mes del corte si cae **después** del corte; si no, el del mes siguiente (recortado al último día, puede cruzar de año). La calcula la regla que generó el corte | `dueDateFor` |
+| Periodo de un extracto | Del **día siguiente al corte anterior** hasta el corte, **inclusive** (una compra del día de corte entra en ese extracto). El primer periodo empieza en el `effectiveFrom` de la primera regla | `periodEndingOn` |
+| Periodo de un movimiento | El que cierra en el primer corte ≥ la fecha; un movimiento anterior al inicio de la tarjeta entra en el primer extracto | `statementPeriodFor` |
+| Periodos ya cerrados | Cortes **anteriores a hoy**: el día de corte el periodo sigue abierto y se cierra desde el día siguiente | `closedPeriodsBetween` |
+
+`nextClosingOnOrAfter` y `previousClosingBefore` buscan el corte siguiente o el anterior en una ventana de 93 días. Al
+cambiar las fechas (`setCardCycle` en `src/modules/cards/service.ts`) la nueva regla no puede aplicar antes del inicio
+de la tarjeta ni **en o antes del último extracto cerrado**: los extractos cerrados nunca se recalculan con otra regla;
+solo cambian el periodo abierto y los siguientes.
+
+### Reglas: deuda, cupo y extracto (D-27 y D-29)
+
+Deuda y cupo en `src/modules/cards/domain/statement.ts` (`saldo` = saldo contable de la cuenta `CREDIT_CARD`):
+
+| Concepto | Fórmula | Función |
+|---|---|---|
+| Deuda | `round2(max(0, −saldo))` | `debtFromBalance` |
+| Saldo a favor | `round2(max(0, saldo))` (se pagó de más o hubo una devolución) | `creditInFavor` |
+| Cupo disponible | `cupo − deuda + saldo a favor`; **negativo** si se está sobre el cupo; `null` sin cupo registrado | `availableCredit` |
+| % del cupo usado | `deuda / cupo` a 1 decimal (puede pasar de 100 %); `null` sin cupo o con cupo ≤ 0 | `creditUsedPct` |
+
+**Extracto** (`CardStatement`, en `src/modules/cards/statements.ts`):
+
+- **Saldo facturado** = deuda de la cuenta de la tarjeta **al cierre del día de corte** (`debtFromBalance` de
+  `accountBalanceAsOf(…, corte)`). Es **toda** la deuda a esa fecha, también la que quedó sin pagar del extracto
+  anterior; los intereses que cobre el banco entran como `FEE` y suben la deuda.
+- `closeStatementTx` crea o recalcula el extracto de un corte: solo en una fecha de corte del historial y **desde el día
+  siguiente** al corte (antes: "El extracto se cierra a partir del día siguiente al corte"). Guarda el periodo, la
+  fecha límite y el saldo facturado.
+- **Automático** (`SYSTEM`) vs. **datos del banco** (`WEB`): uno automático se recalcula cada vez que se vuelve a
+  cerrar (por si se registraron compras tarde); `recordStatement` copia del extracto del banco el saldo (opcional: sin
+  él queda el calculado) y el **pago mínimo**, y el extracto pasa a `WEB`, que ya no se recalcula. El mínimo no puede
+  ser mayor que el saldo del extracto.
+- **El pago mínimo no lo calcula la app**: solo existe si se copió del banco. Sin él, solo el pago total deja el
+  extracto al día.
+- **Cierre automático** (`closeDueStatements`, cron diario, después de los recurrentes): cierra los cortes ya pasados de
+  las tarjetas de crédito activas mirando `AUTO_CLOSE_LOOKBACK_DAYS` = **93 días** atrás (recupera los días en que el
+  cron no corrió). Idempotente: no duplica, recalcula los `SYSTEM` y salta los `WEB`; una tarjeta con error no frena a
+  las demás. Un pago también cierra el corte que paga si aún no estaba cerrado.
+- **Extracto estimado** (`paymentPreview` en `src/modules/cards/preview.ts`): si el último corte ya pasó pero todavía
+  no tiene extracto, la pantalla, sus diálogos, el Resumen y el bot muestran uno **estimado** con la deuda a esa fecha,
+  **sin mínimo** y sin pagos (`estimated = true`).
+
+### Reglas: los cuatro tipos de pago (D-29)
+
+Un pago es una `TRANSFER` hacia la tarjeta con su `CardPayment` (`payCard` en `src/modules/cards/statements.ts`, una
+sola transacción de BD; sin fecha futura, desde una cuenta activa en la moneda de la tarjeta):
+
+1. **Qué extracto paga** (`statementToPay`): el del **último corte antes de la fecha del pago** (un pago hecho el
+   mismo día de corte paga el extracto anterior). El pago se enlaza a ese extracto **mientras le falte algo**; si ya
+   está pagado, el pago queda sin extracto (abona al periodo abierto). Las transferencias hacia la tarjeta hechas desde
+   Movimientos, el bot o los recurrentes se enlazan igual, como *Abono* (`syncCardPayment`).
+2. **Qué deuda se valida**: la de la **fecha del pago** (un pago con fecha pasada no paga compras posteriores).
+3. **Montos sugeridos** (`paymentOptions`, `suggestedPaymentAmount`), todos con tope en esa deuda:
+
+| Tipo (`CardPaymentKind`) | Etiqueta | Monto sin escribir uno | Cuándo no se puede |
+|---|---|---|---|
+| `MINIMUM` | Pago mínimo | Lo que **falta del mínimo** | Sin extracto, sin mínimo registrado o con el mínimo ya cubierto |
+| `STATEMENT_TOTAL` | Pago total del extracto | Lo que **falta del saldo facturado** | Sin extracto o con el extracto ya pagado |
+| `FULL_BALANCE` | Pago total de la deuda | **Toda la deuda** a la fecha (incluye las compras después del corte) | — |
+| `PARTIAL` | Abono | Lo escribe la persona | Siempre lleva monto |
+
+4. **Validación** (`checkPayment`): el monto debe ser > 0, la tarjeta debe tener deuda y el pago **no puede superar la
+   deuda**. Si un *Abono* queda por debajo del mínimo pendiente, se registra igual pero con un **aviso** ("el banco
+   puede cobrar intereses de mora").
+
+`payCard` exige que la cuenta de origen esté en la moneda de la tarjeta; en una transferencia entre monedas hecha desde
+Movimientos, el extracto cuenta lo que **llega** a la tarjeta (`counterpartAmount`). `undoCardPayment` borra la
+transferencia y su enlace.
+
+### Reglas: estado del extracto (D-29)
+
+`statementState` (`src/modules/cards/domain/statement.ts`) **deriva** el estado a una fecha de los pagos enlazados; no se
+guarda. Con `pagado = Σ pagos`, `saldo = max(0, saldo facturado)`, `falta = max(0, saldo − pagado)`,
+`mínimo = min(mínimo del banco, saldo)` (el mínimo **nunca supera el saldo**) y `falta del mínimo = max(0, mínimo −
+pagado)`, se evalúa en este orden:
+
+| # | Condición | Estado | Etiqueta (`labels.ts`) |
+|---|---|---|---|
+| 1 | `saldo = 0` (también con saldo a favor) | `NOTHING_DUE` | Sin saldo por pagar |
+| 2 | `falta = 0` | `PAID` | Pagado |
+| 3 | `falta del mínimo = 0` (antes **o después** de la fecha límite) | `MINIMUM_COVERED` | Mínimo cubierto |
+| 4 | Hoy **>** fecha límite (el mismo día límite todavía no está vencido) | `OVERDUE` | Vencido |
+| 5 | Hay pagos | `PARTIAL` | Pago parcial |
+| 6 | Sin pagos | `PENDING` | Pendiente |
+
+Sin mínimo conocido, la regla 3 nunca aplica: **solo el pago total** deja el extracto al día. Las etiquetas de los tipos
+de pago y de los estados están en `src/modules/cards/domain/labels.ts`.
+
+### Reglas: recordatorios de pago
+
+`cardReminderKind` (`src/modules/cards/domain/reminders.ts`) decide el aviso del **último extracto cerrado** de cada
+tarjeta; lo usa `sendCardReminders` (`src/modules/telegram/notifications.ts`) en el cron diario:
+
+- Solo si todavía hay que pagar para quedar al día: estado `PENDING`, `PARTIAL` u `OVERDUE` (con el mínimo cubierto o
+  el extracto pagado no se avisa).
+- **SOON**: desde `fecha límite − N días` (N = 1, 2, 3 —por defecto—, 5 o 7 en Preferencias, `User.cardReminderDays`)
+  si no se ha avisado desde ese día. **TODAY**: el día límite. **OVERDUE**: **una sola vez** después de vencer.
+- `lastReminderOn` (el último día en que se avisó) evita repetir y **recupera** el aviso si el cron no corrió: cada
+  aviso sale si `lastReminderOn` es anterior al inicio de su ventana. Como mucho tres avisos por extracto.
+- Con la preferencia en "no enviar" (`cardReminderDays = null`) el usuario no recibe ningún recordatorio de tarjetas.
+
+### Ejemplo: Visa Oro de punta a punta
+
+Cupo $ 5.000.000, registrada desde el 16/10/2026 sin deuda, **corte el 15** y pago **15 días después del corte**. Los
+montos van en pesos enteros, como los muestra la app.
+
+Ciclo (`closingDatesBetween`, `periodEndingOn`): cortes 15/11/2026, 15/12/2026, 15/01/2027; el extracto del 15/11 cubre
+**16/10/2026–15/11/2026** con fecha límite **30/11/2026** (el primero empieza en el "aplica desde"); el del 15/12 cubre
+16/11/2026–15/12/2026 con límite 30/12/2026.
+
+Libro de la tarjeta (saldo de la sección 2; `debtFromBalance`, `availableCredit`, `creditUsedPct`):
+
+| Fecha | Movimiento | Periodo (`statementPeriodFor`) | Deuda | Cupo disponible | % usado |
+|---|---|---|---|---|---|
+| 20/10/2026 | `EXPENSE` compra $ 850.000 | 15/11 | $ 850.000 | $ 4.150.000 | 17 % |
+| 02/11/2026 | `EXPENSE` compra $ 1.200.000 | 15/11 | $ 2.050.000 | $ 2.950.000 | 41 % |
+| 15/11/2026 | `EXPENSE` compra $ 350.000 (**día de corte**) | 15/11 | $ 2.400.000 | $ 2.600.000 | 48 % |
+| 16/11/2026 | `EXPENSE` compra $ 400.000 | 15/12 | $ 2.800.000 | $ 2.200.000 | 56 % |
+| 20/11/2026 | `TRANSFER` *Abono* $ 50.000 | 15/12 | $ 2.750.000 | $ 2.250.000 | 55 % |
+| 25/11/2026 | `TRANSFER` *Pago mínimo* $ 70.000 | 15/12 | $ 2.680.000 | $ 2.320.000 | 53,6 % |
+| 28/11/2026 | `TRANSFER` *Pago total del extracto* $ 2.280.000 | 15/12 | $ 400.000 | $ 4.600.000 | 8 % |
+| 01/12/2026 | `FEE` cuota de manejo $ 24.900 | 15/12 | $ 424.900 | $ 4.575.100 | 8,5 % |
+| 05/12/2026 | `EXPENSE` compra $ 180.000 | 15/12 | $ 604.900 | $ 4.395.100 | 12,1 % |
+| 10/12/2026 | `TRANSFER` *Pago total de la deuda* $ 604.900 | 15/12 | $ 0 | $ 5.000.000 | 0 % |
+| 12/12/2026 | `EXPENSE` compra $ 90.000 | 15/12 | $ 90.000 | $ 4.910.000 | 1,8 % |
+
+La columna "Periodo" es el extracto en el que **cae** cada movimiento; los pagos, en cambio, **pagan** el extracto del
+último corte antes de su fecha (el del 15/11).
+
+**Extracto del 15/11/2026**: saldo facturado = deuda al 15/11 = `850.000 + 1.200.000 + 350.000 =` **$ 2.400.000** (la
+compra del día de corte entra; la del 16/11 no). Se cierra desde el 16/11 y se registran los datos del banco con
+**mínimo $ 120.000** (`WEB`). Pagos (`paymentOptions` con la deuda de la fecha del pago, `checkPayment`,
+`statementState`):
+
+| Fecha | Pago | Opciones antes del pago (mínimo / total extracto / deuda) | Monto | Estado después | Pagado | Falta | Falta del mínimo |
+|---|---|---|---|---|---|---|---|
+| 16/11/2026 | — | $ 120.000 / $ 2.400.000 / $ 2.800.000 | — | Pendiente | $ 0 | $ 2.400.000 | $ 120.000 |
+| 20/11/2026 | *Abono* | $ 120.000 / $ 2.400.000 / $ 2.800.000 | $ 50.000 (con aviso) | Pago parcial | $ 50.000 | $ 2.350.000 | $ 70.000 |
+| 25/11/2026 | *Pago mínimo* | $ 70.000 / $ 2.350.000 / $ 2.750.000 | $ 70.000 | Mínimo cubierto | $ 120.000 | $ 2.280.000 | $ 0 |
+| 28/11/2026 | *Pago total del extracto* | $ 0 / $ 2.280.000 / $ 2.680.000 | $ 2.280.000 | Pagado | $ 2.400.000 | $ 0 | $ 0 |
+
+- El abono de $ 50.000 se registra con el aviso de `checkPayment`: "Es menos que el pago mínimo pendiente ($ 120.000):
+  el banco puede cobrar intereses de mora". *Abono* sin monto: "Escribe cuánto vas a abonar".
+- El *Pago mínimo* del 25/11 sugiere lo que **falta** del mínimo ($ 70.000), no los $ 120.000 del banco; el *Pago total
+  del extracto* del 28/11, lo que falta del saldo facturado (`2.400.000 − 120.000`).
+- **10/12/2026, *Pago total de la deuda***: el extracto que paga sigue siendo el del 15/11 (último corte antes del
+  10/12), ya pagado, así que el pago **no se enlaza** a ningún extracto. Opciones: mínimo $ 0 ("El pago mínimo de este
+  extracto ya está cubierto"), total del extracto $ 0 ("El extracto ya está pagado") y deuda **$ 604.900**: incluye la
+  compra del 16/11, la cuota de manejo y la compra del 05/12, posteriores al corte. Un pago de $ 700.000 da "El pago
+  supera la deuda de la tarjeta ($ 604.900)"; con la deuda en 0, "La tarjeta no tiene deuda por pagar".
+- Si ese *Pago total de la deuda* se hubiera registrado con fecha 30/11/2026, el monto sería la deuda a esa fecha,
+  **$ 400.000** (sin la cuota de manejo ni la compra del 05/12).
+
+**Extracto del 15/12/2026** (hoy, 15/12/2026, es el día de corte): `closedPeriodsBetween` aún devuelve solo el 15/11; el
+periodo sigue abierto y un pago con fecha de hoy pagaría el extracto del 15/11. Desde el 16/12 el cron lo cierra con
+saldo facturado **$ 90.000** (la compra del 12/12) y límite 30/12/2026. Antes de que se cierre, `paymentPreview` del
+16/12 lo muestra **estimado**: $ 90.000, sin mínimo, estado Pendiente; opciones: mínimo `null` ("Registra el pago
+mínimo del extracto del 15/12/2026 o usa otro tipo de pago"), total del extracto $ 90.000 y deuda $ 90.000. Una tarjeta
+sin ningún corte pasado no tiene extracto: solo *Pago total de la deuda* o *Abono* ("La tarjeta aún no tiene un
+extracto cerrado: usa Pago total de la deuda o Abono").
+
+Otros estados del extracto del 15/11 ($ 2.400.000, límite 30/11/2026) según los pagos:
+
+| Caso | Fecha | Estado | Falta | Falta del mínimo |
+|---|---|---|---|---|
+| Sin pagos | 30/11/2026 (día límite) | Pendiente | $ 2.400.000 | $ 120.000 |
+| Sin pagos | 01/12/2026 | Vencido | $ 2.400.000 | $ 120.000 |
+| Solo el abono de $ 50.000 | 01/12/2026 | Vencido | $ 2.350.000 | $ 70.000 |
+| Abono + mínimo pagado tarde (02/12) | 02/12/2026 | Mínimo cubierto | $ 2.280.000 | $ 0 |
+| Sin mínimo registrado, pagó $ 2.000.000 | 20/11/2026 | Pago parcial | $ 400.000 | `null` |
+| Sin mínimo registrado, pagó $ 2.000.000 | 01/12/2026 | Vencido | $ 400.000 | `null` |
+| Sin mínimo registrado, pagó $ 2.400.000 | 01/12/2026 | Pagado | $ 0 | `null` |
+
+Un extracto de $ 90.000 con un mínimo de $ 120.000 tendría mínimo efectivo **$ 90.000** (nunca más que el saldo); uno
+de $ 0 o con saldo a favor queda en "Sin saldo por pagar".
+
+Cupo en otros casos (`availableCredit`, `creditUsedPct`, cupo $ 5.000.000): saldo − $ 5.200.000 → disponible
+**− $ 200.000** y **104 %** usado (sobre el cupo); saldo a favor $ 30.000 → deuda $ 0 y disponible **$ 5.030.000**; sin
+cupo registrado → disponible y % `null`.
+
+### Ejemplo: cambios de fecha de corte, corte 31 y día fijo
+
+Sobre la misma Visa (corte 15, 15 días después), con el extracto del 15/11 ya cerrado:
+
+| Cambio | Cortes (`closingDatesBetween`) | Periodos nuevos (`periodEndingOn`) |
+|---|---|---|
+| Corte **28**, fecha límite **día fijo 5**, aplica desde 20/11/2026 | 15/11/2026, **28/11/2026**, 28/12/2026, 28/01/2027 | 16/11–28/11/2026, límite **05/12/2026**; 29/11–28/12/2026, límite **05/01/2027** |
+| Corte **10**, 15 días después, aplica desde 20/11/2026 | 15/11/2026, **10/12/2026**, 10/01/2027 | 16/11–10/12/2026, límite 25/12/2026; 11/12/2026–10/01/2027, límite 25/01/2027 |
+
+- En el primero, noviembre tiene **dos cortes**: el 15 con la regla vieja y el 28 con la nueva. La regla vieja deja de
+  generar cortes desde el 20/11 (su 15/12 ya no existe).
+- En el segundo, el día 10 ya pasó en noviembre cuando aplica la regla: el primer corte nuevo es el **10/12** y ese
+  periodo es más largo (25 días).
+
+Corte **31** desde el 01/01/2027, 15 días después: cortes 31/01/2027 (límite 15/02), **28/02/2027** (límite 15/03),
+31/03/2027 (límite 15/04) y **30/04/2027** (límite 15/05); el periodo del 28/02 es 01/02/2027–28/02/2027.
+`dayInMonth(febrero 2028, 31)` = **29/02/2028**.
+
+Fecha límite con **día fijo** (`dueDateFor`):
+
+| Corte | Día fijo | Fecha límite |
+|---|---|---|
+| 15/11/2026 | 20 | 20/11/2026 (mismo mes, después del corte) |
+| 15/11/2026 | **5** | **05/12/2026** (el 5 de noviembre es antes del corte: mes siguiente) |
+| 15/11/2026 | 15 | 15/12/2026 (el mismo día del corte no cuenta) |
+| 28/12/2026 | 5 | 05/01/2027 (cruza de año) |
+| 15/02/2027 | 31 | 28/02/2027 (recortado al último día) |
+| 31/01/2027 | 30 | 28/02/2027 |
+
+Validación (`validateCycleRule`): corte 32 → "El día de corte debe estar entre 1 y 31"; día fijo y N días a la vez (o
+ninguno) → "Indica la fecha límite como día del mes o como días después del corte (solo una)"; 61 días → "Los días
+después del corte deben estar entre 1 y 60".
+
+Cierre automático: hoy 16/12/2026, el cron mira desde el `16/12/2026 − 93 días =` **14/09/2026**.
+
+### Ejemplo: recordatorios del extracto del 15/11
+
+Fecha límite 30/11/2026, 3 días antes (ventana desde el 27/11). Si **solo** se hubiera hecho el abono de $ 50.000 (el
+mínimo sigue sin cubrir), `cardReminderKind` da:
+
+| Hoy | Estado | Último aviso (`lastReminderOn`) | Aviso |
+|---|---|---|---|
+| 26/11/2026 | Pago parcial | — | ninguno (antes de la ventana) |
+| 27/11/2026 | Pago parcial | — | **SOON** |
+| 28/11/2026 | Pago parcial | 27/11/2026 | ninguno (ya se avisó) |
+| 29/11/2026 (el cron no corrió el 27 ni el 28) | Pago parcial | — | **SOON** (se recupera) |
+| 30/11/2026 | Pago parcial | 27/11/2026 | **TODAY** |
+| 01/12/2026 | Vencido | 30/11/2026 | **OVERDUE** |
+| 02/12/2026 | Vencido | 01/12/2026 | ninguno (una sola vez) |
+| 03/12/2026 (el cron no corrió el 01 ni el 02) | Vencido | 30/11/2026 | **OVERDUE** (se recupera) |
+
+En el ejemplo real el mínimo quedó cubierto el 25/11, así que el 27/11 no hay aviso (estado "Mínimo cubierto"); con el
+extracto pagado, tampoco.
+
+### Tarjetas en Resumen y Tableros
+
+Detalle de cada cálculo en la sección 9; lo propio de las tarjetas:
+
+- **Patrimonio** (`buildNetWorth` en `src/modules/dashboard/domain/net-worth.ts`): las cuentas de tipo
+  `LIABILITY_TYPES` (`CREDIT_CARD`) **restan** del total (el saldo es negativo) y se reportan aparte en `liabilities`
+  (lo que se debe, en positivo; un saldo a favor lo reduce). **No entran en la distribución por entidad** (la deuda de
+  una tarjeta no "achica" el saldo del banco de la misma entidad); en la distribución por tipo quedan con valor
+  negativo, para que el historial por tipo cuadre con el total. Resumen muestra "Activos − deudas".
+- **Flujo de caja sin doble conteo** (D-9, D-27, D-30): la compra es el gasto (`EXPENSE`, en la fecha de la compra); el
+  pago es una `TRANSFER` y **no** es gasto; los intereses y la cuota de manejo son `FEE`, gasto financiero **aparte** de
+  "Gastos del mes"; la devolución es ingreso (`INCOME`).
+- **Reporte de tarjetas en Tableros** (`src/modules/dashboard/domain/card-report.ts`, mismo rango de meses que el flujo
+  de caja): `monthlyByCard` suma por mes y tarjeta, en COP, los `EXPENSE` hechos con cada tarjeta (gasto) y aparte los
+  `FEE` con tarjeta (cargos); `monthlyDebt` da la deuda de cada tarjeta de crédito al cierre de cada mes (el mes en
+  curso, a hoy; un saldo a favor cuenta como 0). `cardSeries` le da a cada tarjeta un lugar fijo por orden de creación:
+  las primeras 5 (`MAX_CARD_SERIES`) van solas y el resto en "Otras".
+
+Ejemplo con la Visa Oro (hoy 15/12/2026):
+
+| Mes | Gasto con la tarjeta | Cargos (`FEE`) | Pagos (`TRANSFER`, no cuentan) | Deuda al cierre |
+|---|---|---|---|---|
+| Oct 2026 | $ 850.000 | $ 0 | $ 0 | $ 850.000 |
+| Nov 2026 | $ 1.950.000 | $ 0 | $ 2.400.000 | $ 400.000 |
+| Dic 2026 (al 15) | $ 270.000 | $ 24.900 | $ 604.900 | $ 90.000 |
+
+En el flujo de caja las compras cuentan **una vez** ($ 3.070.000 en el rango) aunque la tarjeta se pagó con
+$ 3.004.900 desde el banco; la cuota de manejo de $ 24.900 va en los cargos.
+
+Patrimonio de hoy con la cuenta de ahorros de la sección 2 (Bancolombia, $ 1.611.600), la cajita de la sección 3 (Nu,
+$ 6.091.594,06) y la Visa Oro de Bancolombia (saldo − $ 90.000):
+
+- Total **$ 7.613.194,06**; activos $ 7.703.194,06; `liabilities` **$ 90.000**.
+- Por tipo: Cajita 79,1 %, Cuenta bancaria 20,9 %, Tarjeta de crédito − $ 90.000 (− 1,2 %).
+- Por entidad: Nu $ 6.091.594,06 (79,1 %) y Bancolombia **$ 1.611.600** (20,9 %), no $ 1.521.600: la deuda de la
+  tarjeta no se descuenta de la entidad.
+
+---
+
+## 9. Resumen y tableros
 
 Funciones puras en `src/modules/dashboard/domain/`; las consultas que las alimentan están en
 `src/modules/dashboard/queries.ts`.
 
-### 8.1 Flujo de caja y tasa de ahorro
+### 9.1 Flujo de caja y tasa de ahorro
 
 - **Solo `INCOME` y `EXPENSE`** cuentan como ingreso y gasto (`CASHFLOW_TYPES`, D-9). Transferencias, rendimientos,
   impuestos, comisiones, ajustes y operaciones de inversión **no** entran. La moneda es la de la cuenta del movimiento.
+- Con tarjeta de crédito, la compra es el gasto y el pago de la tarjeta es una transferencia: no hay doble conteo; los
+  intereses y la cuota de manejo (`FEE`) van aparte (sección 8).
 - `neto = ingresos − gastos`.
 - **Tasa de ahorro** (`savingsRate` en `cashflow.ts`): `(ingresos − gastos) / ingresos`, con 1 decimal; puede ser
   negativa; `null` si no hubo ingresos.
@@ -526,7 +834,7 @@ Ejemplo (`buildCashflow` + `summarizeCashflow`, TRM de la sección 7):
 - Octubre: `(6.500.000 − 4.200.000) / 6.500.000 = 35,38 % → 35,4 %`.
 - Promedio mensual: ingresos $ 6.898.550,00, gastos $ 4.427.466,67, neto $ 2.471.083,33; 1 mes con déficit.
 
-### 8.2 Gastos por categoría (dona del Resumen)
+### 9.2 Gastos por categoría (dona del Resumen)
 
 `rankCategoryExpenses` (`cashflow.ts`): suma los `EXPENSE` del mes por categoría en COP (una sola TRM: la de
 `conversionDate` del mes), de mayor a menor, con `% = categoría / total` a 1 decimal. Los gastos sin categoría, o de una
@@ -535,7 +843,7 @@ categoría borrada, van a **"Sin categoría"**.
 Noviembre 2026: Arriendo $ 2.300.000 (57,8 %), Mercado $ 1.250.000 (31,4 %), Sin categoría $ 350.000 (8,8 %; incluye
 $ 50.000 de una categoría borrada) y Suscripciones US$ 20 = $ 82.400 (2,1 %). Total $ 3.982.400.
 
-### 8.3 Comparativo de categorías (Tableros)
+### 9.3 Comparativo de categorías (Tableros)
 
 - Períodos (`comparisonPeriods` en `compare.ts`): mes contra el mes anterior o año contra el año anterior. Si el período
   elegido **está en curso**, los dos se cortan en el mismo día: del 1 hasta hoy y lo mismo en el anterior, acotado a su
@@ -555,7 +863,7 @@ Ejemplo, hoy 15/12/2026, modo mes: **01/12–15/12/2026 contra 01/11–15/11/202
 
 Las suscripciones cuestan lo mismo en dólares; la diferencia en pesos sale solo de la TRM (3.985,50 contra 4.120).
 
-### 8.4 Patrimonio
+### 9.4 Patrimonio
 
 `getNetWorth` (`queries.ts`) + `buildNetWorth` (`net-worth.ts`). Suma **todas** las cuentas (también las archivadas) con
 este valor, en su moneda, y lo convierte con la TRM vigente hoy:
@@ -566,6 +874,7 @@ este valor, en su moneda, y lo convierte con la TRM vigente hoy:
 | Cajitas | **Saldo estimado de hoy** (registrado + causado, sección 3) |
 | CDTs | Saldo contable (el capital). El **interés causado no se suma**: va aparte, "Sin contar $ X causados en CDTs" |
 | Inversiones | Efectivo + valor de mercado de las posiciones (sección 6) |
+| Tarjetas de crédito | Saldo contable (negativo = deuda): **resta** y se reporta aparte como pasivo (`liabilities`); no entra en la distribución por entidad (sección 8) |
 
 - Cuentas en 0 se omiten; las de USD sin TRM se omiten y marcan `missingRate`.
 - Los saldos negativos **sí restan** del total, pero los porcentajes por tipo se calculan sobre `activos` = suma de los
@@ -596,7 +905,7 @@ mes en curso se reemplaza por el patrimonio de hoy. Con las dos cuentas de la se
 - Octubre (31/10, TRM 3.950): `3.200.000 + 250 × 3.950 = $ 4.187.500,00`.
 - Noviembre (30/11, TRM 4.120): `1.731.600 + 1.250 × 4.120 = $ 6.881.600,00`.
 
-### 8.5 Rendimiento por producto (cajitas, CDTs y fondos)
+### 9.5 Rendimiento por producto (cajitas, CDTs y fondos)
 
 `getProductYields` (`queries.ts`) + `summarizeProductYields` y `weightedRate` (`product-yields.ts`):
 
@@ -627,7 +936,7 @@ E.A. ponderada: `(6.073.100 × 8,25 + 10.000.000 × 12 + 23.280.000 × (−2,471
 
 ---
 
-## 9. Recurrentes: próximas fechas
+## 10. Recurrentes: próximas fechas
 
 ### Reglas
 
@@ -677,7 +986,7 @@ próxima fecha en 30/04/2027.
 
 ---
 
-## 10. Mapa rápido: fórmula → archivo
+## 11. Mapa rápido: fórmula → archivo
 
 Rutas relativas a `src/`:
 
@@ -693,7 +1002,11 @@ Rutas relativas a `src/`:
 | Inversiones | `modules/investments/domain/positions.ts`, `portfolio.ts` | `computePositions`, `valuePosition` |
 | TRM | `modules/fx/domain/convert.ts` | `toCop`, `rateAsOf`, `conversionDate` |
 | Totales de Movimientos | `modules/transactions/domain/totals.ts` | `totalsInCop` |
-| Resumen y tableros | `modules/dashboard/domain/*.ts` | `buildCashflow`, `buildNetWorth`, `compareCategories` |
+| Tarjetas: ciclo de facturación | `modules/cards/domain/cycle.ts` | `closingDatesBetween`, `dueDateFor`, `periodEndingOn`, `closedPeriodsBetween` |
+| Tarjetas: deuda, cupo, estado y pagos | `modules/cards/domain/statement.ts`, `labels.ts` | `debtFromBalance`, `availableCredit`, `statementState`, `paymentOptions`, `checkPayment` |
+| Tarjetas: extractos y pagos (BD) | `modules/cards/statements.ts`, `modules/cards/preview.ts` | `closeDueStatements`, `recordStatement`, `payCard`, `paymentPreview` |
+| Tarjetas: recordatorios | `modules/cards/domain/reminders.ts` | `cardReminderKind` |
+| Resumen y tableros | `modules/dashboard/domain/*.ts` | `buildCashflow`, `buildNetWorth`, `compareCategories`, `monthlyDebt` |
 | Recurrentes | `modules/recurring/domain/schedule.ts` | `nextOccurrence`, `resolveAnchorDay`, `planRun` |
 
 Cada archivo de `domain/` tiene su `*.test.ts` al lado con más casos. Si cambias una fórmula, actualiza la prueba, este

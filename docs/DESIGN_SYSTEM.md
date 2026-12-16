@@ -2,8 +2,8 @@
 
 > Cómo se ve la app y por qué: paleta, tokens, tipografía, formatos, componentes y, sobre todo, las reglas de las
 > gráficas. Resume las decisiones D-17 (sistema visual) y D-18 (navegación) del
-> [plan de desarrollo](DEVELOPMENT_PLAN.md) y los resultados de los pasos 14.2 (íconos) y 14.4 (accesibilidad). Para la
-> estructura del código ver [ARCHITECTURE.md](ARCHITECTURE.md).
+> [plan de desarrollo](DEVELOPMENT_PLAN.md) y los resultados de los pasos 14.2 (íconos), 14.4 (accesibilidad) y 18.5 a
+> 18.7 (tarjetas). Para la estructura del código ver [ARCHITECTURE.md](ARCHITECTURE.md).
 >
 > Fuente de verdad: `src/app/globals.css` (tokens), `src/components/charts/*` (gráficas), `src/components/ui/*`
 > (shadcn/ui), `src/lib/money.ts` y `src/lib/dates.ts` (formatos). Si este documento y el código no coinciden, manda el
@@ -219,6 +219,7 @@ ticks en % de los ejes, ver abajo). Ejemplos obtenidos ejecutando las funciones 
 | `formatMoney(-25000)` | `-$ 25.000` | Guion normal; en la UI los negativos se muestran con `<Amount signed>` |
 | `formatMoneyCompact(1500000)` | `$1,5 M` | Ejes y valores centrales; máximo 1 decimal, sin espacio tras `$` |
 | `formatMoneyCompact(850000)` | `$850 k` | |
+| `formatMoneyCompact(8000)` | `$8 k` | Siempre "k" minúscula (ver abajo) |
 | `formatMoneyCompact(-2300000)` | `-$2,3 M` | |
 | `formatMoneyCompact(1250000000)` | `$1250 M` | `Intl` en es-CO no abrevia "mil millones" |
 | `formatMoneyCompact(0)` | `$ 0` | El cero sí lleva espacio |
@@ -229,6 +230,8 @@ ticks en % de los ejes, ver abajo). Ejemplos obtenidos ejecutando las funciones 
 
 - `formatMoney` y `formatMoneyCompact` reemplazan el espacio duro de `Intl` por un espacio normal; `Amount` evita el
   salto de línea con `whitespace-nowrap`.
+- `formatMoneyCompact` escribe **siempre "k"** para miles: los datos de `Intl` en es-CO dan "8 K" pero "16 k", y un
+  mismo eje mezclaba las dos (corregido en el paso 18.7; prueba en `money.test.ts`).
 - `<Amount>` sin `signed` muestra el valor tal cual (sin color). Usa `signed` cuando el signo importa (neto, saldo de un
   movimiento, rendimientos); no lo uses para totales que siempre son positivos.
 - Entrada de dinero: `MoneyInput` muestra miles con punto mientras se escribe (`6.667.000`), prefijo `$` o `US$`, y
@@ -303,7 +306,26 @@ Píldoras `text-xs`. Variantes: `default` (primary, para lo que pide atención: 
 "Programada", perfil de riesgo) y `destructive`. Tipos de movimiento: `outline` con `bg-income/10 text-income`
 (ingreso, rendimiento), `bg-expense/10 text-expense` (gasto, impuesto, comisión) o `secondary` (traslados). Regla:
 **el estado se lee en el texto** y, cuando es un estado de tiempo o riesgo, también con ícono (`CdtStatusBadge`,
-`RiskBadge`), nunca solo con el color.
+`RiskBadge`, `StatementStatusBadge`), nunca solo con el color.
+
+**Estado de pago de un extracto** (`StatementStatusBadge` en `modules/cards/components/card-status.tsx`; textos en
+`STATEMENT_STATUS_LABELS`): siempre ícono lucide + palabra, en las tarjetas de Tarjetas, el detalle y la tabla de
+extractos.
+
+| Estado | Texto | Ícono | Variante |
+|---|---|---|---|
+| `OVERDUE` | "Vencido" | `AlertTriangle` | `destructive` |
+| `PENDING` | "Pendiente" | `Clock` | `outline` |
+| `PARTIAL` | "Pago parcial" | `CircleDashed` | `outline` |
+| `MINIMUM_COVERED` | "Mínimo cubierto" | `ShieldCheck` | `secondary` |
+| `PAID` | "Pagado" | `CheckCircle2` | `secondary` |
+| `NOTHING_DUE` | "Sin saldo por pagar" | `CheckCircle2` | `secondary` |
+
+Un extracto que aún no se ha cerrado lleva además la insignia **"Estimado"** (`EstimatedBadge`: `outline`, ícono
+`CircleDot`, `title` "El extracto se cierra al pagar o al registrar los datos del banco"). En Movimientos, la tarjeta
+usada va como insignia `outline` junto a la cuenta (`CardBadge` en `transactions-table.tsx`): ícono `CreditCard`
+(`aria-hidden`), "Tarjeta " solo para lectores de pantalla (`sr-only`) y "•••• 4321" (o el nombre, si no tiene
+últimos 4 dígitos), con `title` "Con la tarjeta …".
 
 ### 5.4 Estados vacíos, carga, error y 404
 
@@ -326,6 +348,15 @@ Píldoras `text-xs`. Variantes: `default` (primary, para lo que pide atención: 
   consecuencia, "Cancelar" + acción (`destructive` por defecto), "Procesando…" mientras corre, toast de éxito o
   error.
 - **`Sheet`**: menú "Más" del celular (desde abajo, `rounded-t-2xl`).
+- **Elegir entre opciones con monto** ("Pagar tarjeta", `modules/cards/components/pay-card-dialog.tsx`): la
+  descripción dice la situación ("Debes $ X. Extracto del …, fecha límite …") y por qué el pago no es un gasto; las
+  opciones son un `RadioGroup` (`aria-label="Tipo de pago"`) de filas con borde: nombre, una pista corta y el **monto
+  a la derecha** (`Amount`). Las que no aplican quedan **deshabilitadas con el motivo en texto** en lugar de la pista
+  ("Aún no hay extracto", "Registra el mínimo del extracto", "Ya está cubierto", "El extracto ya está pagado"); la
+  elegida, con borde `primary` y fondo `accent/50`. Elegir una opción prellena el monto, que sigue siendo editable.
+- **Aviso en vivo antes de confirmar**: si lo escrito tiene una consecuencia (un abono por debajo del mínimo), aparece
+  debajo de los campos el mismo aviso que daría el servidor (`checkPayment`), en un bloque `bg-accent` con ícono
+  `TriangleAlert` y `role="status"`. Avisa, no bloquea.
 
 ### 5.6 Formularios
 
@@ -335,15 +366,20 @@ Píldoras `text-xs`. Variantes: `default` (primary, para lo que pide atención: 
   **`AccountSelect`** / **`CategorySelect`** (`entity-selects.tsx`: agrupados por tipo, con ícono de categoría) e
   **`InstitutionSelect`** (punto de color + nombre, opción "Sin entidad").
 - Campos inválidos: `aria-invalid` (borde `destructive`). Selección de tipo de movimiento o dinero inicial:
-  `role="radiogroup"` con `aria-label`. Vistas previas calculadas (interés de un CDT, liquidación, operación):
-  `aria-live="polite"`.
+  `role="radiogroup"` con `aria-label`; tipo de pago de una tarjeta: `RadioGroup` de shadcn (5.5). Vistas previas
+  calculadas (interés de un CDT, liquidación, operación): `aria-live="polite"`.
+- Últimos 4 dígitos de una tarjeta: `Input` con `inputMode="numeric"`, `maxLength={4}`, `autoComplete="off"` y solo
+  dígitos; el diálogo dice qué se guarda y qué nunca (número completo, vencimiento, código de seguridad).
 
 ### 5.7 Avisos (toasts)
 
 `sonner` (`ui/sonner.tsx`), arriba al centro, `richColors`, colores de `popover`, íconos lucide por tipo. Se usan
 `toast.success` (acción completada) y `toast.error` (mensaje del servidor en español); `toast.info` solo para efectos
-secundarios (recurrentes pausados). Avisos persistentes dentro de la página: bloque `bg-accent text-accent-foreground`
-con ícono y `role="status"` (ej. `MissingRateNote`, TRM faltante).
+secundarios (recurrentes pausados) y `toast.warning` para un aviso del servidor después de guardar (abono por debajo
+del mínimo). Una acción que se puede revertir lleva el botón **"Deshacer"** en el toast (`action`; hoy, el pago de una
+tarjeta: "Pago de $ X registrado" → "Pago deshecho"). Avisos persistentes dentro de la página: bloque
+`bg-accent text-accent-foreground` con ícono y `role="status"` (ej. `MissingRateNote`, TRM faltante); si es una
+alerta, `bg-destructive/10 text-destructive` (extractos vencidos en el widget "Tarjetas").
 
 ### 5.8 Íconos
 
@@ -354,21 +390,47 @@ con ícono y `role="status"` (ej. `MissingRateNote`, TRM faltante).
   `CategoryIcon` los pinta en un cuadro de 28 px con el color de la categoría al ~13 % de fondo; `tag` si no hay
   ícono. Para agregar uno: súmalo a ambos mapas.
 
+### 5.9 Deudas (tarjetas de crédito)
+
+Una deuda se muestra como **etiqueta en texto + monto sin signo**, no como un saldo negativo en rojo:
+
+- **"Debes"** encima de `<Amount value={deuda} />` (sin `signed`, sin color), o **"Saldo a favor"** si la tarjeta
+  tiene saldo positivo. Así en la tarjeta de Tarjetas (`CreditCardTile` en `modules/cards/components/card-tiles.tsx`,
+  `text-2xl`), en el detalle (`StatCard` "Debes" con tono `expense`, o "Saldo a favor" con `income`), en los
+  encabezados de Tarjetas y Cuentas ("Debes $ X en tarjetas de crédito"; `StatCard` "Deuda total" en Tarjetas) y en el
+  diálogo de pago ("Debes **$ X**."). Las filas compactas dicen "de deuda" debajo del monto.
+- **Cupo usado** (`CreditLimitBar`): barra `Progress` (`h-2`, fondo `bg-quaternary/50`) con el texto
+  "Disponible $ X" a la izquierda y "45 % de $ Y" a la derecha, y `aria-label` "Cupo usado: …". Si la deuda pasa el
+  cupo, la barra y el disponible van en `--expense` y el texto agrega **"· sobre el cupo"** (el color nunca va solo).
+  Sin cupo registrado: "Sin cupo registrado".
+- **Cuentas**: las tarjetas de crédito no se suman al disponible; van aparte en la sección **"Tarjetas de crédito
+  (deudas)"**, con ícono `CreditCard`, entidad y "•••• 4321", "Debes"/"Saldo a favor" y enlace a su pantalla.
+- **Resumen**: "Patrimonio hoy" lleva la pista **"Activos $ X − deudas $ Y"**; la dona de distribución reparte solo
+  los **activos** (centro "Activos") y debajo una línea aparte: "Deudas de tarjetas de crédito: −$ Y · Patrimonio:
+  $ Z" (aquí la deuda sí va con `<Amount signed>` porque resta).
+- **Widget "Tarjetas"** del Resumen (`CardsWidget` en `modules/dashboard/components/summary-widgets.tsx`, solo si hay
+  tarjetas de crédito): "Debes en N tarjetas" (o "No debes nada en tus tarjetas") con el total; los extractos vencidos
+  como aviso `bg-destructive/10 text-destructive` con ícono `TriangleAlert`, `role="status"` y texto ("1 extracto
+  vencido sin cubrir el mínimo"); y el próximo pago con la tarjeta, el monto, "Pago mínimo" o "Total del extracto" y
+  "antes del …" o "vencido el …".
+
 ## 6. Gráficas
 
 Recharts 3 a través de componentes propios. **No uses Recharts directamente en una página**: usa (o extiende) estos.
 
 | Componente | Tipo | Dónde |
 |---|---|---|
-| `components/charts/time-series-chart.tsx` | Área, línea o barras en el tiempo | Resumen, Cajitas, Fondos |
+| `components/charts/time-series-chart.tsx` | Área, línea o barras en el tiempo | Resumen, Cajitas, Fondos, Tarjetas, Tableros |
 | `components/charts/donut-chart.tsx` | Dona + lista de valores | Resumen, Inversiones |
 | `components/charts/chart-tooltip.tsx` | `ChartTooltip` y `ChartLegend` | Todas |
-| `components/charts/monthly-table.tsx` | Tabla alternativa "Ver como tabla" | Resumen, Cajitas, Fondos |
+| `components/charts/monthly-table.tsx` | Tabla alternativa "Ver como tabla" | Resumen, Cajitas, Fondos, Tarjetas, Tableros |
 | `components/charts/palette.ts` | `CHART_COLORS`, `CHART_OTHER`, `CHART_GRID`, `topWithOther` | Todas |
 | `modules/dashboard/components/dashboard-charts.tsx` | Ingresos vs gastos (barras), patrimonio (área) | Resumen |
 | `modules/dashboard/components/net-flow-chart.tsx` | Ahorro neto (barras sobre/bajo cero) | Tableros |
 | `modules/dashboard/components/category-comparison-chart.tsx` | Barras horizontales actual vs anterior | Tableros |
 | `modules/dashboard/components/product-rates-chart.tsx` | Barras horizontales de E.A. por tipo | Tableros |
+| `modules/cards/components/card-debt-chart.tsx` | Deuda al cierre de cada mes (área, una serie) | Detalle de una tarjeta |
+| `modules/dashboard/components/card-report-charts.tsx` | Gasto por tarjeta (barras agrupadas), intereses y cuotas de manejo (barras), deuda por tarjeta (líneas; área si es una) | Tableros → "Tarjetas" (`cards-report.tsx`) |
 
 ### 6.1 Paleta categórica
 
@@ -401,6 +463,13 @@ corresponde al **puesto** (la más grande es morada), no a la categoría: el nom
 color por significado: `ProductRatesChart` colorea por tipo de producto en orden fijo (Cajitas = 1, CDTs = 2,
 Fondos = 3), nunca por rango.
 
+**Tarjetas: color fijo por tarjeta, 5 + "Otras".** En Tableros → "Tarjetas" el color sigue a la **tarjeta**, no a su
+puesto: `cardSeries` (`modules/dashboard/domain/card-report.ts`) les da un lugar por **orden de creación** (incluidas
+las archivadas), así una tarjeta conserva su color aunque cambie el rango o el monto. Las 5 primeras
+(`MAX_CARD_SERIES`) usan `CHART_COLORS[colorIndex]` (`--chart-1` a `--chart-5`); de la 6.ª en adelante se suman en
+**"Otras"** con `CHART_OTHER`. Nunca se repite un color. La gráfica de deuda usa solo las de crédito, con el mismo
+color que tienen en la de gasto.
+
 ### 6.3 Significados fijos
 
 | Qué | Color | Dónde |
@@ -410,7 +479,9 @@ Fondos = 3), nunca por rango.
 | Período actual | `--chart-1` | `CategoryComparisonChart` |
 | Período anterior | `--chart-other` (gris, para que resalte el actual) | `CategoryComparisonChart` |
 | "Otros" | `--chart-other` | `topWithOther` |
-| Una sola serie | `--chart-1` (por defecto) | Patrimonio, saldo y tasa de cajitas y fondos |
+| Cada tarjeta | `--chart-1` … `--chart-5` según su orden de creación | `CardSpendChart`, `CardDebtByMonthChart` |
+| "Otras" tarjetas (6.ª en adelante) | `--chart-other` | `cardSeries` |
+| Una sola serie | `--chart-1` (por defecto) | Patrimonio, saldo y tasa de cajitas y fondos; deuda de una tarjeta (detalle); intereses y cuotas de manejo |
 
 **Ingreso vs gasto en gráficas es morado vs naranja, nunca verde vs rojo** (indistinguibles para deuteranopía y
 protanopía). El verde/rojo de `--income`/`--expense` es solo para texto con signo.
@@ -432,8 +503,8 @@ protanopía). El verde/rojo de `--income`/`--expense` es solo para texto con sig
 - **Cursor del tooltip**: en barras, banda `--muted` al 60 %; en líneas y áreas, línea de 1 px `--muted-foreground`.
 - **Dona**: agujero del 64 %, 1,5° entre segmentos, borde de 2 px color `--card`, total compacto al centro, sin
   animación.
-- **Alturas**: series de tiempo 260 px (tasa de cajita 200), ahorro neto 240, dona 220; barras horizontales según
-  las filas (`filas × 44 + 32` en la comparación, `filas × 32 + 32` en tasas).
+- **Alturas**: series de tiempo 260 px (tasa de cajita 200, intereses y cuotas de manejo 200), ahorro neto 240, dona
+  220; barras horizontales según las filas (`filas × 44 + 32` en la comparación, `filas × 32 + 32` en tasas).
 
 ### 6.5 Tooltip, leyenda y texto
 
@@ -458,6 +529,8 @@ Toda gráfica tiene sus cifras en texto:
 | Ahorro neto (Tableros) | `<details>` "Detalle por mes" (abierto si hay ≤ 6 meses) |
 | Comparación por categoría | Tabla siempre visible con todas las categorías (la gráfica muestra las 8 mayores) |
 | E.A. por producto | Tabla de productos debajo |
+| Deuda al cierre de cada mes (detalle de una tarjeta) | `MonthlyTable` "Ver como tabla" (columna "Deuda") |
+| Tarjetas en Tableros: gasto por tarjeta, intereses y cuotas, deuda por tarjeta | `MonthlyTable` en cada una (una columna por tarjeta + "Total"; "Cargos" en la de intereses) |
 
 `MonthlyTable` es un `<details>` cerrado ("Ver como tabla") con `<caption class="sr-only">`, `th scope="col"` y
 `th scope="row"` por mes, cifras `tabular` alineadas a la derecha y `—` para valores vacíos.
@@ -469,6 +542,8 @@ Toda gráfica tiene sus cifras en texto:
 | ¿Cómo evoluciona un saldo/acumulado? | **Área** (una serie) | `TimeSeriesChart kind="area"` |
 | ¿Cómo cambia una tasa o se comparan tendencias? | **Línea** | `TimeSeriesChart kind="line" unit="percent"` |
 | ¿Cuánto por período (ingresos, gastos)? | **Barras verticales** | `TimeSeriesChart kind="bar"` |
+| ¿Cuánto por período con cada tarjeta? | **Barras verticales agrupadas** (una serie por tarjeta) | `CardSpendChart` |
+| ¿Cómo evoluciona la deuda de cada tarjeta? | **Líneas** (área si es una sola tarjeta) | `CardDebtByMonthChart` |
 | ¿Sobra o falta cada mes? | Barras sobre/bajo cero | `NetFlowChart` |
 | ¿Cada categoría vs el período anterior? | **Barras horizontales** agrupadas | `CategoryComparisonChart` |
 | Ranking con nombres largos | Barras horizontales | `ProductRatesChart` |
@@ -508,8 +583,8 @@ Breakpoints de Tailwind por defecto: `sm` 640 px, `md` 768 px, `lg` 1024 px, `xl
 - **`aria-*` en uso**: `aria-current="page"` (navegación y menú "Más"), `aria-pressed` (atajos de fecha, selector de
   íconos), `aria-invalid` (campos con error), `aria-live="polite"` (vistas previas de cálculos), `aria-busy` (carga),
   `aria-labelledby` (secciones), `aria-label` en `nav` ("Principal", "Cambiar de mes", "Cambiar de período") y en
-  barras de progreso ("Avance de la meta: 40 %"); `role="alert"` (errores), `role="status"` (carga, avisos),
-  `role="radiogroup"` y `role="group"`.
+  barras de progreso ("Avance de la meta: 40 %", "Cupo usado: 45 %"); `role="alert"` (errores), `role="status"`
+  (carga, avisos), `role="radiogroup"` y `role="group"`.
 - **Gráficas**: Recharts 3 las hace enfocables y navegables con flechas (capa de accesibilidad activa por defecto),
   mostrando el tooltip; además cada una tiene tabla o lista (6.6) con `<caption>` y encabezados con `scope`.
 - **Contraste**: sección 2.4; todo el texto pasa 4,5:1 en ambos modos.
@@ -574,7 +649,8 @@ Breakpoints de Tailwind por defecto: `sm` 640 px, `md` 768 px, `lg` 1024 px, `xl
 - [ ] Usa `TimeSeriesChart` o `DonutChart`; si necesitas otra forma, cópiale ejes, rejilla, tooltip y leyenda a un
       componente nuevo en `components/charts` o en el módulo.
 - [ ] Colores de `CHART_COLORS` en orden (sin saltar ni reciclar), `CHART_OTHER` para "Otros"/anterior,
-      `topWithOther` si hay categorías (máximo 6 + Otros).
+      `topWithOther` si hay categorías (máximo 6 + Otros). Si el color debe seguir a una cosa (como cada tarjeta, 6.2),
+      dale un lugar fijo y agrupa lo que no quepa en "Otras".
 - [ ] Ingreso/gasto: morado (`CHART_COLORS[0]`) vs naranja (`CHART_COLORS[2]`), nunca verde vs rojo.
 - [ ] Un solo eje Y; si hay dos unidades, dos gráficas.
 - [ ] Barras ≤ 24 px con punta redondeada de 4 px; líneas de 2 px; rejilla `CHART_GRID` sólida.

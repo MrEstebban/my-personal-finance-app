@@ -1,8 +1,8 @@
 # Modelo de datos de Mis Finanzas
 
 > Cada tabla de la base de datos, para qué existe, quién la escribe y qué reglas la protegen. Los diagramas ER están en
-> [ARCHITECTURE.md, sección 7](ARCHITECTURE.md#7-modelo-de-datos); las decisiones de fondo (D-5 a D-11, D-20 a D-24),
-> en el [plan de desarrollo](DEVELOPMENT_PLAN.md#6-decisiones-de-arquitectura-adr-resumidas).
+> [ARCHITECTURE.md, sección 7](ARCHITECTURE.md#7-modelo-de-datos); las decisiones de fondo (D-5 a D-11, D-20 a D-24,
+> D-27 a D-30), en el [plan de desarrollo](DEVELOPMENT_PLAN.md#6-decisiones-de-arquitectura-adr-resumidas).
 > Fuente de verdad: `prisma/schema.prisma` (comentado) y `prisma/migrations/`. Si este documento y el esquema no
 > coinciden, manda el esquema.
 
@@ -18,10 +18,11 @@
 8. [Inversiones y TRM](#8-inversiones-y-trm)
 9. [Recurrentes](#9-recurrentes)
 10. [Telegram](#10-telegram)
-11. [Reglas de integridad que se cumplen en código](#11-reglas-de-integridad-que-se-cumplen-en-código)
-12. [Migraciones](#12-migraciones)
-13. [Datos iniciales de un usuario nuevo](#13-datos-iniciales-de-un-usuario-nuevo)
-14. [Borrado de un usuario](#14-borrado-de-un-usuario)
+11. [Tarjetas](#11-tarjetas)
+12. [Reglas de integridad que se cumplen en código](#12-reglas-de-integridad-que-se-cumplen-en-código)
+13. [Migraciones](#13-migraciones)
+14. [Datos iniciales de un usuario nuevo](#14-datos-iniciales-de-un-usuario-nuevo)
+15. [Borrado de un usuario](#15-borrado-de-un-usuario)
 
 ---
 
@@ -32,10 +33,11 @@
 Dos tablas sostienen todo el modelo (D-5):
 
 - **Todo lo que guarda dinero es una `Account`**: cuentas de ahorros, billeteras, efectivo, cajitas, CDTs, fondos y el
-  efectivo de una cuenta de inversión. El `type` dice qué es, y los productos con datos propios tienen una tabla de
-  detalle 1:1 cuya llave primaria es el mismo `accountId` (`PocketDetails`, `CdtDetails`, `FundDetails`).
+  efectivo de una cuenta de inversión. También la **deuda de una tarjeta de crédito** (`CREDIT_CARD`, saldo negativo;
+  D-27). El `type` dice qué es, y los productos con datos propios tienen una tabla de detalle 1:1 cuya llave primaria
+  es el mismo `accountId` (`PocketDetails`, `CdtDetails`, `FundDetails`); la tarjeta tiene su ficha `Card` (sección 11).
 - **Todo movimiento de dinero es una `Transaction`**: ingresos, gastos, transferencias, rendimientos, retenciones,
-  ajustes y el efectivo de compras y ventas de acciones.
+  comisiones, ajustes, el efectivo de compras y ventas de acciones y las compras y pagos de tarjetas.
 
 Por qué: historial, saldos, transferencias (p. ej. liquidar un CDT hacia una cajita) y patrimonio funcionan igual para
 todos los productos, sin casos especiales. Un producto nuevo solo necesita su tabla de detalle.
@@ -62,7 +64,7 @@ Dónde está implementado:
 | `listAccounts`, `getAccount` | mismo archivo | Suman `openingBalance` (si aplica por fecha) + delta, con `round2` |
 
 El SQL suma la parte de destino a cualquier fila con `counterpartAccountId`; en la práctica solo las `TRANSFER` lo
-llenan (ver [sección 11](#11-reglas-de-integridad-que-se-cumplen-en-código)). La liquidación de CDTs, la estimación de
+llenan (ver [sección 12](#12-reglas-de-integridad-que-se-cumplen-en-código)). La liquidación de CDTs, la estimación de
 cajitas y el cuadre de fondos recalculan saldos en TypeScript con `accountDelta`/`counterpartDelta`, la misma regla.
 
 Consecuencia: editar o borrar un movimiento corrige todos los saldos y reportes. "Cuadrar saldo" con el banco no
@@ -80,7 +82,7 @@ un ajuste puede bajar el saldo) (D-8).
 | `TRANSFER` | Traslado entre dos cuentas propias | − `amount` | + `counterpartAmount ?? amount` |
 | `YIELD` | Rendimiento (cajita, CDT, fondo, dividendo) | ± `amount` (con signo) | — |
 | `TAX` | Retención o impuesto (p. ej. retención de un CDT) | − `amount` | — |
-| `FEE` | Comisión | − `amount` | — |
+| `FEE` | Comisión; intereses y cuota de manejo de una tarjeta (D-30) | − `amount` | — |
 | `ADJUSTMENT` | Ajuste para cuadrar con el saldo real | ± `amount` (con signo) | — |
 | `INVESTMENT_BUY` | Efectivo que sale por una compra (ver `Trade`) | − `amount` | — |
 | `INVESTMENT_SELL` | Efectivo que entra por una venta (ver `Trade`) | + `amount` | — |
@@ -90,20 +92,31 @@ destino. Rendimientos, impuestos y comisiones son tipos propios para no inflar l
 reportes de flujo de caja solo cuentan `INCOME` y `EXPENSE` (`CASHFLOW_TYPES`), y la rentabilidad de cajitas, CDTs y
 fondos en Tableros es `YIELD − TAX − FEE` (`getProductYields` en `src/modules/dashboard/queries.ts`).
 
-Hoy ningún flujo de la app crea movimientos `FEE`: las comisiones de compra y venta de acciones van dentro del monto
-del `INVESTMENT_BUY`/`INVESTMENT_SELL` (ver [sección 8](#8-inversiones-y-trm)). El tipo ya existe: resta del saldo y
-se descuenta de la rentabilidad en Tableros.
+Hoy el único flujo que crea movimientos `FEE` es "Cargo del banco" de una tarjeta de crédito (intereses, cuota de
+manejo y otros cargos; `recordCardCharge`, sección 11): gasto financiero aparte de "Gastos del mes" (D-9, D-30), que
+Tableros muestra en la sección de tarjetas. Las comisiones de compra y venta de acciones van dentro del monto del
+`INVESTMENT_BUY`/`INVESTMENT_SELL` (ver [sección 8](#8-inversiones-y-trm)). Un `FEE` sobre una cajita, un CDT o un
+fondo (hoy ningún flujo lo crea) se descontaría de su rentabilidad en Tableros.
+
+**Tarjetas de crédito.** La cuenta `CREDIT_CARD` sigue la misma regla, así que su saldo es **negativo cuando hay
+deuda**: una compra (`EXPENSE`), un cargo (`FEE`) o un avance (`TRANSFER` desde ella) lo bajan; un pago (`TRANSFER`
+hacia ella) o una devolución (`INCOME`) lo suben. Deuda = −saldo, nunca negativa (`debtFromBalance` en
+`src/modules/cards/domain/statement.ts`); un saldo positivo es saldo a favor. En el patrimonio estas cuentas son
+**pasivos** (`LIABILITY_TYPES` en `src/modules/dashboard/domain/net-worth.ts`): restan del total y no entran en la
+distribución por entidad. Pagar la tarjeta es una transferencia, no un gasto: la compra cuenta una sola vez, el día en
+que se hizo.
 
 ### 1.4 Origen del movimiento (`source`)
 
 | `TransactionSource` | Significado | Quién lo usa |
 |---|---|---|
-| `WEB` (por defecto) | Lo registró el usuario | Movimientos, registro rápido, cuadrar saldo, rendimientos de cajita, inversiones |
-| `TELEGRAM` | Lo registró el bot | Mensajes al bot y borradores de la IA confirmados |
+| `WEB` (por defecto) | Lo registró el usuario | Movimientos, registro rápido, cuadrar saldo, rendimientos de cajita, inversiones; pagos, cargos del banco y cuadrar deuda de tarjetas |
+| `TELEGRAM` | Lo registró el bot | Mensajes al bot, borradores de la IA confirmados y pagos de tarjeta confirmados en el chat |
 | `SYSTEM` | Lo creó la app sola | Aperturas de cajitas, CDTs y fondos; liquidación de CDTs; extractos de fondos; recurrentes |
 
 `source` no es decorativo: la reversión de un CDT borra solo los movimientos `SYSTEM` de la fecha de liquidación, y
 "Deshacer" en el bot solo puede borrar movimientos `TELEGRAM`. En Movimientos se puede filtrar por origen.
+`CardStatement.source` reutiliza el mismo enum con otro sentido (solo `SYSTEM` o `WEB`, sección 11.4).
 
 ### 1.5 Dinero, tasas, fechas e identificadores
 
@@ -128,16 +141,16 @@ Todo lo del usuario lleva `userId` (directo o a través de su cuenta o instrumen
 
 ## 2. Mapa de tablas
 
-21 tablas y 12 enums.
+25 tablas y 15 enums.
 
 | Grupo | Tabla | Para qué |
 |---|---|---|
-| Autenticación | `User` | El usuario: credenciales, 2FA, cuenta predeterminada |
+| Autenticación | `User` | El usuario: credenciales, 2FA, cuenta predeterminada, recordatorios de tarjetas |
 | | `Session` | Sesiones abiertas (solo el hash del token) |
 | | `RecoveryCode` | Códigos de recuperación del 2FA (hash) |
 | | `LoginAttempt` | Intentos de login: límite de intentos y auditoría |
 | Núcleo contable | `Institution` | Bancos, billeteras y plataformas |
-| | `Account` | Todo lo que guarda dinero |
+| | `Account` | Todo lo que guarda dinero (y la deuda de las tarjetas de crédito) |
 | | `Category` | Categorías de ingreso y gasto |
 | | `Transaction` | El libro: cada movimiento de dinero |
 | Cajitas | `PocketDetails`, `PocketRate` | Meta de la cajita e historial de tasas |
@@ -145,7 +158,23 @@ Todo lo del usuario lleva `userId` (directo o a través de su cuenta o instrumen
 | Fondos | `FundDetails`, `FundSnapshot` | Datos del fondo y sus extractos |
 | Inversiones y TRM | `Instrument`, `Trade`, `PriceQuote`, `ExchangeRate` | Activos, operaciones, precios y TRM |
 | Recurrentes | `RecurringRule` | Plantillas de ingresos y gastos que se repiten |
-| Telegram | `TelegramLink`, `TelegramLinkCode`, `TelegramDraft` | Chats vinculados, códigos de vinculación, borradores de la IA |
+| Telegram | `TelegramLink`, `TelegramLinkCode`, `TelegramDraft` | Chats vinculados, códigos de vinculación, borradores de la IA y de pagos de tarjeta |
+| Tarjetas | `Card`, `CardCycle`, `CardStatement`, `CardPayment` | Ficha de la tarjeta, historial de fechas de corte, extractos y enlace de cada pago con su extracto |
+
+Relaciones de las tablas de tarjetas (el resto del ER está en
+[ARCHITECTURE.md, sección 7](ARCHITECTURE.md#7-modelo-de-datos)):
+
+```mermaid
+erDiagram
+    User ||--o{ Card : "tiene"
+    Institution |o--o{ Card : "emite (SetNull)"
+    Account ||--o{ Card : "crédito: su cuenta CREDIT_CARD / débito: la cuenta que debita"
+    Card ||--o{ CardCycle : "historial del ciclo"
+    Card ||--o{ CardStatement : "extractos"
+    Card |o--o{ Transaction : "cardId (SetNull)"
+    Transaction ||--o| CardPayment : "el pago (TRANSFER)"
+    CardStatement |o--o{ CardPayment : "pagos enlazados (SetNull)"
+```
 
 ---
 
@@ -163,7 +192,8 @@ Todo lo del usuario lleva `userId` (directo o a través de su cuenta o instrumen
 | `totpSecretEnc` | `String?` | Secreto TOTP cifrado con AES-256-GCM (`ENCRYPTION_KEY`). Ver nota abajo |
 | `totpEnabled` | `Boolean` (`false`) | 2FA activo |
 | `totpLastStep` | `Int?` | Último *time-step* TOTP aceptado: impide reutilizar el mismo código (anti-replay) |
-| `defaultAccountId` | `String?` | Cuenta del registro rápido y del bot. **Sin llave foránea** (ver sección 11) |
+| `defaultAccountId` | `String?` | Cuenta del registro rápido y del bot. **Sin llave foránea** (ver sección 12) |
+| `cardReminderDays` | `Int?` (`3`) | Días antes de la fecha límite de una tarjeta para el recordatorio por Telegram: 1, 2, 3, 5 o 7. `null` = sin recordatorios de tarjetas |
 | `createdAt`, `updatedAt` | `DateTime` | |
 
 `totpSecretEnc` se llena al empezar a configurar el 2FA (con `totpEnabled` aún en `false`); el 2FA solo queda activo
@@ -172,16 +202,18 @@ cuando el usuario confirma un código. Vuelve a `null` al desactivarlo.
 **Restricciones.** `username` único.
 
 **Relaciones.** Es la raíz: `Session`, `RecoveryCode`, `Institution`, `Account`, `Category`, `Transaction`,
-`RecurringRule`, `Instrument`, `ExchangeRate`, `TelegramLink`, `TelegramLinkCode` y `TelegramDraft` cuelgan de él con
-`onDelete: Cascade` (sección 14).
+`RecurringRule`, `Instrument`, `ExchangeRate`, `TelegramLink`, `TelegramLinkCode`, `TelegramDraft` y `Card` cuelgan de
+él con `onDelete: Cascade` (sección 15).
 
 **Quién la escribe.**
 
-- `scripts/create-user.ts`: crea el usuario con sus datos iniciales (sección 13), `--reset-password` (y cierra todas
+- `scripts/create-user.ts`: crea el usuario con sus datos iniciales (sección 14), `--reset-password` (y cierra todas
   sus sesiones) y `--disable-2fa` (si perdiste el celular).
 - `src/modules/auth/actions.ts`: cambio de contraseña, configurar/confirmar/desactivar 2FA, `totpLastStep` en cada
   código aceptado.
 - `src/modules/accounts/service.ts`: `defaultAccountId` (`setDefaultAccount`, `repairDefaultAccount`).
+- `src/modules/cards/service.ts`: `cardReminderDays` (`setCardReminderDays`, desde Configuración → Preferencias → "Recordatorios de tarjetas"; la opción "no enviar" llega como `0` y se guarda
+  `null`).
 
 ### 3.2 `Session`
 
@@ -239,7 +271,7 @@ auditoría de accesos (Configuración → Seguridad muestra los últimos 10).
 **Índices.** `(username, createdAt)` y `(ip, createdAt)`, las dos consultas del límite.
 
 **Relaciones.** **Ninguna**: no tiene `userId` porque se registran intentos con usuarios que no existen. Por eso no se
-borra con el usuario (sección 14).
+borra con el usuario (sección 15).
 
 **Reglas** (`src/modules/auth/rate-limit.ts`). Bloqueo con 5 fallos del mismo usuario (contados desde su último
 acceso exitoso, dentro de 15 minutos) o 20 fallos desde la misma IP en 15 minutos. Cuenta tanto la contraseña como el
@@ -266,10 +298,10 @@ patrimonio por entidad y le da color a la UI.
 
 **Restricciones.** Único `(userId, name)`. Además el servicio rechaza nombres repetidos sin importar mayúsculas.
 
-**Relaciones.** `user` → `Cascade`. Al borrar una entidad, sus cuentas quedan sin entidad (`Account.institutionId` →
-`SetNull`).
+**Relaciones.** `user` → `Cascade`. Al borrar una entidad, sus cuentas y tarjetas quedan sin entidad
+(`Account.institutionId` y `Card.institutionId` → `SetNull`).
 
-**Quién la escribe.** `src/modules/institutions/service.ts` (Configuración) y `seedUserDefaults` (sección 13).
+**Quién la escribe.** `src/modules/institutions/service.ts` (Configuración) y `seedUserDefaults` (sección 14).
 
 ### 4.2 `Account`
 
@@ -284,6 +316,7 @@ patrimonio por entidad y le da color a la UI.
 | `CDT` | Certificado de depósito a término | CDTs | `CdtDetails` |
 | `FUND` | Fondo de inversión colectiva (FIC) | Fondos | `FundDetails` |
 | `BROKERAGE` | Efectivo en una plataforma de inversión | Inversiones | — (sus operaciones están en `Trade`) |
+| `CREDIT_CARD` | Deuda de una tarjeta de crédito: saldo **negativo** cuando se debe (sección 1.3) | Tarjetas | — (su ficha es `Card`, con `Card.accountId` = esta cuenta) |
 
 | Campo | Tipo | Nota |
 |---|---|---|
@@ -305,11 +338,15 @@ patrimonio por entidad y le da color a la UI.
 
 - `user` → `Cascade`; `institution` → `SetNull`; `parentAccount` → `SetNull` (si se borra la cuenta madre, la cajita
   sigue existiendo sin madre).
+- `cards`: en una cuenta `CREDIT_CARD`, su ficha (una; cada tarjeta de crédito crea su propia cuenta, aunque la BD no
+  lo obliga con un único); en una `BANK`/`WALLET`, las tarjetas de débito que debitan de ella. `Card.accountId` →
+  `Cascade`.
 - Al borrar una cuenta se borran en cascada: sus movimientos (**tanto los que salen como los que llegan a ella**),
-  `PocketDetails`/`CdtDetails`/`FundDetails`, sus `Trade` y sus `RecurringRule`.
+  `PocketDetails`/`CdtDetails`/`FundDetails`, sus `Trade`, sus `RecurringRule` y sus `Card` (con sus ciclos y
+  extractos).
 - Por eso el código casi nunca borra cuentas con historia: cuentas y cajitas solo se borran sin movimientos; un fondo
   solo si no tiene más que los rendimientos de sus extractos; un CDT solo si está activo (y se lleva su transferencia de
-  apertura). Lo demás se **archiva**.
+  apertura); una tarjeta de crédito solo sin movimientos. Lo demás se **archiva**.
 
 **Quién la escribe.**
 
@@ -320,6 +357,7 @@ patrimonio por entidad y le da color a la UI.
 | `CDT` | `src/modules/cdts/service.ts` | `openingBalance = principal` o transferencia de apertura (`openingBalance = 0`) |
 | `FUND` | `src/modules/funds/service.ts` | Siempre COP. Saldo inicial o transferencia de apertura |
 | `BROKERAGE` | `src/modules/investments/service.ts` | COP o USD; `openingBalance = 0` y `openingDate = hoy` |
+| `CREDIT_CARD` | `src/modules/cards/service.ts` | Siempre COP; `openingBalance = −deuda inicial` y `openingDate` = "registrada desde". Nombre y entidad siguen a los de la tarjeta; archivar o borrar la tarjeta archiva o borra la cuenta |
 
 ### 4.3 `Category`
 
@@ -342,7 +380,7 @@ rechaza duplicados sin importar mayúsculas.
 **Relaciones.** `user` → `Cascade`. `Transaction.categoryId` y `RecurringRule.categoryId` → `SetNull`. La app no borra
 categorías, solo las archiva, así que el `SetNull` solo actuaría si se borrara una categoría por fuera de la app.
 
-**Quién la escribe.** `src/modules/categories/service.ts` (Configuración) y `seedUserDefaults` (sección 13).
+**Quién la escribe.** `src/modules/categories/service.ts` (Configuración) y `seedUserDefaults` (sección 14).
 
 ### 4.4 `Transaction`
 
@@ -361,17 +399,21 @@ categorías, solo las archiva, así que el `SetNull` solo actuaría si se borrar
 | `note` | `String?` | Hasta 300 caracteres en los formularios |
 | `source` | `TransactionSource` (`WEB`) | Sección 1.4 |
 | `recurringRuleId` | `String?` | Regla recurrente que lo generó |
+| `cardId` | `String?` | Tarjeta con la que se hizo (sección 11.1): débito → `accountId` es la cuenta del banco; crédito → la cuenta `CREDIT_CARD`. En un pago o un avance, la tarjeta de crédito pagada o de origen |
 | `createdAt`, `updatedAt` | `DateTime` | |
 
 **Índices.** `(userId, date)` para el historial y los reportes; `(accountId, date)` y `(counterpartAccountId, date)`
-para los saldos y el detalle de una cuenta; `categoryId` para los reportes por categoría.
+para los saldos y el detalle de una cuenta; `categoryId` para los reportes por categoría; `(cardId, date)` para el
+filtro "Tarjeta" de Movimientos, los movimientos de una tarjeta de débito y el reporte de tarjetas en Tableros.
 
 **Relaciones y borrado.**
 
 - `account` y `counterpartAccount` → `Cascade` (borrar cualquiera de las dos cuentas borra la transferencia).
-- `category` → `SetNull`; `recurringRule` → `SetNull` (borrar una regla conserva los movimientos que ya creó).
-- Inversas 1:1: `trade` (`Trade.transactionId`, `Cascade`: borrar el movimiento borra la operación) y `fundSnapshot`
-  (`FundSnapshot.yieldTransactionId`, `SetNull`: borrar el rendimiento deja el extracto sin enlace).
+- `category` → `SetNull`; `recurringRule` → `SetNull` (borrar una regla conserva los movimientos que ya creó); `card` →
+  `SetNull` (borrar la ficha de una tarjeta de débito deja sus gastos en la cuenta, sin tarjeta).
+- Inversas 1:1: `trade` (`Trade.transactionId`, `Cascade`: borrar el movimiento borra la operación), `fundSnapshot`
+  (`FundSnapshot.yieldTransactionId`, `SetNull`: borrar el rendimiento deja el extracto sin enlace) y `cardPayment`
+  (`CardPayment.transactionId`, `Cascade`: borrar la transferencia de un pago borra el pago).
 
 **Quién la escribe.**
 
@@ -384,7 +426,13 @@ para los saldos y el detalle de una cuenta; `categoryId` para los reportes por c
 | `src/modules/cdts/service.ts` | `TRANSFER` de apertura; `YIELD`, `TAX` y `TRANSFER` de liquidación | `SYSTEM` |
 | `src/modules/funds/service.ts` | `TRANSFER` de apertura; `YIELD` por extracto | `SYSTEM` |
 | `src/modules/investments/service.ts` (`saveTrade`) | `INVESTMENT_BUY`, `INVESTMENT_SELL`, `YIELD` (dividendo) | `WEB` |
-| `src/modules/recurring/service.ts` (`runDueRecurring`) | `INCOME`, `EXPENSE` | `SYSTEM` |
+| `src/modules/recurring/service.ts` (`runDueRecurring`) | `INCOME`, `EXPENSE` (con `cardId` si la cuenta es de una tarjeta de crédito) | `SYSTEM` |
+| `src/modules/cards/service.ts` (`recordCardCharge`; `adjustCardDebt` vía `adjustBalance`) | `FEE` (cargos del banco), `INCOME` (devolución) · `ADJUSTMENT` (cuadrar deuda) | `WEB` |
+| `src/modules/cards/statements.ts` (`payCard`) | `TRANSFER` de pago con su `CardPayment` | `WEB` · `TELEGRAM` (borrador confirmado) |
+
+`createTransaction` y `updateTransaction` también mantienen `cardId` y `CardPayment` (`resolveCard` y
+`syncCardPayment`, sección 12): una transferencia hacia una tarjeta de crédito registrada desde Movimientos queda como
+*Abono*.
 
 Desde Movimientos solo se **editan** `INCOME`, `EXPENSE` y `TRANSFER`; el resto se edita desde su sección. Se puede
 **borrar** cualquier movimiento excepto los que tienen `Trade` (se borran desde Inversiones, que valida las ventas).
@@ -455,7 +503,7 @@ de renovaciones.
 | `autoRenew` | `Boolean` (`false`) | Preferencia: deja marcada la opción "Renovar al liquidar". No renueva nada solo |
 | `status` | `CdtStatus` (`ACTIVE`) | |
 | `liquidatedAt` | `@db.Date?` | Fecha de liquidación |
-| `renewedToId` | `String?` | CDT que nació de renovar este. **Sin llave foránea** (ver sección 11) |
+| `renewedToId` | `String?` | CDT que nació de renovar este. **Sin llave foránea** (ver sección 12) |
 
 | Enum | Valores |
 |---|---|
@@ -642,7 +690,7 @@ crea los movimientos cuando `nextDate ≤ hoy`.
 | `name` | `String` | Se copia como `note` de cada movimiento |
 | `type` | `TransactionType` | El enum admite todos los tipos, pero el formulario solo permite `INCOME` y `EXPENSE` |
 | `amount` | `Decimal(18,2)` | Positivo |
-| `accountId` | `String` | Cuenta `BANK`, `WALLET`, `CASH` o `POCKET`, no archivada |
+| `accountId` | `String` | Cuenta `BANK`, `WALLET`, `CASH`, `POCKET` o `CREDIT_CARD` (esta solo para gastos: suscripciones), no archivada |
 | `categoryId` | `String?` | Del mismo tipo que la regla |
 | `frequency` | `RecurrenceFrequency` | Ver abajo |
 | `nextDate` | `@db.Date` | Próxima fecha en que se crea el movimiento |
@@ -669,6 +717,7 @@ usuarios) y la creación o edición de una regla (pone al día lo pendiente de i
   crea los movimientos: si otra corrida simultánea ya la avanzó, esta no crea nada.
 - Pone al día como máximo 60 ocurrencias por corrida (`MAX_CATCH_UP`).
 - Si la cuenta está archivada, pausa la regla; si pasó `endDate`, la marca inactiva.
+- Si la cuenta es la de una tarjeta de crédito, cada movimiento creado lleva el `cardId` de esa tarjeta.
 - Al reanudar una regla pausada, `nextDate` salta a la primera ocurrencia desde hoy (no se crea de golpe lo del tiempo
   en pausa).
 
@@ -720,37 +769,222 @@ dos mensajes a la vez, solo uno lo consume). `cleanupTelegramData` (cron) borra 
 
 ### 10.3 `TelegramDraft`
 
-**Para qué existe.** Movimiento interpretado por la IA, pendiente de que el usuario lo confirme con un botón en el chat.
+**Para qué existe.** Movimiento interpretado por la IA, o pago de tarjeta pedido en el chat, pendiente de que el
+usuario lo confirme con un botón en el chat.
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | `userId` | `String` | |
 | `chatId` | `String` | Chat donde se mostró el borrador |
-| `payload` | `Json` | `{ type, amount, date, accountId, categoryId, note }` |
+| `payload` | `Json` | Movimiento: `{ type, amount, date, accountId, categoryId, cardId, note }`. Pago de tarjeta: `{ action: "CARD_PAYMENT", cardId, kind, amount, fromAccountId, date }` |
 | `createdAt` | `DateTime` | Vence a los 30 minutos |
 
-`payload` se valida al confirmar con `draftPayloadSchema` (`src/modules/telegram/schemas.ts`): `type` es `INCOME` o
-`EXPENSE`; si no cumple el esquema, el borrador se trata como vencido.
+`payload` se valida al confirmar: primero como pago con `cardPaymentDraftSchema` y si no, como movimiento con
+`draftPayloadSchema` (`src/modules/telegram/schemas.ts`). En un movimiento `type` es `INCOME` o `EXPENSE` y `cardId`
+puede faltar (borradores anteriores a la Fase 18: queda `null`); en un pago `amount` es `null` salvo en un abono
+(`payCard` calcula el monto al confirmar). Si no cumple ninguno de los dos esquemas, el borrador se trata como vencido.
 
 **Relaciones.** `user` → `Cascade`. Los ids dentro de `payload` no son llaves foráneas: al confirmar,
-`createTransaction` vuelve a validar que la cuenta y la categoría sean del usuario.
+`createTransaction` o `payCard` vuelven a validar que la cuenta, la categoría y la tarjeta sean del usuario.
 
 **Quién la escribe.** `src/modules/telegram/service.ts`: al crear uno se borran los vencidos; `confirmDraft` lo
-**borra primero** y solo si lo logró crea el movimiento (`source = TELEGRAM`), así un doble toque no duplica;
-`cancelDraft`. `cleanupTelegramData` (cron) borra los vencidos.
+**borra primero** y solo si lo logró crea el movimiento o el pago (`source = TELEGRAM`), así un doble toque no
+duplica; `cancelDraft`. `cleanupTelegramData` (cron) borra los vencidos.
 
 ---
 
-## 11. Reglas de integridad que se cumplen en código
+## 11. Tarjetas
+
+Ver D-27 a D-30 y el [ADR 0016](adr/0016-tarjetas-en-el-libro-contable.md). Las tarjetas no tienen un libro aparte:
+la deuda y los movimientos viven en `Account` + `Transaction` (sección 1) y estas tablas solo agregan la ficha, el
+ciclo de facturación, los extractos y el enlace de cada pago con su extracto. Fórmulas puras en
+`src/modules/cards/domain/` (`cycle.ts`, `statement.ts`, `reminders.ts`); casos de uso en `src/modules/cards/`
+(`service.ts`: tarjetas, ciclo y cargos; `statements.ts`: extractos y pagos).
+
+### 11.1 Cómo se registra cada operación (D-27)
+
+| Operación | Tarjeta de crédito | Tarjeta de débito |
+|---|---|---|
+| La tarjeta | Cuenta `CREDIT_CARD` (deuda = saldo negativo; la deuda que ya tenía entra como `openingBalance` negativo) + ficha `Card` con `accountId` = esa cuenta | Solo la ficha `Card`, con `accountId` = la cuenta `BANK`/`WALLET` que debita |
+| Compra | `EXPENSE` sobre la cuenta de la tarjeta **en la fecha de la compra**, con `cardId` (en dólares: el valor en pesos que cobra el banco) | `EXPENSE` sobre la cuenta del banco, con `cardId` |
+| Pago (mínimo, total o abono) | `TRANSFER` desde la cuenta de origen hacia la cuenta de la tarjeta, con `cardId` + `CardPayment` enlazado al extracto que paga | — |
+| Intereses, cuota de manejo, otros cargos | `FEE` sobre la cuenta de la tarjeta, sin categoría, con `cardId` (D-30) | — |
+| Devolución o reverso | `INCOME` sobre la cuenta de la tarjeta, en "Reembolsos", con `cardId` | — |
+| Avance | `TRANSFER` desde la cuenta de la tarjeta (la deuda sube), con el `cardId` de origen | — |
+| Cuadrar con el banco | `ADJUSTMENT` por la diferencia ("Cuadrar deuda": `adjustCardDebt` → `adjustBalance`) | — |
+
+Pagar la tarjeta no es un gasto (no hay doble conteo) y los `FEE` no cuentan en "Gastos del mes" (sección 1.3). La
+cuenta de una tarjeta de crédito siempre es en COP. Nunca se guardan el número completo, la fecha de vencimiento del
+plástico ni el CVV: solo, opcionalmente, los últimos 4 dígitos.
+
+### 11.2 `Card`
+
+**Para qué existe.** La ficha de una tarjeta: cómo se llama, de qué franquicia y entidad es, su cupo y qué cuenta
+mueve.
+
+| Campo | Tipo | Nota |
+|---|---|---|
+| `userId` | `String` | |
+| `kind` | `CardKind` | `CREDIT` (crédito: tiene su propia cuenta `CREDIT_CARD`) o `DEBIT` (débito: medio de pago de una cuenta) |
+| `name` | `String` | Hasta 60 caracteres; único entre las tarjetas activas del usuario (en código, sección 12) |
+| `network` | `CardNetwork` (`OTHER`) | `VISA`, `MASTERCARD`, `AMEX` (American Express) u `OTHER` (otra) |
+| `last4` | `VarChar(4)?` | Últimos 4 dígitos (opcional): para reconocerla y para `@4321` en Telegram |
+| `institutionId` | `String?` | Entidad. En crédito, la cuenta de la tarjeta lleva la misma |
+| `accountId` | `String` | Crédito: su cuenta `CREDIT_CARD` (una por tarjeta). Débito: la cuenta `BANK`/`WALLET` que debita |
+| `creditLimit` | `Decimal(18,2)?` | Cupo total (solo crédito). Disponible = cupo − deuda (+ saldo a favor) |
+| `archived` | `Boolean` (`false`) | Oculta la tarjeta de los selectores sin perder su historia |
+| `createdAt`, `updatedAt` | `DateTime` | |
+
+**Índices.** `(userId, kind)` para listar las tarjetas de crédito o de débito; `accountId` para encontrar la tarjeta
+de una cuenta (compras sobre la cuenta de la tarjeta, transferencias hacia ella). No hay únicos en la BD.
+
+**Relaciones y borrado.**
+
+- `user` → `Cascade`; `institution` → `SetNull`; `account` → `Cascade` (borrar la cuenta de una tarjeta de crédito, o
+  la cuenta que debita una de débito, borra la ficha).
+- `cycles` y `statements` → `Cascade` con la ficha. `transactions` (`Transaction.cardId` → `SetNull`): borrar la ficha
+  deja los movimientos sin tarjeta.
+
+**Quién la escribe.** `src/modules/cards/service.ts`, cada caso dentro de `db.$transaction`:
+
+- **Crear** (`createCard`): crédito → cuenta `CREDIT_CARD` (COP, `openingBalance = −deuda inicial`,
+  `openingDate` = "registrada desde"), la ficha y la primera regla del ciclo (`effectiveFrom` = la misma fecha);
+  débito → solo la ficha.
+- **Editar** (`updateCard`): crédito → también renombra su cuenta y le cambia la entidad; débito → puede cambiar de
+  cuenta. El tipo no se cambia.
+- **Archivar** (`setCardArchived`): la de crédito archiva también su cuenta; reactivar vuelve a revisar el nombre.
+- **Borrar** (`deleteCard`, solo sin movimientos): la de crédito borra su cuenta (la ficha, el ciclo y los extractos
+  caen en cascada); la de débito borra solo la ficha y deja intacta la cuenta.
+
+### 11.3 `CardCycle`
+
+**Para qué existe.** El ciclo de facturación de una tarjeta de crédito, con historial (D-28, como `PocketRate`): los
+bancos cambian la fecha de corte y un cambio no debe reescribir los extractos ya cerrados. La regla vigente en un día
+es la de mayor `effectiveFrom ≤ ese día`.
+
+| Campo | Tipo | Nota |
+|---|---|---|
+| `cardId` | `String` | |
+| `effectiveFrom` | `@db.Date` | Desde cuándo aplica ("aplica desde") |
+| `closingDay` | `Int` | Día de corte 1–31; en meses más cortos, el último día (31 → 30/04, 28/02) |
+| `dueDay` | `Int?` | Fecha límite como día fijo del mes (1–31): el primero después del corte… |
+| `dueDaysAfterClosing` | `Int?` | …o como N días después del corte (1–60). Exactamente uno de los dos |
+| `createdAt` | `DateTime` | |
+
+Un periodo va del día siguiente al corte anterior hasta su corte (inclusive): una compra del día de corte entra en ese
+extracto. Cada regla genera los cortes desde su `effectiveFrom` hasta el inicio de la siguiente, así que en el mes del
+cambio puede haber dos cortes (`closingDatesBetween` en `src/modules/cards/domain/cycle.ts`).
+
+**Restricciones.** Único `(cardId, effectiveFrom)`: guardar otra regla con la misma fecha la reemplaza (`upsert`). En
+código: el formulario guarda la fecha límite como `dueMode` + `dueValue` y `cycleColumns` llena solo una de las dos
+columnas; `validateCycleRule` revisa los rangos.
+
+**Relaciones.** `card` → `Cascade`.
+
+**Quién la escribe.** `src/modules/cards/service.ts`: `createCard` (la primera), `setCardCycle` (agrega o reemplaza) y
+`deleteCardCycle`.
+
+### 11.4 `CardStatement`
+
+**Para qué existe.** El extracto de un periodo (D-29): cuánto se facturó al corte, el pago mínimo y la fecha límite.
+Es la base del estado de pago, de los pagos sugeridos y de los recordatorios.
+
+| Campo | Tipo | Nota |
+|---|---|---|
+| `cardId` | `String` | |
+| `periodStart` | `@db.Date` | Día siguiente al corte anterior (en el primer extracto, el inicio de la tarjeta) |
+| `closingDate` | `@db.Date` | Fecha de corte (del historial de `CardCycle`) |
+| `dueDate` | `@db.Date` | Fecha límite de pago, según la regla que generó el corte |
+| `statementBalance` | `Decimal(18,2)` | Saldo facturado = la deuda de la cuenta de la tarjeta al corte (incluido ese día; es toda la deuda, también lo no pagado del extracto anterior). Positivo = lo que se debe |
+| `minimumPayment` | `Decimal(18,2)?` | Pago mínimo **copiado del extracto del banco** (la app no lo calcula); no mayor que el saldo facturado |
+| `source` | `TransactionSource` (`SYSTEM`) | `SYSTEM`: lo creó la app y se recalcula al volver a cerrarlo. `WEB`: se copiaron los datos del banco y ya no se recalcula |
+| `lastReminderOn` | `@db.Date?` | Último día en que se envió el recordatorio de pago por Telegram (evita duplicados) |
+| `createdAt`, `updatedAt` | `DateTime` | |
+
+**El estado no se guarda**: se deriva de los pagos enlazados y de la fecha límite (`statementState` en
+`src/modules/cards/domain/statement.ts`).
+
+| Estado | Cuándo |
+|---|---|
+| `NOTHING_DUE` (sin saldo por pagar) | El saldo facturado es 0 |
+| `PAID` (pagado) | Los pagos cubren el saldo facturado |
+| `MINIMUM_COVERED` (mínimo cubierto) | Los pagos cubren el mínimo pero no el total (también después de la fecha límite) |
+| `OVERDUE` (vencido) | Pasó la fecha límite sin cubrir el mínimo (o el total, si no se conoce el mínimo) |
+| `PARTIAL` (pago parcial) | Hay pagos que no cubren el mínimo (o el total sin mínimo), antes de la fecha límite |
+| `PENDING` (pendiente) | Sin pagos, antes de la fecha límite |
+
+**Restricciones.** Único `(cardId, closingDate)`: un extracto por corte. Índice `(cardId, dueDate)`.
+
+**Relaciones.** `card` → `Cascade`; `payments` (`CardPayment.statementId` → `SetNull`). La app no borra extractos
+sueltos: solo se van con su tarjeta.
+
+**Quién la escribe.** `src/modules/cards/statements.ts`, siempre dentro de `db.$transaction` y con la misma función
+interna (`closeStatementTx`, idempotente):
+
+- **Cron diario** (`closeDueStatements`): cierra los cortes ya pasados de las tarjetas de crédito activas, mirando
+  `AUTO_CLOSE_LOOKBACK_DAYS` = 93 días atrás (recupera los días en que no corrió); recalcula los `SYSTEM` y no toca los
+  `WEB`. Una tarjeta con error no frena a las demás.
+- **Registrar extracto** (`recordStatement`): copia el saldo facturado (opcional: sin él queda el calculado) y el pago
+  mínimo; lo crea si faltaba y queda `WEB`.
+- **Pagar** (`payCard`, `syncCardPayment`): si el último corte antes de la fecha del pago aún no tiene extracto, lo
+  cierra ahí mismo.
+- `closeStatement`: cierre de un corte puntual (mismo cálculo).
+- `sendCardReminders` (`src/modules/telegram/notifications.ts`) escribe `lastReminderOn`: **reclama el día** con un
+  `updateMany` condicional antes de enviar (como `TelegramLink.lastCdtReminderOn`) y, si ningún chat recibió el
+  mensaje, devuelve el valor anterior. Avisa sobre el último extracto cerrado de cada tarjeta, solo si falta pagar
+  (`PENDING`, `PARTIAL` u `OVERDUE`): `User.cardReminderDays` días antes, el día límite y una vez al vencer
+  (`cardReminderKind` en `src/modules/cards/domain/reminders.ts`).
+
+### 11.5 `CardPayment`
+
+**Para qué existe.** Marca una `TRANSFER` hacia una tarjeta de crédito como pago, con su tipo, y la enlaza al
+extracto que paga. Sin esta tabla no se sabría qué extracto quedó pagado ni con qué tipo de pago.
+
+| Campo | Tipo | Nota |
+|---|---|---|
+| `transactionId` | `String`, único | La `TRANSFER` del pago (origen → cuenta de la tarjeta) |
+| `statementId` | `String?` | Extracto que paga; `null` si la tarjeta aún no tenía corte o si ese extracto ya estaba pagado (el pago queda para el periodo abierto) |
+| `kind` | `CardPaymentKind` | Ver abajo |
+| `createdAt` | `DateTime` | |
+
+| `CardPaymentKind` | Etiqueta | Monto sugerido |
+|---|---|---|
+| `MINIMUM` | Pago mínimo | Lo que falta del mínimo del extracto (exige el mínimo registrado) |
+| `STATEMENT_TOTAL` | Pago total del extracto | Lo que falta del saldo facturado |
+| `FULL_BALANCE` | Pago total de la deuda | Toda la deuda a la fecha del pago (incluye compras después del corte) |
+| `PARTIAL` | Abono | Ninguno: lo escribe la persona. También es el tipo de una transferencia hecha desde Movimientos |
+
+El extracto que paga un pago es el **último corte antes de la fecha del pago**, y se enlaza solo si a ese extracto
+todavía le falta algo. En un pago entre monedas (posible desde Movimientos) el extracto cuenta lo que llega a la
+tarjeta (`counterpartAmount`).
+
+**Restricciones.** `transactionId` único (un pago por movimiento); índice por `statementId`.
+
+**Relaciones.** `transaction` → `Cascade`: borrar la transferencia (Deshacer, `/deshacer`, borrar desde Movimientos o
+borrar la cuenta de origen) borra el pago y el extracto vuelve a su estado anterior. `statement` → `SetNull`.
+
+**Quién la escribe.** `src/modules/cards/statements.ts`:
+
+- `payCard` (pantalla Tarjetas y borrador de Telegram confirmado): crea la `TRANSFER` y el `CardPayment` con el tipo
+  elegido en una sola transacción de BD; `undoCardPayment` borra la transferencia.
+- `syncCardPayment`: lo llaman `createTransaction` y `updateTransaction` en la misma transacción. Una transferencia
+  hacia una tarjeta de crédito queda como *Abono* (`PARTIAL`) con el mismo enlace y su `cardId`; si se edita para que
+  deje de serlo, se borra el `CardPayment` y el `cardId`.
+
+---
+
+## 12. Reglas de integridad que se cumplen en código
 
 La BD garantiza llaves foráneas, unicidad y cascadas; estas reglas las garantizan los servicios (`service.ts`):
 
 1. **Pertenencia por `userId`.** La BD no impide que un movimiento de un usuario apunte a la cuenta de otro. Todo
    servicio valida antes de escribir: `assertOwnedAccount(client, userId, accountId, allowedTypes?)` y
    `assertOwnedInstitution` (`src/modules/accounts/service.ts`), `assertOwnedPocket`/`assertOwnedCdt`/
-   `assertOwnedFund` en cada módulo, y búsquedas con `{ id, userId }` para categorías, instrumentos, reglas y TRM.
-   Las tablas sin `userId` (`Trade`, `PriceQuote`, `PocketRate`, `FundSnapshot`, detalles) se filtran por su relación
-   (`account: { userId }`, `instrument: { userId }`, `pocket: { account: { userId } }`). Ediciones y borrados simples
+   `assertOwnedFund` en cada módulo, `assertOwnedCard`/`assertCreditCard` (`src/modules/cards/service.ts`), y
+   búsquedas con `{ id, userId }` para categorías, instrumentos, reglas y TRM.
+   Las tablas sin `userId` (`Trade`, `PriceQuote`, `PocketRate`, `FundSnapshot`, `CardCycle`, `CardStatement`,
+   `CardPayment`, detalles) se filtran por su relación (`account: { userId }`, `instrument: { userId }`,
+   `pocket: { account: { userId } }`, la tarjeta ya validada, `transaction: { userId }`). Ediciones y borrados simples
    usan `updateMany`/`deleteMany` con `userId` en el filtro.
 2. **Transferencias** (`createTransaction`/`updateTransaction`): origen y destino distintos y ambos del usuario;
    `counterpartAmount` obligatorio si las monedas difieren y `null` si son iguales; sin categoría.
@@ -758,38 +992,79 @@ La BD garantiza llaves foráneas, unicidad y cascadas; estas reglas las garantiz
 3. **Categoría del tipo correcto.** En movimientos y reglas recurrentes, `Category.kind` debe ser igual al tipo
    (`INCOME`/`EXPENSE`).
 4. **Signos.** No hay `CHECK` en la BD: los esquemas Zod exigen montos positivos (`positiveMoney`) en movimientos
-   manuales, reglas y operaciones; solo `YIELD` (cajitas, extractos) y `ADJUSTMENT` se crean con signo.
+   manuales, reglas, operaciones, cupos, cargos del banco y pagos de tarjeta; la deuda inicial, la deuda de "Cuadrar
+   deuda" y los montos de un extracto no pueden ser negativos. Solo `YIELD` (cajitas, extractos) y `ADJUSTMENT` se
+   crean con signo; el `openingBalance` negativo de una cuenta `CREDIT_CARD` lo calcula el servicio (−deuda inicial).
 5. **Monedas.** La cuenta de origen de la apertura de una cajita, un CDT o un fondo y la cuenta destino de la
    liquidación de un CDT deben estar activas y en COP; el instrumento de una operación debe tener la moneda de la
-   cuenta `BROKERAGE`; el tipo y la moneda de una cuenta no se cambian al editarla.
-6. **Operaciones atómicas** (`db.$transaction`): crear un movimiento (validación + inserción); crear cajitas, CDTs y
-   fondos con su transferencia de apertura; editar, liquidar, revertir, renovar y eliminar CDTs; guardar y borrar
-   extractos de fondos con su re-cuadre; crear, editar y borrar operaciones con su movimiento; cada corrida de una regla
-   recurrente; consumir un código de vinculación; activar el 2FA con sus códigos de recuperación.
+   cuenta `BROKERAGE`; la cuenta de una tarjeta de crédito se crea en COP y la cuenta desde la que se paga
+   (`payCard`) debe tener su misma moneda; el tipo y la moneda de una cuenta no se cambian al editarla.
+6. **Operaciones atómicas** (`db.$transaction`): crear un movimiento (validación + inserción + `syncCardPayment`);
+   crear cajitas, CDTs y fondos con su transferencia de apertura; editar, liquidar, revertir, renovar y eliminar CDTs;
+   guardar y borrar extractos de fondos con su re-cuadre; crear, editar y borrar operaciones con su movimiento; cada
+   corrida de una regla recurrente; consumir un código de vinculación; activar el 2FA con sus códigos de recuperación;
+   crear, editar, archivar y borrar tarjetas (con su cuenta y su primera regla del ciclo); cambiar el ciclo; cerrar los
+   extractos de una tarjeta; registrar un extracto; pagar (`TRANSFER` + `CardPayment` + el extracto que se cierre ahí:
+   si algo falla no queda nada a medias).
 7. **Idempotencia.** Recurrentes (fecha existente + reclamo de `nextDate`), recordatorios de CDT (reclamo de
-   `lastCdtReminderOn`), códigos de vinculación y borradores (borrado condicional antes de actuar).
+   `lastCdtReminderOn`), cierre de extractos de tarjetas (único `(cardId, closingDate)`: se crea o se recalcula, y los
+   `WEB` no se tocan), recordatorios de tarjetas (reclamo de `CardStatement.lastReminderOn`), códigos de vinculación y
+   borradores (borrado condicional antes de actuar).
 8. **Referencias sin llave foránea.** `User.defaultAccountId` lo mantiene `repairDefaultAccount` al crear, archivar o
-   borrar cuentas (debe ser una cuenta propia, activa, `BANK`/`WALLET`/`CASH`; si no, la más antigua o `null`).
-   `CdtDetails.renewedToId` lo mantienen `deleteCdt` (limpia las referencias) y `revertCdtLiquidation`/`renewCdt`.
+   borrar cuentas (debe ser una cuenta propia, activa, `BANK`/`WALLET`/`CASH`, nunca una tarjeta de crédito; si no, la
+   más antigua o `null`). `CdtDetails.renewedToId` lo mantienen `deleteCdt` (limpia las referencias) y
+   `revertCdtLiquidation`/`renewCdt`.
 9. **Archivar en vez de borrar.** Cuentas y cajitas con movimientos no se borran; los fondos tampoco si tienen aportes
-   o retiros; las categorías solo se archivan; instrumentos con operaciones no se borran. Esto protege el historial de
-   las cascadas de la sección 4.2.
+   o retiros; las categorías solo se archivan; instrumentos con operaciones no se borran; una tarjeta solo se borra sin
+   movimientos (crédito: ninguno que salga o llegue a su cuenta; débito: ninguno con su `cardId`). Esto protege el
+   historial de las cascadas de la sección 4.2.
 10. **Ediciones por sección.** Movimientos solo edita `INCOME`/`EXPENSE`/`TRANSFER` y no borra movimientos con `Trade`;
     los CDTs solo se editan o eliminan activos; las operaciones validan que ninguna venta quede sin unidades.
 11. **Fechas.** Liquidación de CDT: no antes de la apertura ni futura. Extracto de fondo: no antes de la apertura ni
-    futuro. Operaciones y precios: no futuros. Regla recurrente: `endDate ≥ nextDate`.
-12. **Nombres únicos sin importar mayúsculas** en entidades y categorías (la BD solo los hace únicos exactos).
-13. **Mínimos.** Una cajita conserva al menos una tasa.
+    futuro. Operaciones y precios: no futuros. Regla recurrente: `endDate ≥ nextDate`. Cargos del banco y pagos de
+    tarjeta: no futuros. Regla del ciclo de una tarjeta: no antes de su primera regla (el inicio de la tarjeta) ni en
+    o antes del último extracto cerrado. Extracto de tarjeta: solo en una fecha de corte del historial y desde el día
+    siguiente al corte (el día de corte el periodo sigue abierto).
+12. **Nombres únicos sin importar mayúsculas** en entidades y categorías (la BD solo los hace únicos exactos). En
+    tarjetas, únicos entre las **activas**, sin importar mayúsculas, tildes ni signos (`normalizeText`, así `@nombre`
+    en Telegram no es ambiguo); la BD no tiene ningún único sobre `Card.name`.
+13. **Mínimos.** Una cajita conserva al menos una tasa. Una tarjeta de crédito conserva al menos una regla del ciclo:
+    no se borra la única ni la primera, ni una con extractos cerrados desde su `effectiveFrom`.
+14. **Tarjetas** (`src/modules/cards/service.ts`, `statements.ts`, `schemas.ts` y `domain/`):
+    - **Ficha.** Débito: ligada a una cuenta propia `BANK`/`WALLET` no archivada (al crearla o al cambiarle la cuenta).
+      `last4` vacío o exactamente 4 dígitos. Cupo opcional y mayor a 0.
+    - **Ciclo.** Día de corte 1–31 y **exactamente uno** de `dueDay` (1–31) o `dueDaysAfterClosing` (1–60)
+      (`validateCycleRule`).
+    - **Operaciones solo de crédito** (`assertCreditCard`): ciclo, extractos, pagos, cargos del banco y cuadrar deuda.
+      Pagos y cargos además exigen la tarjeta no archivada.
+    - **Extracto.** El pago mínimo copiado del banco no puede ser mayor que el saldo facturado.
+    - **Pagos** (`payCard`, `checkPayment`): monto mayor a 0 y no mayor que la **deuda a la fecha del pago** (un pago
+      con fecha pasada no paga compras posteriores); sin deuda no se puede pagar. La cuenta de origen debe ser propia,
+      `BANK`/`WALLET`/`CASH`/`POCKET`, no archivada y en la moneda de la tarjeta. Sin monto escrito, *Pago mínimo*
+      exige un extracto cerrado con mínimo registrado y aún no cubierto, y *Pago total del extracto*, un extracto con
+      saldo pendiente (`suggestedPaymentAmount`); el *Abono* siempre lleva monto. Un abono por debajo del mínimo
+      pendiente se permite con un aviso.
+    - **`Transaction.cardId`** (`resolveCard` en `src/modules/transactions/service.ts`): en ingresos y gastos, la tarjeta
+      elegida debe ser propia, no archivada y **de esa cuenta** (débito: la que debita; crédito: su cuenta
+      `CREDIT_CARD`); si no se elige y la cuenta es la de una tarjeta de crédito, se deduce. En una transferencia se
+      ignora el valor recibido: queda la tarjeta de crédito de origen (avance) y, si el destino es una tarjeta de
+      crédito, `syncCardPayment` pone esa tarjeta y crea o actualiza su `CardPayment`.
+    - **Recurrentes.** A una cuenta `CREDIT_CARD` solo se cargan gastos (`EXPENSE`); cada movimiento lleva la tarjeta.
 
 ---
 
-## 12. Migraciones
+## 13. Migraciones
 
 | Migración | Fecha | Qué cambia |
 |---|---|---|
 | `20261213043549_init` | 2026-12-13 | Crea los 12 enums, las 21 tablas, sus índices y llaves foráneas |
 | `20261213044520_user_totp_last_step` | 2026-12-13 | Agrega `User.totpLastStep` (`INTEGER`, anti-replay del TOTP) |
 | `20261215163834_telegram_cdt_reminder_day` | 2026-12-15 | Agrega `TelegramLink.lastCdtReminderOn` (`DATE`, sin recordatorios repetidos) |
+| `20261215213507_cards` | 2026-12-15 | Tarjetas (Fase 18): enums `CardKind`, `CardNetwork` y `CardPaymentKind`; valor `CREDIT_CARD` en `AccountType`; tablas `Card`, `CardCycle`, `CardStatement` y `CardPayment` con sus índices, únicos y llaves foráneas; columna `Transaction.cardId` (`TEXT`, opcional, `ON DELETE SET NULL`) con índice `(cardId, date)` |
+| `20261216202951_card_reminder_days` | 2026-12-16 | Agrega `User.cardReminderDays` (`INTEGER DEFAULT 3`, recordatorios de pago de tarjetas; los usuarios existentes quedan con 3) |
+
+Las dos de tarjetas **solo agregan** (tablas, enums, un valor de enum y columnas opcionales): no modifican ni borran
+datos existentes. Se aplican como las demás (ver el final de esta sección y [DEPLOYMENT.md](DEPLOYMENT.md), sección 7).
 
 **Crear una migración nueva** (en local, con `npm run db:dev` corriendo y `SHADOW_DATABASE_URL` en `.env`; ver
 [DEPLOYMENT.md](DEPLOYMENT.md), secciones 2.3 y 3):
@@ -807,7 +1082,7 @@ las aplica en cada despliegue, y la CI las aplica sobre un Postgres vacío antes
 
 ---
 
-## 13. Datos iniciales de un usuario nuevo
+## 14. Datos iniciales de un usuario nuevo
 
 `seedUserDefaults(tx, userId)` (`src/modules/onboarding/defaults.ts`) corre en la misma transacción que crea el
 usuario (`scripts/create-user.ts`; también `scripts/e2e-user.ts`). Usa `createMany` con `skipDuplicates`. Todo se puede
@@ -823,14 +1098,17 @@ Lulo Bank, Tyba, Trii.
 - **Ingreso (8):** Salario, Honorarios, Primas y bonos, Ventas, Arriendos, Reembolsos, Regalos recibidos, Otros
   ingresos.
 
-"Otros gastos" y "Otros ingresos" no tienen palabras clave. **No se crean cuentas**: `defaultAccountId` queda en
-`null` hasta que el usuario crea su primera cuenta `BANK`/`WALLET`/`CASH`, que queda como predeterminada. El usuario
-de E2E además recibe la cuenta "Ahorros E2E" como predeterminada; el de las pruebas de integración no usa estos datos
-(crea solo una entidad de prueba, `src/test/integration/fixtures.ts`).
+"Otros gastos" y "Otros ingresos" no tienen palabras clave. "Reembolsos" es la categoría que usan las devoluciones de
+una tarjeta de crédito (`recordCardCharge` la busca por nombre; si no existe o está archivada, la devolución queda sin
+categoría). **No se crean cuentas ni tarjetas**: `defaultAccountId` queda en `null` hasta que el usuario crea su
+primera cuenta `BANK`/`WALLET`/`CASH`, que queda como predeterminada, y `cardReminderDays` queda en 3 (valor por
+defecto de la columna). El usuario de E2E además recibe las cuentas "Ahorros E2E" (predeterminada) y "Nómina E2E" (de
+donde paga la tarjeta la prueba `e2e/cards.spec.ts`); el de las pruebas de integración no usa estos datos (crea solo
+una entidad de prueba, `src/test/integration/fixtures.ts`).
 
 ---
 
-## 14. Borrado de un usuario
+## 15. Borrado de un usuario
 
 La app no tiene una opción para borrar usuarios, pero el modelo está hecho para que `db.user.delete(...)` deje la base
 limpia: todo lo del usuario cae en cascada.
@@ -841,17 +1119,21 @@ User
 ├── Institution
 ├── Category
 ├── RecurringRule
-├── Transaction ──────────────── (y sus Trade, por Trade.transactionId)
+├── Transaction ──────────────── (y sus Trade y CardPayment, por transactionId)
 ├── Instrument
 │   ├── Trade
 │   └── PriceQuote
+├── Card ─────────────────────── (también por Card.accountId)
+│   ├── CardCycle
+│   └── CardStatement
 └── Account
     ├── Transaction (como origen y como destino)
     ├── PocketDetails ── PocketRate
     ├── CdtDetails
     ├── FundDetails ──── FundSnapshot
     ├── Trade
-    └── RecurringRule
+    ├── RecurringRule
+    └── Card ── CardCycle, CardStatement
 ```
 
 Las pruebas se apoyan en esto: las de integración crean un usuario temporal y en `afterAll` hacen
