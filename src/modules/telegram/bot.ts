@@ -6,6 +6,7 @@ import { env } from "@/lib/env";
 import { todayIso } from "@/lib/dates";
 import { isAiConfigured } from "./ai";
 import {
+  CARD_PAYMENT_HELP_TEXT,
   GENERIC_ERROR_TEXT,
   HELP_TEXT,
   INVALID_DATE_TEXT,
@@ -13,8 +14,13 @@ import {
   NOT_UNDERSTOOD_TEXT,
   accountsListText,
   balancesText,
+  cardPaymentDraftText,
+  cardPaymentRecordedText,
+  cardPaymentUndoneText,
+  cardsText,
   categoriesListText,
   draftText,
+  escapeHtml,
   lastMovementsText,
   linkedText,
   monthSummaryText,
@@ -29,17 +35,21 @@ import {
   changeTelegramTransactionCategory,
   confirmDraft,
   consumeLinkCode,
+  draftCardPaymentFromText,
   findLinkByChatId,
   getBalances,
   getChatAccounts,
+  getChatCards,
   getChatCategories,
   getLastMovements,
   getMonthSummary,
   getTelegramTransactionSummary,
   recordFromText,
   undoLastTelegramTransaction,
+  undoTelegramCardPayment,
   undoTelegramTransaction,
   unlinkByChatId,
+  type CardPaymentOutcome,
   type LinkedUser,
 } from "./service";
 
@@ -90,8 +100,12 @@ function entryKeyboard(transactionId: string) {
     .text("🏷️ Cambiar categoría", `cat:${transactionId}`);
 }
 
-function draftKeyboard(draftId: string) {
-  return new InlineKeyboard().text("✅ Guardar", `draft:ok:${draftId}`).text("❌ Cancelar", `draft:no:${draftId}`);
+function draftKeyboard(draftId: string, okLabel = "✅ Guardar") {
+  return new InlineKeyboard().text(okLabel, `draft:ok:${draftId}`).text("❌ Cancelar", `draft:no:${draftId}`);
+}
+
+function paymentKeyboard(transactionId: string) {
+  return new InlineKeyboard().text("↩️ Deshacer", `undopay:${transactionId}`);
 }
 
 function categoryKeyboard(
@@ -150,9 +164,47 @@ function plain(text: string): string {
   return text.replace(/<[^>]+>/g, "").slice(0, 190);
 }
 
+/** Respuesta a un pago de tarjeta: borrador con confirmación, o por qué no se puede. */
+async function replyCardPayment(ctx: BotContext, outcome: CardPaymentOutcome) {
+  const today = todayIso();
+  switch (outcome.kind) {
+    case "draft":
+      await ctx.reply(cardPaymentDraftText(outcome.summary, today, outcome.warning), {
+        ...HTML,
+        reply_markup: draftKeyboard(outcome.draftId, "✅ Pagar"),
+      });
+      return;
+    case "no_kind":
+      await ctx.reply(CARD_PAYMENT_HELP_TEXT, HTML);
+      return;
+    case "invalid_date":
+      await ctx.reply(INVALID_DATE_TEXT, HTML);
+      return;
+    case "no_cards":
+      await ctx.reply("Aún no tienes tarjetas de crédito 💳. Créalas en la app (Tarjetas).", HTML);
+      return;
+    case "choose_card":
+      await ctx.reply(
+        `¿Cuál tarjeta? 💳 Escríbela por su nombre o sus últimos 4 dígitos:\n${outcome.cards
+          .map((c) => `• ${escapeHtml(c)}`)
+          .join("\n")}`,
+        HTML,
+      );
+      return;
+    case "error":
+      await ctx.reply(`😕 ${escapeHtml(outcome.message)}`, HTML);
+  }
+}
+
 async function handleEntry(ctx: BotContext, text: string) {
   const user = linkedUser(ctx);
   const today = todayIso();
+  // "pago tarjeta …" va antes: "pagué …" sería un gasto.
+  const payment = await draftCardPaymentFromText(user.userId, chatId(ctx), text, today);
+  if (payment) {
+    await replyCardPayment(ctx, payment);
+    return;
+  }
   // Si va a intervenir la IA, se muestra "escribiendo…" mientras responde.
   if (!parseEntry(text, today).ok && isAiConfigured()) await ctx.replyWithChatAction("typing").catch(() => undefined);
 
@@ -174,7 +226,10 @@ async function handleEntry(ctx: BotContext, text: string) {
       await ctx.reply("Aún no tienes cuentas 🏦. Crea al menos una en la app y vuelve a intentarlo.", HTML);
       return;
     case "not_transaction":
-      await ctx.reply("Solo sé registrar gastos e ingresos 🙂. Escribe /ayuda para ver ejemplos.", HTML);
+      await ctx.reply(
+        "Solo sé registrar gastos, ingresos y pagos de tarjeta 🙂. Para pagar una tarjeta escribe, por ejemplo, <code>pago tarjeta visa minimo</code>. /ayuda tiene más ejemplos.",
+        HTML,
+      );
       return;
     default:
       await ctx.reply(NOT_UNDERSTOOD_TEXT, HTML);
@@ -249,10 +304,24 @@ function buildBot(token: string): Bot<BotContext> {
 
   bot.command(["gasto", "g", "ingreso", "i"], (ctx) => handleEntry(ctx, ctx.msg.text ?? ""));
 
+  bot.command("pagar", async (ctx) => {
+    const outcome = await draftCardPaymentFromText(linkedUser(ctx).userId, chatId(ctx), ctx.msg.text ?? "", todayIso());
+    await replyCardPayment(ctx, outcome ?? { kind: "no_kind" });
+  });
+
+  bot.command("tarjetas", async (ctx) => {
+    await ctx.reply(cardsText(await getChatCards(linkedUser(ctx).userId)), HTML);
+  });
+
   bot.command("deshacer", async (ctx) => {
-    const summary = await undoLastTelegramTransaction(linkedUser(ctx).userId);
+    const undone = await undoLastTelegramTransaction(linkedUser(ctx).userId);
+    const today = todayIso();
     await ctx.reply(
-      summary ? undoneText(summary, todayIso()) : "No tienes movimientos registrados por chat para deshacer 🤷.",
+      !undone
+        ? "No tienes movimientos registrados por chat para deshacer 🤷."
+        : undone.kind === "payment"
+          ? cardPaymentUndoneText(undone.summary, today)
+          : undoneText(undone.summary, today),
       HTML,
     );
   });
@@ -293,6 +362,17 @@ function buildBot(token: string): Bot<BotContext> {
     }
     await ctx.answerCallbackQuery({ text: "Movimiento eliminado ↩️" });
     await editText(ctx, undoneText(summary, todayIso()));
+  });
+
+  bot.callbackQuery(/^undopay:(.+)$/, async (ctx) => {
+    const summary = await undoTelegramCardPayment(linkedUser(ctx).userId, ctx.match[1]);
+    if (!summary) {
+      await ctx.answerCallbackQuery({ text: "Ese pago ya no existe." });
+      await editKeyboard(ctx);
+      return;
+    }
+    await ctx.answerCallbackQuery({ text: "Pago eliminado ↩️" });
+    await editText(ctx, cardPaymentUndoneText(summary, todayIso()));
   });
 
   bot.callbackQuery(/^cat:(.+)$/, async (ctx) => {
@@ -339,6 +419,15 @@ function buildBot(token: string): Bot<BotContext> {
     if (outcome.kind === "expired") {
       await ctx.answerCallbackQuery({ text: "Este borrador ya venció ⏰" });
       await editText(ctx, "⏰ Este borrador venció o ya se procesó. Envíame el movimiento de nuevo.");
+      return;
+    }
+    if (outcome.kind === "payment_recorded") {
+      await ctx.answerCallbackQuery({ text: "Pago registrado ✅" });
+      await editText(
+        ctx,
+        cardPaymentRecordedText(outcome.summary, todayIso(), outcome.warning),
+        paymentKeyboard(outcome.transactionId),
+      );
       return;
     }
     await ctx.answerCallbackQuery({ text: "Guardado ✅" });

@@ -156,6 +156,13 @@ export function matchCategory<C extends MatchableCategory>(
   return { category: fallback, matchedBy: fallback ? "fallback" : "none", hintUnmatched };
 }
 
+/** Puntaje de una pista `@…` contra una cuenta: su nombre o, un poco menos, su entidad. */
+export function scoreAccount(hint: string, account: MatchableAccount): number {
+  const byName = scoreText(hint, account.name);
+  const byInstitution = account.institutionName ? scoreText(hint, account.institutionName) - 5 : 0;
+  return Math.max(byName, byInstitution);
+}
+
 export function matchAccount<A extends MatchableAccount>(
   accounts: A[],
   hint: string | null,
@@ -167,9 +174,7 @@ export function matchAccount<A extends MatchableAccount>(
     let bestScore = 0;
     let tied: A[] = [];
     for (const account of accounts) {
-      const byName = scoreText(hint, account.name);
-      const byInstitution = account.institutionName ? scoreText(hint, account.institutionName) - 5 : 0;
-      const score = Math.max(byName, byInstitution);
+      const score = scoreAccount(hint, account);
       if (score <= 0) continue;
       if (score > bestScore) {
         bestScore = score;
@@ -195,4 +200,63 @@ export function matchAccount<A extends MatchableAccount>(
 /** Alias sugerido para escribir en el chat: "Cuidado personal" → "cuidado_personal". */
 export function chatAlias(name: string): string {
   return normalizeText(name).replace(/ /g, "_");
+}
+
+// ───────────── Tarjetas ─────────────
+
+export type MatchableCard = {
+  id: string;
+  name: string;
+  kind: "CREDIT" | "DEBIT";
+  network: "VISA" | "MASTERCARD" | "AMEX" | "OTHER";
+  last4: string | null;
+};
+
+/** Cómo se escribe cada franquicia en el chat. */
+const NETWORK_ALIASES: Record<MatchableCard["network"], string[]> = {
+  VISA: ["visa"],
+  MASTERCARD: ["mastercard", "master"],
+  AMEX: ["amex", "american express"],
+  OTHER: [],
+};
+
+/**
+ * Puntaje de una pista contra una tarjeta: últimos 4 dígitos exactos (100), su nombre o, un poco menos, su
+ * franquicia ("@visa"). Los 4 dígitos pueden ir solos o junto al nombre ("visa 4321").
+ */
+export function scoreCard(hint: string, card: MatchableCard): number {
+  const h = normalizeText(hint);
+  const digits = h.match(/\b\d{4}\b/)?.[0];
+  if (digits && card.last4 === digits) return 100;
+  const words = h.replace(/\b\d{4}\b/, " ").trim();
+  if (!words) return 0;
+  const byName = scoreText(words, card.name);
+  const byNetwork = Math.max(0, ...NETWORK_ALIASES[card.network].map((alias) => scoreText(words, alias) - 10));
+  return Math.max(byName, byNetwork);
+}
+
+/**
+ * La tarjeta que mejor coincide con la pista (0 si ninguna). En empate, la de crédito (el uso más común en el chat)
+ * y luego la primera.
+ */
+export function matchCard<C extends MatchableCard>(cards: C[], hint: string | null): { card: C | null; score: number } {
+  if (!hint) return { card: null, score: 0 };
+  let best: { card: C; score: number } | null = null;
+  for (const card of cards) {
+    const score = scoreCard(hint, card);
+    if (score <= 0) continue;
+    if (
+      !best ||
+      score > best.score ||
+      (score === best.score && card.kind === "CREDIT" && best.card.kind !== "CREDIT")
+    ) {
+      best = { card, score };
+    }
+  }
+  return best ? { card: best.card, score: best.score } : { card: null, score: 0 };
+}
+
+/** Alias de una tarjeta para el chat: nombre y, si tiene, los últimos 4 dígitos. */
+export function cardAliases(card: MatchableCard): string[] {
+  return [chatAlias(card.name), ...(card.last4 ? [card.last4] : [])];
 }

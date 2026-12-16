@@ -6,19 +6,26 @@ import { UserError } from "@/lib/action-result";
 import { fromDbDate, monthKey, monthRange, todayIso, toDbDate, type IsoDate } from "@/lib/dates";
 import { toNumber } from "@/lib/money";
 import { listAccounts } from "@/modules/accounts/queries";
+import { CARD_NETWORK_LABELS, CARD_PAYMENT_KIND_LABELS } from "@/modules/cards/domain/labels";
+import { checkPayment, suggestedPaymentAmount } from "@/modules/cards/domain/statement";
+import { paymentPreview } from "@/modules/cards/preview";
+import { listCards } from "@/modules/cards/queries";
+import { payCard } from "@/modules/cards/statements";
 import { createTransaction } from "@/modules/transactions/service";
 import { listRecentTransactions } from "@/modules/transactions/queries";
 import { TRANSACTION_TYPE_LABELS } from "@/modules/transactions/domain/ledger";
 import { extractEntryWithAi, isAiConfigured } from "./ai";
-import { matchAccount, matchCategory } from "./matching";
-import type { BalanceLine, EntrySummary, MonthSummary, MovementLine } from "./messages";
-import { parseEntry } from "./parser";
+import { matchAccount, matchCard, matchCategory, scoreAccount, type MatchableCard } from "./matching";
+import type { BalanceLine, CardLine, CardPaymentSummary, EntrySummary, MonthSummary, MovementLine } from "./messages";
+import { parseCardPayment, parseEntry } from "./parser";
 import {
   DRAFT_TTL_MINUTES,
   LINK_CODE_LENGTH,
   LINK_CODE_TTL_MINUTES,
+  cardPaymentDraftSchema,
   draftPayloadSchema,
   linkCodeSchema,
+  type CardPaymentDraft,
   type DraftPayload,
 } from "./schemas";
 
@@ -100,18 +107,30 @@ export async function unlinkByChatId(chatId: string) {
 
 // ───────────── Contexto del usuario ─────────────
 
-/** Tipos de cuenta donde tiene sentido registrar gastos/ingresos desde el chat. */
-const CHAT_ACCOUNT_TYPES = ["BANK", "WALLET", "CASH", "POCKET"] as const;
+/**
+ * Tipos de cuenta donde tiene sentido registrar gastos/ingresos desde el chat. Las tarjetas de crédito entran por
+ * su cuenta de deuda (un gasto ahí es una compra con la tarjeta; un ingreso, una devolución).
+ */
+const CHAT_ACCOUNT_TYPES = ["BANK", "WALLET", "CASH", "POCKET", "CREDIT_CARD"] as const;
+/** Cuentas que se usan por defecto (sin @) y desde las que se paga una tarjeta. */
+const PLAIN_ACCOUNT_TYPES = new Set<string>(["BANK", "WALLET", "CASH", "POCKET"]);
 
-type BotAccount = { id: string; name: string; currency: "COP" | "USD"; institutionName: string | null };
+type BotAccount = {
+  id: string;
+  name: string;
+  type: (typeof CHAT_ACCOUNT_TYPES)[number];
+  currency: "COP" | "USD";
+  institutionName: string | null;
+};
 type BotCategory = { id: string; name: string; kind: "INCOME" | "EXPENSE"; keywords: string[] };
+type BotCard = MatchableCard & { accountId: string };
 
 async function loadContext(userId: string) {
-  const [user, accounts, categories] = await Promise.all([
+  const [user, accounts, categories, cards] = await Promise.all([
     db.user.findUnique({ where: { id: userId }, select: { defaultAccountId: true } }),
     db.account.findMany({
       where: { userId, archived: false, type: { in: [...CHAT_ACCOUNT_TYPES] } },
-      select: { id: true, name: true, currency: true, institution: { select: { name: true } } },
+      select: { id: true, name: true, type: true, currency: true, institution: { select: { name: true } } },
       orderBy: [{ type: "asc" }, { name: "asc" }],
     }),
     db.category.findMany({
@@ -119,17 +138,62 @@ async function loadContext(userId: string) {
       select: { id: true, name: true, kind: true, keywords: true },
       orderBy: { name: "asc" },
     }),
+    db.card.findMany({
+      where: { userId, archived: false },
+      select: { id: true, name: true, kind: true, network: true, last4: true, accountId: true },
+      orderBy: [{ kind: "asc" }, { name: "asc" }],
+    }),
   ]);
   return {
     defaultAccountId: user?.defaultAccountId ?? null,
     accounts: accounts.map<BotAccount>((a) => ({
       id: a.id,
       name: a.name,
+      type: a.type as BotAccount["type"],
       currency: a.currency,
       institutionName: a.institution?.name ?? null,
     })),
     categories: categories as BotCategory[],
+    cards: cards as BotCard[],
   };
+}
+
+type BotContextData = Awaited<ReturnType<typeof loadContext>>;
+
+/** "Visa Oro •••• 4321" (o solo el nombre). */
+function cardLabel(card: { name: string; last4: string | null }): string {
+  return card.last4 ? `${card.name} •••• ${card.last4}` : card.name;
+}
+
+/**
+ * Cuenta (y tarjeta) de un movimiento a partir de la pista `@…`: una tarjeta (nombre, últimos 4 dígitos o
+ * franquicia) gana si coincide al menos igual que la mejor cuenta. La de débito registra en su cuenta; la de crédito,
+ * en su cuenta de deuda. Solo los gastos llevan tarjeta (un ingreso con @tarjeta cae en su cuenta: devolución).
+ * Sin pista (o sin coincidencia), la cuenta predeterminada (nunca la de una tarjeta de crédito).
+ */
+function resolveAccount(ctx: BotContextData, hint: string | null, type: "INCOME" | "EXPENSE") {
+  const plain = ctx.accounts.filter((a) => PLAIN_ACCOUNT_TYPES.has(a.type));
+  const fallback = () => matchAccount(plain.length ? plain : ctx.accounts, null, ctx.defaultAccountId).account!;
+  const withCard = (account: BotAccount, card: BotCard | null) => {
+    // Un gasto sobre la cuenta de una tarjeta de crédito es con esa tarjeta.
+    const used = card ?? (account.type === "CREDIT_CARD" ? ctx.cards.find((c) => c.accountId === account.id) : null);
+    return {
+      account,
+      cardId: type === "EXPENSE" && card ? card.id : null,
+      cardLabel: type === "EXPENSE" && used ? cardLabel(used) : null,
+    };
+  };
+  if (hint) {
+    const byCard = matchCard(ctx.cards, hint);
+    const bestAccountScore = Math.max(0, ...ctx.accounts.map((a) => scoreAccount(hint, a)));
+    const cardAccount = byCard.card ? ctx.accounts.find((a) => a.id === byCard.card!.accountId) : undefined;
+    if (byCard.card && cardAccount && byCard.score >= bestAccountScore) {
+      return { ...withCard(cardAccount, byCard.card), hintUnmatched: false };
+    }
+    const byAccount = matchAccount(ctx.accounts, hint, ctx.defaultAccountId);
+    if (!byAccount.hintUnmatched) return { ...withCard(byAccount.account!, null), hintUnmatched: false };
+  }
+  return { ...withCard(fallback(), null), hintUnmatched: Boolean(hint) };
 }
 
 // ───────────── Registrar desde texto ─────────────
@@ -156,14 +220,14 @@ export async function recordFromText(
 
   if (parsed.ok) {
     const { entry } = parsed;
-    const accountMatch = matchAccount(ctx.accounts, entry.accountHint, ctx.defaultAccountId);
+    const resolved = resolveAccount(ctx, entry.accountHint, entry.type);
     const categoryMatch = matchCategory(ctx.categories, entry.type, entry.categoryHint, entry.note);
-    const account = accountMatch.account!;
+    const { account } = resolved;
     const category = categoryMatch.category;
 
     const warnings: string[] = [];
-    if (accountMatch.hintUnmatched)
-      warnings.push(`No encontré la cuenta “@${entry.accountHint}”; usé ${account.name}.`);
+    if (resolved.hintUnmatched)
+      warnings.push(`No encontré la cuenta ni la tarjeta “@${entry.accountHint}”; usé ${account.name}.`);
     if (categoryMatch.hintUnmatched) {
       warnings.push(
         `No encontré la categoría “#${entry.categoryHint}”; usé ${category ? category.name : "sin categoría"}.`,
@@ -178,8 +242,8 @@ export async function recordFromText(
         amount: entry.amount,
         accountId: account.id,
         categoryId: category?.id ?? null,
-        // La tarjeta se deduce de la cuenta (las de crédito); "@tarjeta" llega en el paso 18.8.
-        cardId: null,
+        // La de crédito también se deduce de su cuenta; la de débito solo se sabe por la pista.
+        cardId: resolved.cardId,
         note: entry.note,
       },
       { source: "TELEGRAM" },
@@ -195,6 +259,7 @@ export async function recordFromText(
         date: entry.date,
         categoryName: category?.name ?? null,
         accountName: account.name,
+        cardLabel: resolved.cardLabel,
         note: entry.note,
       },
     };
@@ -207,14 +272,26 @@ export async function recordFromText(
     today,
     expenseCategories: ctx.categories.filter((c) => c.kind === "EXPENSE").map((c) => c.name),
     incomeCategories: ctx.categories.filter((c) => c.kind === "INCOME").map((c) => c.name),
-    accounts: ctx.accounts.map((a) => a.name),
+    accounts: ctx.accounts.filter((a) => a.type !== "CREDIT_CARD").map((a) => a.name),
+    cards: ctx.cards.map((c) => ({
+      name: c.name,
+      detail: [
+        c.kind === "CREDIT" ? "credit card" : "debit card",
+        c.network === "OTHER" ? null : c.network.toLowerCase(),
+        c.last4 ? `last 4 digits ${c.last4}` : null,
+      ]
+        .filter(Boolean)
+        .join(", "),
+    })),
   });
   if (!ai.ok) return { kind: ai.reason === "not_transaction" ? "not_transaction" : "not_understood" };
 
   const { entry } = ai;
+  const aiCard = entry.card ? ctx.cards.find((c) => c.name === entry.card) : undefined;
+  const cardAccount = aiCard ? ctx.accounts.find((a) => a.id === aiCard.accountId) : undefined;
   const account =
-    ctx.accounts.find((a) => a.name === entry.account) ??
-    matchAccount(ctx.accounts, null, ctx.defaultAccountId).account!;
+    cardAccount ?? ctx.accounts.find((a) => a.name === entry.account) ?? resolveAccount(ctx, null, entry.type).account;
+  const card = cardAccount && entry.type === "EXPENSE" ? aiCard! : null;
   const category =
     ctx.categories.find((c) => c.kind === entry.type && c.name === entry.category) ??
     matchCategory(ctx.categories, entry.type, null, entry.note).category;
@@ -225,6 +302,7 @@ export async function recordFromText(
     date: entry.date,
     accountId: account.id,
     categoryId: category?.id ?? null,
+    cardId: card?.id ?? null,
     note: entry.note,
   };
   const draft = await createDraft(userId, chatId, payload);
@@ -238,6 +316,7 @@ export async function recordFromText(
       date: entry.date,
       categoryName: category?.name ?? null,
       accountName: account.name,
+      cardLabel: card ? cardLabel(card) : null,
       note: entry.note,
     },
   };
@@ -249,24 +328,40 @@ function draftCutoff(): Date {
   return new Date(Date.now() - DRAFT_TTL_MINUTES * 60_000);
 }
 
-async function createDraft(userId: string, chatId: string, payload: DraftPayload) {
+async function createDraft(userId: string, chatId: string, payload: DraftPayload | CardPaymentDraft) {
   // Limpieza oportunista de borradores vencidos.
   await db.telegramDraft.deleteMany({ where: { createdAt: { lt: draftCutoff() } } });
   return db.telegramDraft.create({ data: { userId, chatId, payload } });
 }
 
-export type DraftOutcome = { kind: "recorded"; transactionId: string; summary: EntrySummary } | { kind: "expired" };
+export type DraftOutcome =
+  | { kind: "recorded"; transactionId: string; summary: EntrySummary }
+  | { kind: "payment_recorded"; transactionId: string; summary: CardPaymentSummary; warning: string | null }
+  | { kind: "expired" };
 
-/** Guarda el borrador. Se borra primero para que un doble toque no duplique el movimiento. */
+/** Guarda el borrador. Se borra primero para que un doble toque no duplique el movimiento (o el pago). */
 export async function confirmDraft(userId: string, chatId: string, draftId: string): Promise<DraftOutcome> {
   const draft = await db.telegramDraft.findFirst({ where: { id: draftId, userId, chatId } });
   if (!draft) return { kind: "expired" };
   const deleted = await db.telegramDraft.deleteMany({ where: { id: draft.id } });
   if (!deleted.count || draft.createdAt < draftCutoff()) return { kind: "expired" };
 
+  const payment = cardPaymentDraftSchema.safeParse(draft.payload);
+  if (payment.success) {
+    const { cardId, kind, amount, fromAccountId, date } = payment.data;
+    const paid = await payCard(
+      userId,
+      { cardId, kind, amount, fromAccountId, date, note: null },
+      { source: "TELEGRAM" },
+    );
+    const summary = await getTelegramPaymentSummary(userId, paid.id);
+    if (!summary) return { kind: "expired" };
+    return { kind: "payment_recorded", transactionId: paid.id, summary, warning: paid.warning };
+  }
+
   const payload = draftPayloadSchema.safeParse(draft.payload);
   if (!payload.success) return { kind: "expired" };
-  const created = await createTransaction(userId, { ...payload.data, cardId: null }, { source: "TELEGRAM" });
+  const created = await createTransaction(userId, payload.data, { source: "TELEGRAM" });
   const summary = await getTelegramTransactionSummary(userId, created.id);
   if (!summary) return { kind: "expired" };
   return { kind: "recorded", transactionId: created.id, summary };
@@ -274,6 +369,167 @@ export async function confirmDraft(userId: string, chatId: string, draftId: stri
 
 export async function cancelDraft(userId: string, chatId: string, draftId: string) {
   await db.telegramDraft.deleteMany({ where: { id: draftId, userId, chatId } });
+}
+
+// ───────────── Pagar una tarjeta desde el chat ─────────────
+
+export type CardPaymentOutcome =
+  | { kind: "draft"; draftId: string; summary: CardPaymentSummary; warning: string | null }
+  | { kind: "no_kind" }
+  | { kind: "invalid_date" }
+  | { kind: "no_cards" }
+  | { kind: "choose_card"; cards: string[] }
+  | { kind: "error"; message: string };
+
+/**
+ * Si el texto es un pago de tarjeta ("pago tarjeta visa minimo @nomina"), prepara el borrador (nunca paga sin
+ * confirmar). Devuelve null si el texto no es un pago (se registra como movimiento).
+ */
+export async function draftCardPaymentFromText(
+  userId: string,
+  chatId: string,
+  text: string,
+  today: IsoDate = todayIso(),
+): Promise<CardPaymentOutcome | null> {
+  const parsed = parseCardPayment(text, today);
+  if (!parsed.ok) {
+    if (parsed.reason === "not_payment") return null;
+    return { kind: parsed.reason };
+  }
+  const { payment } = parsed;
+  if (payment.date > today) return { kind: "error", message: "La fecha del pago no puede ser futura." };
+
+  const [ctx, cards] = await Promise.all([loadContext(userId), listCards(userId)]);
+  const credit = cards.filter((c) => c.credit);
+  if (!credit.length) return { kind: "no_cards" };
+  const creditCards = ctx.cards.filter((c) => c.kind === "CREDIT");
+  const matched = payment.cardHint ? matchCard(creditCards, payment.cardHint).card : null;
+  const target = matched ?? (!payment.cardHint && creditCards.length === 1 ? creditCards[0] : null);
+  const card = target ? credit.find((c) => c.id === target.id) : undefined;
+  if (!card) return { kind: "choose_card", cards: credit.map((c) => cardLabel(c)) };
+
+  // Cuenta de origen: la de la pista o la predeterminada (en pesos y que no sea otra tarjeta).
+  const sources = ctx.accounts.filter((a) => PLAIN_ACCOUNT_TYPES.has(a.type) && a.currency === "COP");
+  if (!sources.length) return { kind: "error", message: "No tienes una cuenta en pesos desde la cual pagar 🏦." };
+  const source = matchAccount(sources, payment.accountHint, ctx.defaultAccountId);
+  if (source.hintUnmatched) {
+    return { kind: "error", message: `No encontré la cuenta “@${payment.accountHint}” para pagar desde ella.` };
+  }
+
+  const preview = paymentPreview(card.credit!, today);
+  const statement = preview.statement;
+  const suggested =
+    payment.kind === "PARTIAL"
+      ? { amount: payment.amount!, error: null }
+      : suggestedPaymentAmount(payment.kind, preview.options, statement?.closingDate ?? null);
+  if (suggested.error !== null) return { kind: "error", message: suggested.error };
+  const check = checkPayment(payment.kind, suggested.amount, preview.debt, statement?.state.minimumRemaining ?? null);
+  if (check.error) return { kind: "error", message: check.error };
+
+  const draft = await createDraft(userId, chatId, {
+    action: "CARD_PAYMENT",
+    cardId: card.id,
+    kind: payment.kind,
+    // Mínimo y totales se recalculan al confirmar (por si algo cambió); el abono lleva su monto.
+    amount: payment.kind === "PARTIAL" ? suggested.amount : null,
+    fromAccountId: source.account!.id,
+    date: payment.date,
+  });
+  return {
+    kind: "draft",
+    draftId: draft.id,
+    warning: check.warning,
+    summary: {
+      cardName: card.name,
+      cardLabel: cardLabelFor(card),
+      kindLabel: CARD_PAYMENT_KIND_LABELS[payment.kind],
+      amount: suggested.amount,
+      fromAccountName: source.account!.name,
+      date: payment.date,
+      statement: statement
+        ? { closingDate: statement.closingDate, dueDate: statement.dueDate, estimated: statement.estimated }
+        : null,
+    },
+  };
+}
+
+/** "Visa •••• 4321" (franquicia y últimos 4 dígitos). */
+function cardLabelFor(card: { network: keyof typeof CARD_NETWORK_LABELS; last4: string | null }): string {
+  const network = CARD_NETWORK_LABELS[card.network];
+  return card.last4 ? `${network} •••• ${card.last4}` : network;
+}
+
+const paymentSelect = {
+  id: true,
+  amount: true,
+  date: true,
+  account: { select: { name: true } },
+  card: { select: { name: true, network: true, last4: true } },
+  cardPayment: { select: { kind: true, statement: { select: { closingDate: true, dueDate: true } } } },
+} satisfies Prisma.TransactionSelect;
+
+function toPaymentSummary(t: Prisma.TransactionGetPayload<{ select: typeof paymentSelect }>): CardPaymentSummary {
+  const statement = t.cardPayment?.statement;
+  return {
+    cardName: t.card?.name ?? "Tarjeta",
+    cardLabel: t.card ? cardLabelFor(t.card) : "",
+    kindLabel: CARD_PAYMENT_KIND_LABELS[t.cardPayment?.kind ?? "PARTIAL"],
+    amount: toNumber(t.amount),
+    fromAccountName: t.account.name,
+    date: fromDbDate(t.date),
+    statement: statement
+      ? { closingDate: fromDbDate(statement.closingDate), dueDate: fromDbDate(statement.dueDate), estimated: false }
+      : null,
+  };
+}
+
+const telegramPaymentWhere = (userId: string, id: string) =>
+  ({ id, userId, source: "TELEGRAM", cardPayment: { isNot: null } }) satisfies Prisma.TransactionWhereInput;
+
+export async function getTelegramPaymentSummary(userId: string, id: string): Promise<CardPaymentSummary | null> {
+  const t = await db.transaction.findFirst({ where: telegramPaymentWhere(userId, id), select: paymentSelect });
+  return t ? toPaymentSummary(t) : null;
+}
+
+/** Deshace un pago de tarjeta hecho por el chat. Devuelve su resumen o null si ya no existe. */
+export async function undoTelegramCardPayment(userId: string, id: string): Promise<CardPaymentSummary | null> {
+  const t = await db.transaction.findFirst({ where: telegramPaymentWhere(userId, id), select: paymentSelect });
+  if (!t) return null;
+  const deleted = await db.transaction.deleteMany({ where: telegramPaymentWhere(userId, id) });
+  return deleted.count ? toPaymentSummary(t) : null;
+}
+
+/** /tarjetas: cada tarjeta con deuda, cupo, corte y el extracto que se paga hoy (el mismo que en la app). */
+export async function getChatCards(userId: string, today: IsoDate = todayIso()): Promise<CardLine[]> {
+  const cards = await listCards(userId);
+  return cards.map((c) => {
+    const preview = c.credit ? paymentPreview(c.credit, today) : null;
+    const s = preview?.statement ?? null;
+    return {
+      name: c.name,
+      label: cardLabelFor(c),
+      kind: c.kind,
+      accountName: c.account.name,
+      debt: c.credit?.debt ?? 0,
+      creditInFavor: c.credit?.creditInFavor ?? 0,
+      available: c.credit?.available ?? null,
+      creditLimit: c.credit?.creditLimit ?? null,
+      nextClosing: c.credit?.currentPeriod?.closingDate ?? null,
+      statement: s
+        ? {
+            closingDate: s.closingDate,
+            dueDate: s.dueDate,
+            balance: s.statementBalance,
+            minimumPayment: s.minimumPayment,
+            minimumRemaining: s.state.minimumRemaining,
+            remaining: s.state.remaining,
+            status: s.state.status,
+            estimated: s.estimated,
+          }
+        : null,
+      spentThisMonth: c.debit?.spentThisMonth ?? null,
+    };
+  });
 }
 
 // ───────────── Movimientos creados por el bot ─────────────
@@ -289,6 +545,7 @@ const summarySelect = {
   note: true,
   account: { select: { name: true, currency: true } },
   category: { select: { name: true } },
+  card: { select: { name: true, last4: true } },
 } satisfies Prisma.TransactionSelect;
 
 function toSummary(t: Prisma.TransactionGetPayload<{ select: typeof summarySelect }>): EntrySummary {
@@ -299,6 +556,7 @@ function toSummary(t: Prisma.TransactionGetPayload<{ select: typeof summarySelec
     date: fromDbDate(t.date),
     categoryName: t.category?.name ?? null,
     accountName: t.account.name,
+    cardLabel: t.type === "EXPENSE" && t.card ? cardLabel(t.card) : null,
     note: t.note,
   };
 }
@@ -316,13 +574,22 @@ export async function undoTelegramTransaction(userId: string, id: string): Promi
   return deleted.count ? toSummary(t) : null;
 }
 
-export async function undoLastTelegramTransaction(userId: string): Promise<EntrySummary | null> {
+export type UndoneAction = { kind: "entry"; summary: EntrySummary } | { kind: "payment"; summary: CardPaymentSummary };
+
+/** /deshacer: el último movimiento o pago de tarjeta registrado por el chat. */
+export async function undoLastTelegramTransaction(userId: string): Promise<UndoneAction | null> {
   const last = await db.transaction.findFirst({
     where: { userId, source: "TELEGRAM" },
     orderBy: { createdAt: "desc" },
-    select: { id: true },
+    select: { id: true, cardPayment: { select: { id: true } } },
   });
-  return last ? undoTelegramTransaction(userId, last.id) : null;
+  if (!last) return null;
+  if (last.cardPayment) {
+    const summary = await undoTelegramCardPayment(userId, last.id);
+    return summary ? { kind: "payment", summary } : null;
+  }
+  const summary = await undoTelegramTransaction(userId, last.id);
+  return summary ? { kind: "entry", summary } : null;
 }
 
 /** Categorías que se pueden elegir para un movimiento del bot (mismo tipo). */

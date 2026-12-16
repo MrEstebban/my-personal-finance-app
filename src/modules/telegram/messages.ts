@@ -16,6 +16,8 @@ export const BOT_COMMANDS = [
   { command: "ultimos", description: "Últimos 5 movimientos" },
   { command: "cuentas", description: "Cuentas que puedes usar con @" },
   { command: "categorias", description: "Categorías que puedes usar con #" },
+  { command: "tarjetas", description: "Deuda, cupo, corte y pago mínimo de tus tarjetas" },
+  { command: "pagar", description: "Pagar una tarjeta: /pagar visa minimo @nomina" },
   { command: "vincular", description: "Vincular este chat: /vincular CODIGO" },
   { command: "desvincular", description: "Desvincular este chat" },
   { command: "ayuda", description: "Cómo usar el bot" },
@@ -44,11 +46,19 @@ export const HELP_TEXT = [
   "<b>Pistas</b>",
   "• <code>#categoria</code> elige la categoría (si no, la adivino por la descripción)",
   "• <code>@cuenta</code> elige la cuenta (si no, uso tu cuenta predeterminada)",
+  "• <code>@tarjeta</code> paga con una tarjeta: por nombre, últimos 4 dígitos (<code>@4321</code>) o franquicia (<code>@visa</code>)",
   "• Fechas: hoy, ayer, antier, 15/11, 15/11/2026 o 2026-11-15",
   "• Montos: 25000, 25.000, 25k, 25 mil, 1,5M, 2 palos",
   "",
+  "<b>Tarjetas</b>",
+  "• <code>pago tarjeta visa minimo @nomina</code> → pago mínimo",
+  "• <code>pago tarjeta 4321 total</code> → total del extracto",
+  "• <code>pago tarjeta visa deuda</code> → toda la deuda",
+  "• <code>pago tarjeta visa 200k</code> → abono",
+  "Siempre te pido confirmar antes de pagar.",
+  "",
   "<b>Comandos</b>",
-  "/saldo · /resumen · /ultimos · /cuentas · /categorias · /deshacer",
+  "/saldo · /resumen · /ultimos · /cuentas · /categorias · /tarjetas · /pagar · /deshacer",
 ].join("\n");
 
 export function startText(linkedName: string | null): string {
@@ -82,6 +92,8 @@ export type EntrySummary = {
   date: IsoDate;
   categoryName: string | null;
   accountName: string;
+  /** Tarjeta con la que se pagó ("Visa Oro •••• 4321"), si hubo. */
+  cardLabel?: string | null;
   note: string | null;
 };
 
@@ -89,7 +101,7 @@ export function entryLines(s: EntrySummary, today: IsoDate): string {
   const lines = [
     `${s.type === "INCOME" ? "💰 Ingreso" : "💸 Gasto"}: <b>${escapeHtml(formatMoney(s.amount, s.currency))}</b>`,
     `🏷️ ${s.categoryName ? escapeHtml(s.categoryName) : "Sin categoría"}`,
-    `🏦 ${escapeHtml(s.accountName)}`,
+    s.cardLabel ? `💳 ${escapeHtml(s.cardLabel)}` : `🏦 ${escapeHtml(s.accountName)}`,
     `📅 ${dateLabel(s.date, today)}`,
   ];
   if (s.note) lines.push(`📝 ${escapeHtml(s.note)}`);
@@ -243,3 +255,139 @@ export function categoriesListText(categories: { name: string; kind: "INCOME" | 
 export function linkedText(displayName: string): string {
   return `¡Listo, ${escapeHtml(displayName)}! ✅ Este chat quedó vinculado.\n\n${HELP_TEXT}`;
 }
+
+// ───────────── Tarjetas ─────────────
+
+export type StatementStatusText = "NOTHING_DUE" | "PENDING" | "MINIMUM_COVERED" | "PARTIAL" | "PAID" | "OVERDUE";
+
+const STATUS_TEXT: Record<StatementStatusText, string> = {
+  NOTHING_DUE: "✅ Sin saldo por pagar",
+  PENDING: "🕒 Pendiente",
+  MINIMUM_COVERED: "🛡️ Mínimo cubierto",
+  PARTIAL: "◐ Pago parcial",
+  PAID: "✅ Pagado",
+  OVERDUE: "⚠️ Vencido",
+};
+
+export type CardLine = {
+  name: string;
+  /** "Visa •••• 4321". */
+  label: string;
+  kind: "CREDIT" | "DEBIT";
+  /** Débito: la cuenta que debita. */
+  accountName: string;
+  debt: number;
+  creditInFavor: number;
+  available: number | null;
+  creditLimit: number | null;
+  nextClosing: IsoDate | null;
+  /** El extracto que se paga hoy (cerrado o estimado). */
+  statement: {
+    closingDate: IsoDate;
+    dueDate: IsoDate;
+    balance: number;
+    minimumPayment: number | null;
+    minimumRemaining: number | null;
+    remaining: number;
+    status: StatementStatusText;
+    estimated: boolean;
+  } | null;
+  /** Débito: lo gastado este mes con la tarjeta. */
+  spentThisMonth: number | null;
+};
+
+function creditCardBlock(c: CardLine): string {
+  const money = (n: number) => escapeHtml(formatMoney(n));
+  const lines = [`<b>💳 ${escapeHtml(c.name)}</b> · ${escapeHtml(c.label)}`];
+  lines.push(
+    c.creditInFavor > 0 ? `Saldo a favor: <b>${money(c.creditInFavor)}</b>` : `Debes: <b>${money(c.debt)}</b>`,
+  );
+  if (c.creditLimit !== null && c.available !== null) {
+    lines.push(`Cupo disponible: ${money(c.available)} de ${money(c.creditLimit)}`);
+  }
+  if (c.nextClosing) lines.push(`Próximo corte: ${formatDate(c.nextClosing)}`);
+  const s = c.statement;
+  if (s && s.balance > 0) {
+    const estimated = s.estimated ? " (estimado)" : "";
+    lines.push(`Extracto del ${formatDate(s.closingDate)}${estimated}: ${money(s.balance)}`);
+    lines.push(`Fecha límite: ${formatDate(s.dueDate)}`);
+    if (s.minimumPayment !== null) {
+      const left = s.minimumRemaining ? ` (faltan ${money(s.minimumRemaining)})` : "";
+      lines.push(`Pago mínimo: ${money(s.minimumPayment)}${left}`);
+    } else {
+      lines.push("Pago mínimo: sin registrar (cópialo del extracto en la app)");
+    }
+    lines.push(STATUS_TEXT[s.status]);
+  }
+  return lines.join("\n");
+}
+
+/** /tarjetas: cada tarjeta de crédito con deuda, cupo, corte, fecha límite, mínimo y estado; luego las de débito. */
+export function cardsText(cards: CardLine[]): string {
+  if (!cards.length) return "Aún no tienes tarjetas 💳. Créalas en la app (Tarjetas).";
+  const credit = cards.filter((c) => c.kind === "CREDIT");
+  const debit = cards.filter((c) => c.kind === "DEBIT");
+  const blocks = credit.map(creditCardBlock);
+  if (debit.length) {
+    const lines = debit.map((c) => {
+      const spent = c.spentThisMonth ? ` · este mes ${escapeHtml(formatMoney(c.spentThisMonth))}` : "";
+      return `• ${escapeHtml(c.name)} (${escapeHtml(c.label)}) → ${escapeHtml(c.accountName)}${spent}`;
+    });
+    blocks.push(["<b>Débito</b>", ...lines].join("\n"));
+  }
+  const total = credit.reduce((sum, c) => sum + c.debt, 0);
+  const footer = credit.length > 1 ? `\n\n<b>Deuda total: ${escapeHtml(formatMoney(total))}</b>` : "";
+  return `<b>💳 Tus tarjetas</b>\n\n${blocks.join("\n\n")}${footer}\n\nPara pagar: <code>pago tarjeta ${escapeHtml(
+    credit[0] ? chatAlias(credit[0].name) : "visa",
+  )} minimo</code>`;
+}
+
+export type CardPaymentSummary = {
+  cardName: string;
+  cardLabel: string;
+  kindLabel: string;
+  /** Monto (calculado o escrito). */
+  amount: number;
+  fromAccountName: string;
+  date: IsoDate;
+  /** El extracto que paga, si hay. */
+  statement: { closingDate: IsoDate; dueDate: IsoDate; estimated: boolean } | null;
+};
+
+function paymentLines(s: CardPaymentSummary, today: IsoDate): string {
+  const lines = [
+    `💳 ${escapeHtml(s.cardName)} · ${escapeHtml(s.cardLabel)}`,
+    `💵 ${escapeHtml(s.kindLabel)}: <b>${escapeHtml(formatMoney(s.amount))}</b>`,
+    `🏦 Desde ${escapeHtml(s.fromAccountName)}`,
+    `📅 ${dateLabel(s.date, today)}`,
+  ];
+  if (s.statement) {
+    const estimated = s.statement.estimated ? " (estimado)" : "";
+    lines.push(
+      `🧾 Extracto del ${formatDate(s.statement.closingDate)}${estimated} · fecha límite ${formatDate(s.statement.dueDate)}`,
+    );
+  }
+  return lines.join("\n");
+}
+
+export function cardPaymentDraftText(s: CardPaymentSummary, today: IsoDate, warning: string | null): string {
+  const extra = warning ? `\n\n⚠️ ${escapeHtml(warning)}` : "";
+  return `<b>💳 ¿Registro este pago?</b>\n${paymentLines(s, today)}${extra}\n\nPagar la tarjeta no es un gasto: es una transferencia (las compras ya se contaron).`;
+}
+
+export function cardPaymentRecordedText(s: CardPaymentSummary, today: IsoDate, warning: string | null = null): string {
+  const extra = warning ? `\n\n⚠️ ${escapeHtml(warning)}` : "";
+  return `<b>✅ Pago registrado</b>\n${paymentLines(s, today)}${extra}`;
+}
+
+export function cardPaymentUndoneText(s: CardPaymentSummary, today: IsoDate): string {
+  return `<b>↩️ Pago eliminado</b>\n<s>${paymentLines(s, today)}</s>`;
+}
+
+export const CARD_PAYMENT_HELP_TEXT = [
+  "Dime qué pagar 💳, por ejemplo:",
+  "• <code>pago tarjeta visa minimo @nomina</code>",
+  "• <code>pago tarjeta 4321 total</code>",
+  "• <code>pago tarjeta visa deuda</code>",
+  "• <code>pago tarjeta visa 200k</code>",
+].join("\n");

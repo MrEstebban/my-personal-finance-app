@@ -21,9 +21,22 @@ export const draftPayloadSchema = z.object({
   date: isoDate,
   accountId: z.string().min(1),
   categoryId: z.string().nullable(),
+  /** Tarjeta con la que se pagó (solo gastos). Los borradores anteriores no la traen. */
+  cardId: z.string().nullable().default(null),
   note: z.string().max(300).nullable(),
 });
-export type DraftPayload = z.infer<typeof draftPayloadSchema>;
+export type DraftPayload = z.input<typeof draftPayloadSchema>;
+
+/** Pago de tarjeta pendiente de confirmación (TelegramDraft.payload). Sin monto: lo calcula `payCard` al confirmar. */
+export const cardPaymentDraftSchema = z.object({
+  action: z.literal("CARD_PAYMENT"),
+  cardId: z.string().min(1),
+  kind: z.enum(["MINIMUM", "STATEMENT_TOTAL", "FULL_BALANCE", "PARTIAL"]),
+  amount: z.number().positive().nullable(),
+  fromAccountId: z.string().min(1),
+  date: isoDate,
+});
+export type CardPaymentDraft = z.infer<typeof cardPaymentDraftSchema>;
 
 /**
  * Forma que se le pide a Claude (structured outputs). Se mantiene simple
@@ -37,6 +50,7 @@ export const aiExtractionSchema = z.object({
   date: z.string(),
   category: z.string().nullable(),
   account: z.string().nullable(),
+  card: z.string().nullable(),
   note: z.string().nullable(),
 });
 export type AiExtraction = z.infer<typeof aiExtractionSchema>;
@@ -47,6 +61,7 @@ export const aiEntrySchema = z.object({
   date: isoDate,
   category: z.string().trim().min(1).nullable(),
   account: z.string().trim().min(1).nullable(),
+  card: z.string().trim().min(1).nullable(),
   note: z
     .string()
     .trim()

@@ -289,3 +289,123 @@ export function parseEntry(input: string, today: IsoDate): ParseResult {
     },
   };
 }
+
+// ───────────── Pago de tarjeta ─────────────
+
+/**
+ *   pago tarjeta visa minimo @nomina   → pago mínimo de la Visa desde Nómina
+ *   pagar tarjeta 4321 total           → pago total del extracto
+ *   pago tarjeta master deuda          → pago total de la deuda (incluye lo del periodo en curso)
+ *   pagué la tarjeta nu 200k ayer      → abono de 200.000 con fecha de ayer
+ *   /pagar visa min                    → comando equivalente
+ *
+ * Empieza con pago/pagar/pagué (+ "de", "la") y "tarjeta" (en /pagar, "tarjeta" es opcional). Lo demás: la tarjeta
+ * (nombre, últimos 4 dígitos o franquicia), el tipo o el monto, `@cuenta de origen` y la fecha.
+ */
+
+export type CardPaymentKindText = "MINIMUM" | "STATEMENT_TOTAL" | "FULL_BALANCE" | "PARTIAL";
+
+export type ParsedCardPayment = {
+  cardHint: string | null;
+  kind: CardPaymentKindText;
+  /** Solo en un abono (PARTIAL). */
+  amount: number | null;
+  accountHint: string | null;
+  date: IsoDate;
+};
+
+export type CardPaymentParse =
+  { ok: true; payment: ParsedCardPayment } | { ok: false; reason: "not_payment" | "no_kind" | "invalid_date" };
+
+const PAY_WORDS = new Set(["pago", "pagar", "pague", "pagare", "abono", "abonar", "abone"]);
+const PAY_FILLERS = new Set(["de", "la", "a", "mi", "el"]);
+const KIND_WORDS: Record<string, Exclude<CardPaymentKindText, "PARTIAL">> = {
+  minimo: "MINIMUM",
+  min: "MINIMUM",
+  total: "STATEMENT_TOTAL",
+  extracto: "STATEMENT_TOTAL",
+  deuda: "FULL_BALANCE",
+  todo: "FULL_BALANCE",
+  toda: "FULL_BALANCE",
+};
+
+/** ¿El mensaje es un pago de tarjeta? Si no empieza como uno, devuelve `not_payment` (se trata como movimiento). */
+export function parseCardPayment(input: string, today: IsoDate): CardPaymentParse {
+  const text = input.replace(/\s+/g, " ").trim();
+  const command = text.match(/^\/pagar(?:@\w+)?(?:\s+|$)/i);
+  let tokens = (command ? text.slice(command[0].length) : text).split(" ").filter(Boolean);
+  const word = (i: number) => stripAccents(tokens[i]?.toLowerCase() ?? "");
+
+  if (!command) {
+    // pago [de] [la] tarjeta …
+    if (!PAY_WORDS.has(word(0))) return { ok: false, reason: "not_payment" };
+    let i = 1;
+    while (PAY_FILLERS.has(word(i))) i++;
+    if (word(i) !== "tarjeta") return { ok: false, reason: "not_payment" };
+    tokens = tokens.slice(i + 1);
+  } else if (word(0) === "tarjeta") {
+    tokens = tokens.slice(1);
+  }
+
+  let kind: CardPaymentKindText | null = null;
+  let amount: number | null = null;
+  let accountHint: string | null = null;
+  let date: IsoDate | null = null;
+  let invalidDate = false;
+  const cardWords: string[] = [];
+
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    const plain = stripAccents(token.toLowerCase()).replace(/[.,;:!?]+$/, "");
+    if (token.length > 1 && token.startsWith("@")) {
+      accountHint ??= cleanHint(token);
+      continue;
+    }
+    // El primer tipo manda; los siguientes ("toda la deuda") se consumen sin cambiarlo.
+    if (plain in KIND_WORDS) {
+      kind ??= KIND_WORDS[plain];
+      continue;
+    }
+    // "desde @nomina", "de la deuda": conectores que no son parte de la tarjeta.
+    if (PAY_FILLERS.has(plain) || plain === "desde" || plain === "pago") continue;
+    // Últimos 4 dígitos: un número de 4 cifras sin marca de dinero es la tarjeta, no un monto.
+    if (/^\d{4}$/.test(plain) && !cardWords.some((w) => /^\d{4}$/.test(w))) {
+      cardWords.push(plain);
+      continue;
+    }
+    if (amount === null && !kind) {
+      const read = readAmount(tokens, i);
+      if (read) {
+        amount = read.value;
+        if (read.consumedNext) i++;
+        continue;
+      }
+    }
+    if (date === null) {
+      const parsed = parseDateToken(token, today);
+      if (parsed === null) {
+        invalidDate = true;
+        continue;
+      }
+      if (parsed !== undefined) {
+        date = parsed;
+        continue;
+      }
+    }
+    cardWords.push(token);
+  }
+
+  if (invalidDate && date === null) return { ok: false, reason: "invalid_date" };
+  if (!kind && amount === null) return { ok: false, reason: "no_kind" };
+  const cardHint = cardWords.join(" ").trim();
+  return {
+    ok: true,
+    payment: {
+      cardHint: cardHint || null,
+      kind: kind ?? "PARTIAL",
+      amount: kind ? null : amount,
+      accountHint,
+      date: date ?? today,
+    },
+  };
+}

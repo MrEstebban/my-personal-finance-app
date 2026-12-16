@@ -12,6 +12,7 @@ import { CARD_PAYMENT_KIND_LABELS } from "./domain/labels";
 import {
   checkPayment,
   debtFromBalance,
+  suggestedPaymentAmount,
   paymentOptions,
   statementState,
   type PaymentOptions,
@@ -156,23 +157,9 @@ async function statementToPay(
 
 /** Monto de *Pago mínimo* / *Pago total* cuando no se escribe uno. */
 function suggestedAmount(kind: CardPaymentKind, options: PaymentOptions, statement: StatementToPay | null): number {
-  if (kind === "FULL_BALANCE") return options.FULL_BALANCE ?? 0;
-  if (kind === "PARTIAL") throw new UserError("Escribe cuánto vas a abonar", "amount");
-  if (!statement) {
-    throw new UserError("La tarjeta aún no tiene un extracto cerrado: usa Pago total de la deuda o Abono", "kind");
-  }
-  if (kind === "MINIMUM") {
-    if (options.MINIMUM === null) {
-      throw new UserError(
-        `Registra el pago mínimo del extracto del ${formatDate(statement.closingDate)} o usa otro tipo de pago`,
-        "kind",
-      );
-    }
-    if (options.MINIMUM === 0) throw new UserError("El pago mínimo de este extracto ya está cubierto", "kind");
-    return options.MINIMUM;
-  }
-  if (options.STATEMENT_TOTAL === 0) throw new UserError("El extracto ya está pagado", "kind");
-  return options.STATEMENT_TOTAL!;
+  const suggested = suggestedPaymentAmount(kind, options, statement?.closingDate ?? null);
+  if (suggested.error !== null) throw new UserError(suggested.error, kind === "PARTIAL" ? "amount" : "kind");
+  return suggested.amount;
 }
 
 /**

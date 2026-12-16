@@ -1,5 +1,5 @@
 import type { CardPaymentKind } from "@/generated/prisma/enums";
-import type { IsoDate } from "@/lib/dates";
+import { formatDate, type IsoDate } from "@/lib/dates";
 import { formatMoney, round2 } from "@/lib/money";
 
 /**
@@ -106,6 +106,31 @@ export function paymentOptions(state: StatementState | null, currentDebt: number
 }
 
 export type PaymentCheck = { error: string | null; warning: string | null };
+
+/**
+ * Monto de *Pago mínimo* / *Pago total del extracto* / *Pago total de la deuda* cuando no se escribe uno, o por qué
+ * no se puede (sin extracto, sin mínimo registrado, ya cubierto o ya pagado). El *Abono* siempre lleva monto.
+ * `closingDate` es el corte del extracto que se paga (null si la tarjeta aún no tiene).
+ */
+export function suggestedPaymentAmount(
+  kind: CardPaymentKind,
+  options: PaymentOptions,
+  closingDate: IsoDate | null,
+): { amount: number; error: null } | { amount: null; error: string } {
+  const fail = (error: string) => ({ amount: null, error });
+  if (kind === "FULL_BALANCE") return { amount: options.FULL_BALANCE ?? 0, error: null };
+  if (kind === "PARTIAL") return fail("Escribe cuánto vas a abonar");
+  if (!closingDate) return fail("La tarjeta aún no tiene un extracto cerrado: usa Pago total de la deuda o Abono");
+  if (kind === "MINIMUM") {
+    if (options.MINIMUM === null) {
+      return fail(`Registra el pago mínimo del extracto del ${formatDate(closingDate)} o usa otro tipo de pago`);
+    }
+    if (options.MINIMUM === 0) return fail("El pago mínimo de este extracto ya está cubierto");
+    return { amount: options.MINIMUM, error: null };
+  }
+  if (!options.STATEMENT_TOTAL) return fail("El extracto ya está pagado");
+  return { amount: options.STATEMENT_TOTAL, error: null };
+}
 
 /**
  * Valida el monto de un pago: mayor a 0 y no mayor que la deuda actual. Avisa (sin impedirlo) si un abono queda por

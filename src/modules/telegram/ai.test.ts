@@ -8,6 +8,7 @@ const context: AiContext = {
   expenseCategories: ["Restaurantes", "Transporte"],
   incomeCategories: ["Salario"],
   accounts: ["Nequi", "Bancolombia"],
+  cards: [{ name: "Visa Oro", detail: "credit card, visa, last 4 digits 4321" }],
 };
 
 const extraction = (over: Partial<AiExtraction> = {}): AiExtraction => ({
@@ -17,6 +18,7 @@ const extraction = (over: Partial<AiExtraction> = {}): AiExtraction => ({
   date: "2026-12-14",
   category: "Restaurantes",
   account: "Nequi",
+  card: null,
   note: "cine",
   ...over,
 });
@@ -30,7 +32,7 @@ describe("esquema de salida estructurada", () => {
     const { type, schema } = zodOutputFormat(aiExtractionSchema);
     expect(type).toBe("json_schema");
     expect(schema).toMatchObject({ type: "object", additionalProperties: false });
-    expect(schema.required).toEqual(["isTransaction", "type", "amount", "date", "category", "account", "note"]);
+    expect(schema.required).toEqual(["isTransaction", "type", "amount", "date", "category", "account", "card", "note"]);
   });
 });
 
@@ -40,6 +42,7 @@ describe("mensaje para Claude", () => {
     expect(content).toContain("Today's date in Bogotá: 2026-12-15");
     expect(content).toContain('Allowed EXPENSE categories: ["Restaurantes","Transporte"]');
     expect(content).toContain('Allowed accounts: ["Nequi","Bancolombia"]');
+    expect(content).toContain('Allowed cards (name: details): ["Visa Oro: credit card, visa, last 4 digits 4321"]');
     expect(content).toContain("<message>ayer veinte lucas en cine</message>");
   });
   it("recorta el texto y no deja cerrar la etiqueta del mensaje", () => {
@@ -60,8 +63,18 @@ describe("interpretación de la respuesta", () => {
         date: "2026-12-14",
         category: "Restaurantes",
         account: "Nequi",
+        card: null,
         note: "cine",
       },
+    });
+  });
+  it("acepta una tarjeta que existe y descarta una inventada", () => {
+    expect(interpretExtraction(ok(extraction({ card: "Visa Oro", account: null })), context)).toMatchObject({
+      ok: true,
+      entry: { card: "Visa Oro", account: null },
+    });
+    expect(interpretExtraction(ok(extraction({ card: "Amex Platino" })), context)).toMatchObject({
+      entry: { card: null },
     });
   });
   it("descarta categorías y cuentas inventadas o del tipo contrario", () => {

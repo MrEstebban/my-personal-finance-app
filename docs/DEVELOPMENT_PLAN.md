@@ -1326,7 +1326,7 @@ el cron y el bot de Telegram.
 | 18.5 | **Pantalla Tarjetas** (`/tarjetas`, en `NAV_ITEMS` después de Cuentas): tarjetas de crédito con deuda, cupo disponible (barra), próximo corte, fecha límite, pago mínimo y estado (texto + ícono, no solo color); tarjetas de débito con su cuenta y el gasto del mes. Diálogos: *Nueva tarjeta*, *Editar*, *Fechas de corte* (con "aplica desde" y el historial), *Registrar extracto*, **Pagar tarjeta** (opciones *Pago mínimo* / *Pago total* / *Abono* con montos prellenados, cuenta de origen y fecha), *Cargo del banco*. Detalle `/tarjetas/[id]`: extractos con su estado, movimientos del periodo y gráfica de la deuda por mes con "Ver como tabla" | ✅ |
 | 18.6 | **Integración con lo existente**: formulario *Registrar* con "Pagar con" (cuenta o tarjeta: la de débito usa su cuenta y guarda `cardId`; la de crédito usa su cuenta `CREDIT_CARD`); Movimientos (filtro "Tarjeta", insignia en la fila, columna "Tarjeta" en el CSV); Cuentas (las tarjetas de crédito como deudas, enlazadas a su pantalla); Recurrentes (suscripciones cargadas a una tarjeta de crédito); validaciones del servicio de movimientos para el tipo nuevo; cuadrar saldo de una tarjeta | ✅ |
 | 18.7 | **Resumen y Tableros**: widget "Tarjetas" en Resumen (deuda total, próximo pago y mínimo, alertas de vencidas); patrimonio con la deuda de tarjetas como pasivo (comprobar total, distribución por tipo y por entidad, e historial); flujo de caja sin doble conteo (verificado con una prueba); Tableros: gasto por tarjeta y mes, intereses y cuotas de manejo pagados, evolución de la deuda; tablas alternativas en cada gráfica nueva | ✅ |
-| 18.8 | **Telegram**: `@tarjeta` por nombre, últimos 4 dígitos (`@4321`) o franquicia (`@visa`) en la coincidencia difusa (la de débito registra en su cuenta con `cardId`; `CREDIT_CARD` entra en las cuentas del chat); comando `/tarjetas` (deuda, cupo, corte, fecha límite, mínimo y estado); **pagar desde el chat** (`pago tarjeta visa minimo` / `total` / `200k` + `@cuenta de origen`) siempre como borrador con botones de confirmación, y "↩️ Deshacer"; tarjetas en el contexto de la IA; `BOT_COMMANDS`, `HELP_TEXT` y pruebas del parser y los mensajes | ⬜ |
+| 18.8 | **Telegram**: `@tarjeta` por nombre, últimos 4 dígitos (`@4321`) o franquicia (`@visa`) en la coincidencia difusa (la de débito registra en su cuenta con `cardId`; `CREDIT_CARD` entra en las cuentas del chat); comando `/tarjetas` (deuda, cupo, corte, fecha límite, mínimo y estado); **pagar desde el chat** (`pago tarjeta visa minimo` / `total` / `200k` + `@cuenta de origen`) siempre como borrador con botones de confirmación, y "↩️ Deshacer"; tarjetas en el contexto de la IA; `BOT_COMMANDS`, `HELP_TEXT` y pruebas del parser y los mensajes | ✅ |
 | 18.9 | **Cron y recordatorios**: en `runDailyJobs`, cerrar los extractos cuyo corte ya pasó (idempotente y recupera cortes perdidos); recordatorio por Telegram N días antes de la fecha límite (por defecto 3, configurable en Preferencias) y el mismo día, y aviso de pago vencido o mínimo no cubierto; marcado por extracto antes de enviar (como `lastCdtReminderOn`) para no duplicar; pruebas | ⬜ |
 | 18.10 | **Pruebas E2E y plan de pruebas**: nueva prueba de humo (crear tarjeta de crédito → gasto con la tarjeta → pago mínimo → ver deuda en Tarjetas y Resumen); `docs/PLAN_DE_PRUEBAS.md`: sección "Fase 18 — Tarjetas" (TAR-01…: crear, fechas de corte, registrar con tarjeta, extracto, los tres pagos, deshacer, Telegram, recordatorios, Resumen/Tableros, celular y modo oscuro) y tabla resumen recalculada | ⬜ |
 | 18.11 | **Documentación técnica**: `DATA_MODEL.md` (tablas, enums, campos, reglas de integridad y migración nuevas), `ARCHITECTURE.md` (módulo `cards` en la tabla y el grafo de dependencias, ER de §7.2, cron de §6.5), `FINANCIAL_CALCULATIONS.md` (ciclo de facturación, extracto, cupo, los tres tipos de pago y estados, con ejemplos calculados con las funciones reales), `SECURITY.md` (qué datos de tarjeta se guardan y cuáles nunca; montos en los recordatorios de Telegram), `DESIGN_SYSTEM.md` (estados de pago, cómo se muestra una deuda, gráficas nuevas), `DEPLOYMENT.md` (migración nueva y `db:deploy`), y este plan (secciones 3, 6, 8, 9 y 10: contratos de `cards`) | ⬜ |
@@ -1512,6 +1512,36 @@ una columna opcional; no toca datos existentes):
 - Probado en el navegador con un usuario temporal (ya borrado): Resumen (patrimonio, distribución, widget) y la sección
   de Tableros con sus tablas. No revisé el celular ni el modo oscuro.
 - Verificación: `npm run check` (329 unitarias, build), `npm run test:integration` (66) y `npm run test:e2e`.
+
+**Resultado de 18.8 (2026-12-16).** Tarjetas en el bot de Telegram:
+- **`@tarjeta`** (`matching.ts`: `scoreCard`, `matchCard`): por últimos 4 dígitos exactos (`@4321`), nombre o franquicia
+  (`@visa`, `@master`, `@amex`); gana si coincide al menos igual que la mejor cuenta (así `@nomina` sigue siendo la
+  cuenta y no "Débito Nómina"); en empate, la de crédito. Débito → gasto en su cuenta con `cardId`; crédito → en su
+  cuenta de deuda. Un ingreso con `@tarjeta` de crédito es una devolución (entra a su cuenta). Las cuentas
+  `CREDIT_CARD` entran en las cuentas del chat, pero sin pista se usa la predeterminada (nunca una tarjeta). La
+  confirmación muestra "💳 Visa Oro •••• 4321" en lugar de la cuenta.
+- **`/tarjetas`** (`cardsText`, `getChatCards`): deuda (o saldo a favor), cupo disponible, próximo corte, extracto que
+  se paga hoy (estimado si aún no se cierra, igual que la app: `paymentPreview`), fecha límite, mínimo (y lo que falta)
+  y estado con emoji y texto; las de débito con su cuenta y el gasto del mes.
+- **Pagar desde el chat** (`parseCardPayment`, `draftCardPaymentFromText`): `pago tarjeta visa minimo @nomina`,
+  `total` (extracto), `deuda`/`todo` (toda la deuda), un monto (abono) y fecha; también `/pagar visa min`. Se detecta
+  **antes** que los gastos ("pagué la tarjeta…" ya no es un gasto). Siempre como **borrador** con ✅ Pagar / ❌
+  Cancelar (`TelegramDraft` con `action: "CARD_PAYMENT"`); al confirmar, `payCard` recalcula el monto (por si algo
+  cambió) y la respuesta trae "↩️ Deshacer"; `/deshacer` también deshace pagos. Errores claros (sin extracto, sin
+  mínimo registrado, supera la deuda, cuenta no encontrada) y, si hay varias tarjetas y no se dice cuál, las lista.
+  Un número de 4 cifras sin marca de dinero se toma como los últimos 4 dígitos, no como monto.
+- Los montos sugeridos y sus errores salen de una sola función (`suggestedPaymentAmount` en `cards/domain/statement.ts`),
+  que ahora usan `payCard` y el chat.
+- **IA**: recibe las tarjetas (nombre, tipo, franquicia, últimos 4) y puede devolver `card` (se descarta si no existe);
+  el borrador guarda `cardId`. Pagar una tarjeta no lo interpreta la IA (solo la sintaxis de arriba).
+- `BOT_COMMANDS` (`/tarjetas`, `/pagar`) y `HELP_TEXT` (sección "Tarjetas").
+- Pruebas: `parser-card-payment.test.ts` (7), `matching-cards.test.ts` (6), `messages-cards.test.ts` (8),
+  `cards/domain/payment-amount.test.ts` (2), `ai.test.ts` (+1) e integración `telegram/telegram-cards.int.test.ts` (5:
+  @tarjeta, cuenta vs tarjeta, /tarjetas, borrador → confirmar → deshacer, abono y errores). Detectan errores: sin
+  tarjetas en `@…` fallan 5; sin detectar el pago, 1 (se restauró). Una prueba encontró que "toda la deuda" dejaba
+  "deuda" como nombre de la tarjeta (corregido).
+- No se probó contra Telegram real (bloqueado en esta red); se cubre con las pruebas del servicio contra la BD local.
+- Verificación: `npm run check` (353 unitarias, build), `npm run test:integration` (71) y `npm run test:e2e`.
 
 *Aceptación de la fase:* se puede crear una tarjeta de crédito y una de débito, registrar compras con cada una (web y
 Telegram), cambiar las fechas de corte, ver el extracto del periodo y pagar con mínimo, total o abono; la deuda aparece
