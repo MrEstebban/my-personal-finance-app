@@ -553,7 +553,8 @@ Deuda y cupo en `src/modules/cards/domain/statement.ts` (`saldo` = saldo contabl
 
 - **Saldo facturado** = deuda de la cuenta de la tarjeta **al cierre del día de corte** (`debtFromBalance` de
   `accountBalanceAsOf(…, corte)`). Es **toda** la deuda a esa fecha, también la que quedó sin pagar del extracto
-  anterior; los intereses que cobre el banco entran como `FEE` y suben la deuda.
+  anterior; los intereses que cobre el banco entran como `FEE` y suben la deuda. Si hay compras diferidas a cuotas,
+  se resta el capital que aún no se factura (ver *Compras diferidas a cuotas* más abajo).
 - `closeStatementTx` crea o recalcula el extracto de un corte: solo en una fecha de corte del historial y **desde el día
   siguiente** al corte (antes: "El extracto se cierra a partir del día siguiente al corte"). Guarda el periodo, la
   fecha límite y el saldo facturado.
@@ -568,7 +569,8 @@ Deuda y cupo en `src/modules/cards/domain/statement.ts` (`saldo` = saldo contabl
   cron no corrió). Idempotente: no duplica, recalcula los `SYSTEM` y salta los `WEB`; una tarjeta con error no frena a
   las demás. Un pago también cierra el corte que paga si aún no estaba cerrado.
 - **Extracto estimado** (`paymentPreview` en `src/modules/cards/preview.ts`): si el último corte ya pasó pero todavía
-  no tiene extracto, la pantalla, sus diálogos, el Resumen y el bot muestran uno **estimado** con la deuda a esa fecha,
+  no tiene extracto, la pantalla, sus diálogos, el Resumen y el bot muestran uno **estimado** con la deuda a esa fecha
+  (menos lo diferido a cuotas sin facturar),
   **sin mínimo** y sin pagos (`estimated = true`).
 
 ### Reglas: los cuatro tipos de pago (D-29)
@@ -629,6 +631,57 @@ tarjeta; lo usa `sendCardReminders` (`src/modules/telegram/notifications.ts`) en
 - `lastReminderOn` (el último día en que se avisó) evita repetir y **recupera** el aviso si el cron no corrió: cada
   aviso sale si `lastReminderOn` es anterior al inicio de su ventana. Como mucho tres avisos por extracto.
 - Con la preferencia en "no enviar" (`cardReminderDays = null`) el usuario no recibe ningún recordatorio de tarjetas.
+
+### Reglas: compras diferidas a cuotas (paso 18.13)
+
+Fórmulas puras en `src/modules/cards/domain/installments.ts`; en la BD, `installment-ledger.ts` e `installments.ts`.
+
+- **La compra sigue completa en la deuda**: es un `EXPENSE` por el valor total en su fecha (el gasto del mes es la
+  compra entera) y el cupo disponible baja por todo. Diferirla solo cambia **cuánto factura cada extracto**.
+- **Tasa**: se escribe la E.A. del extracto; la mensual vencida es `i = (1 + EA)^(1/12) − 1` (`monthlyRateFromEa` en
+  `src/lib/finance.ts`). 26,82 % E.A. ≈ 2 % M.V. Con 0 % no hay intereses.
+- **Tabla de amortización** (`amortizationSchedule`), con `P` = valor de la compra y `n` = cuotas (2 a 48); los
+  intereses de la cuota k son `round2(saldo de capital antes de la cuota × i)`:
+  - **Abono fijo a capital** (por defecto, lo usual en Colombia): capital = `round2(P / n)`; la cuota baja cada mes.
+  - **Cuota fija** (sistema francés): cuota = `P × i / (1 − (1 + i)^−n)` (o `P / n` sin intereses); el capital de
+    cada cuota es la cuota menos sus intereses.
+  - La **última cuota** salda el capital que quede (absorbe el redondeo a centavos).
+- **Corte de cada cuota** (`installmentSchedule`): la cuota k se factura en el **k-ésimo corte desde la compra**; un
+  corte el mismo día de la compra cuenta (el periodo incluye el día de corte).
+- **Capital por facturar** a una fecha (`installmentStatusAt`) = `P − capital de las cuotas con corte ≤ fecha`.
+- **Saldo facturado** del extracto = `max(0, deuda al corte − capital por facturar de las compras diferidas)`
+  (`billedBalance`). El extracto estimado usa la misma resta.
+- **Intereses causados** (`dueInterestCharges`, `syncInstallmentCharges`): los de cada cuota cuyo corte ya pasó
+  (corte < hoy, el extracto ya cerró), una sola vez, como `FEE` del sistema **el día del corte** ("Intereses cuota
+  k/n · compra"). Así suben la deuda y entran en el saldo facturado de ese corte. Un interés borrado a mano no se vuelve
+  a crear.
+- **Pagada por anticipado** (`settledOn`): desde esa fecha las cuotas siguientes quedan canceladas (no se facturan ni
+  causan intereses) y el capital por facturar es 0. El pago se registra aparte (abono o pago total de la deuda).
+- **Cambiar las condiciones o la compra** (cuotas, tasa, forma, monto o fecha): se borran los intereses causados, se
+  vuelven a causar con la tabla nueva y se recalculan los extractos automáticos desde la compra.
+- **Limitación**: la app causa la cuota 1 por un mes completo; el banco puede cobrarla por los días entre la compra y
+  el corte. Si no cuadra, se borra el interés de la app en Movimientos y se registra el del banco con "Cargo del
+  banco".
+
+**Ejemplo** (corte el 15). Televisor de $ 1.200.000 el 10/10 a 6 cuotas, 26,8242 % E.A. (≈ 2 % M.V.), abono fijo a
+capital, y un mercado de $ 150.000 el 12/10 sin diferir:
+
+| # | Corte | Capital | Intereses | Cuota | Capital pendiente |
+|---|---|---|---|---|---|
+| 1 | 15/10 | $ 200.000 | $ 24.000 | $ 224.000 | $ 1.000.000 |
+| 2 | 15/11 | $ 200.000 | $ 20.000 | $ 220.000 | $ 800.000 |
+| 3 | 15/12 | $ 200.000 | $ 16.000 | $ 216.000 | $ 600.000 |
+| 4 | 15/01 | $ 200.000 | $ 12.000 | $ 212.000 | $ 400.000 |
+| 5 | 15/02 | $ 200.000 | $ 8.000 | $ 208.000 | $ 200.000 |
+| 6 | 15/03 | $ 200.000 | $ 4.000 | $ 204.000 | $ 0 |
+
+- Extracto del 15/10: deuda al corte $ 1.374.000 (las dos compras + $ 24.000 de intereses) − $ 1.000.000 por
+  facturar = **$ 374.000** = mercado + cuota 1.
+- Si no se paga nada, el del 15/11 es $ 1.394.000 − $ 800.000 = **$ 594.000** (lo pendiente del anterior + cuota 2).
+- Debes: toda la compra más los intereses causados; "Pago total del extracto" paga solo lo facturado y "Pago total de
+  la deuda" incluye lo diferido.
+- Con cuota fija, $ 1.000.000 a 3 cuotas al 2 % M.V. da tres cuotas de $ 346.754,67 (la última $ 346.754,68), con
+  intereses de $ 20.000, $ 13.464,91 y $ 6.799,11.
 
 ### Ejemplo: Visa Oro de punta a punta
 
@@ -1006,6 +1059,7 @@ Rutas relativas a `src/`:
 | Tarjetas: deuda, cupo, estado y pagos | `modules/cards/domain/statement.ts`, `labels.ts` | `debtFromBalance`, `availableCredit`, `statementState`, `paymentOptions`, `checkPayment` |
 | Tarjetas: extractos y pagos (BD) | `modules/cards/statements.ts`, `modules/cards/preview.ts` | `closeDueStatements`, `recordStatement`, `payCard`, `paymentPreview` |
 | Tarjetas: recordatorios | `modules/cards/domain/reminders.ts` | `cardReminderKind` |
+| Tarjetas: compras diferidas a cuotas | `modules/cards/domain/installments.ts`, `installment-ledger.ts`, `lib/finance.ts` | `amortizationSchedule`, `installmentSchedule`, `installmentStatusAt`, `billedBalance`, `syncInstallmentCharges`, `monthlyRateFromEa` |
 | Resumen y tableros | `modules/dashboard/domain/*.ts` | `buildCashflow`, `buildNetWorth`, `compareCategories`, `monthlyDebt` |
 | Recurrentes | `modules/recurring/domain/schedule.ts` | `nextOccurrence`, `resolveAnchorDay`, `planRun` |
 

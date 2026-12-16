@@ -56,6 +56,9 @@ Las preguntas abiertas se respondieron el 2026-12-15:
   siempre con borrador y confirmación**; recordatorios de pago con el mismo esquema idempotente que los de CDT.
 - **Datos sensibles**: nunca se guardan el número completo, la fecha de vencimiento del plástico ni el CVV.
 - **Fuera del alcance inicial**: compras diferidas a cuotas (paso opcional 18.13) y cupo internacional en USD (backlog).
+  *Adenda (18.13, 2026-12-16):* las cuotas se hicieron sin cambiar la decisión: la compra sigue siendo un `EXPENSE`
+  completo en su fecha; `CardInstallmentPlan` define las cuotas, el extracto resta el capital aún sin facturar y los
+  intereses de cada cuota son un `FEE` del sistema el día del corte (`CardInstallmentCharge` evita duplicarlos).
 
 ## Consecuencias
 
@@ -65,7 +68,8 @@ Las preguntas abiertas se respondieron el 2026-12-15:
 - **Malas o a vigilar:** el tipo nuevo `CREDIT_CARD` debe entrar de forma explícita en cada lista de tipos (formularios,
   recurrentes, bot, Cuentas, Resumen); un saldo negativo es la **deuda**, así que la UI debe mostrarlo como "Debes
   $ X" y no como un saldo en rojo confuso; la `TRANSFER` de pago debe enlazarse al extracto correcto (también la que se
-  haga desde Movimientos); sin cuotas, el saldo de una compra diferida queda completo en el mes de la compra.
+  haga desde Movimientos); una compra diferida se debe registrar como tal (paso 18.13) o su saldo queda completo en el
+  extracto del mes de la compra.
 
 ## Alternativas
 

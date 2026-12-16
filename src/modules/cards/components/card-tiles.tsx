@@ -170,6 +170,11 @@ export function CreditCardTile({
             value={credit.creditInFavor > 0 ? credit.creditInFavor : credit.debt}
             className="text-2xl font-semibold tracking-tight"
           />
+          {credit.deferred > 0 ? (
+            <p className="text-xs text-muted-foreground">
+              <Amount value={credit.deferred} /> diferido a cuotas, aún sin facturar
+            </p>
+          ) : null}
         </div>
         <CreditLimitBar credit={credit} />
         <NextPaymentInfo card={card} today={today} />

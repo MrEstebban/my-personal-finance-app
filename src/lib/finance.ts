@@ -15,6 +15,11 @@ export function eaFromDailyRate(daily: number): number {
   return (Math.pow(1 + daily, DAYS_PER_YEAR) - 1) * 100;
 }
 
+/** Tasa mensual vencida (M.V.) equivalente: (1 + EA)^(1/12) − 1 */
+export function monthlyRateFromEa(eaPct: number): number {
+  return Math.pow(1 + eaPct / 100, 1 / 12) - 1;
+}
+
 /** Factor de crecimiento en `days` días: (1 + EA)^(days/365) */
 export function growthFactor(eaPct: number, days: number): number {
   return Math.pow(1 + eaPct / 100, days / DAYS_PER_YEAR);

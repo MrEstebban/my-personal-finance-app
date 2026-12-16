@@ -223,15 +223,17 @@ model Transaction {
   createdAt            DateTime          @default(now())
   updatedAt            DateTime          @updatedAt
 
-  user               User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  account            Account        @relation("TransactionAccount", fields: [accountId], references: [id], onDelete: Cascade)
-  counterpartAccount Account?       @relation("TransactionCounterpart", fields: [counterpartAccountId], references: [id], onDelete: Cascade)
-  category           Category?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  recurringRule      RecurringRule? @relation(fields: [recurringRuleId], references: [id], onDelete: SetNull)
-  card               Card?          @relation(fields: [cardId], references: [id], onDelete: SetNull)
+  user               User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account            Account                @relation("TransactionAccount", fields: [accountId], references: [id], onDelete: Cascade)
+  counterpartAccount Account?               @relation("TransactionCounterpart", fields: [counterpartAccountId], references: [id], onDelete: Cascade)
+  category           Category?              @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  recurringRule      RecurringRule?         @relation(fields: [recurringRuleId], references: [id], onDelete: SetNull)
+  card               Card?                  @relation(fields: [cardId], references: [id], onDelete: SetNull)
   trade              Trade?
   fundSnapshot       FundSnapshot?
   cardPayment        CardPayment?
+  installmentPlan    CardInstallmentPlan?
+  installmentCharge  CardInstallmentCharge?
 
   @@index([userId, date])
   @@index([accountId, date])
@@ -492,12 +494,13 @@ model Card {
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
 
-  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  institution  Institution?    @relation(fields: [institutionId], references: [id], onDelete: SetNull)
-  account      Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  user         User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  institution  Institution?          @relation(fields: [institutionId], references: [id], onDelete: SetNull)
+  account      Account               @relation(fields: [accountId], references: [id], onDelete: Cascade)
   cycles       CardCycle[]
   statements   CardStatement[]
   transactions Transaction[]
+  installments CardInstallmentPlan[]
 
   @@index([userId, kind])
   @@index([accountId])
@@ -559,6 +562,48 @@ model CardPayment {
   statement   CardStatement? @relation(fields: [statementId], references: [id], onDelete: SetNull)
 
   @@index([statementId])
+}
+
+enum InstallmentMethod {
+  FIXED_PRINCIPAL // abono fijo a capital (la cuota baja cada mes)
+  FIXED_PAYMENT // cuota fija (sistema francés)
+}
+
+/// Compra diferida a cuotas (paso 18.13): la compra (`EXPENSE` con la tarjeta) sigue completa en la deuda; cada
+/// extracto factura solo el capital de su cuota y los intereses causados (`FEE` al corte, ver `CardInstallmentCharge`).
+model CardInstallmentPlan {
+  id            String            @id @default(cuid())
+  cardId        String
+  transactionId String            @unique
+  installments  Int
+  rateEa        Decimal           @db.Decimal(9, 4)
+  method        InstallmentMethod @default(FIXED_PRINCIPAL)
+  /// Día en que se pagó el saldo pendiente por anticipado: desde ahí no se facturan más cuotas ni intereses.
+  settledOn     DateTime?         @db.Date
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  card        Card                    @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  transaction Transaction             @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  charges     CardInstallmentCharge[]
+
+  @@index([cardId])
+}
+
+/// Intereses de una cuota ya causados: un `FEE` en la tarjeta el día del corte. La fila queda aunque se borre el
+/// movimiento (`transactionId` null), así el cierre de extractos no lo vuelve a crear.
+model CardInstallmentCharge {
+  id            String   @id @default(cuid())
+  planId        String
+  number        Int
+  closingDate   DateTime @db.Date
+  transactionId String?  @unique
+  createdAt     DateTime @default(now())
+
+  plan        CardInstallmentPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  transaction Transaction?        @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+
+  @@unique([planId, number])
 }
 
 // ───────────────────────────── Telegram ─────────────────────────────

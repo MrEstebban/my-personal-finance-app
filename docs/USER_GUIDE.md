@@ -461,8 +461,9 @@ Toca el nombre de la tarjeta:
 - **Debes**, **Cupo disponible** y **Próximo corte** (con el periodo y la fecha límite).
 - **Deuda al cierre de cada mes**: gráfica con **Ver como tabla**.
 - **Próximo pago** y la barra del cupo.
-- **Extractos**: cada uno con su corte, fecha límite, saldo, mínimo, lo pagado y el estado. La fecha del corte te
-  lleva a los movimientos de ese periodo.
+- **Compras a cuotas**: las compras diferidas (ver [Compras a cuotas](#611-compras-a-cuotas)).
+- **Extractos**: cada uno con su corte, fecha límite, saldo, mínimo, lo pagado y el estado (y, si hay compras a
+  cuotas, **Incluye cuotas**). La fecha del corte te lleva a los movimientos de ese periodo.
 - **Fechas de corte**: el historial.
 - **Movimientos del periodo**: lo que va desde el último corte.
 
@@ -480,6 +481,40 @@ El detalle de una tarjeta de débito muestra lo gastado este mes, la cuenta que 
 Si vinculaste [Telegram](#125-telegram), el bot te avisa antes de la fecha límite (3 días antes, si no lo cambias), el
 mismo día y, si se venció sin cubrir el mínimo, al día siguiente. Solo te avisa si te falta cubrir el mínimo. Cámbialo o
 apágalo en Configuración → [Preferencias](#126-preferencias) → **Recordatorios de tarjetas**.
+
+### 6.11 Compras a cuotas
+
+Si el banco te difirió una compra a cuotas, regístralo para que el extracto de la app cuadre con el del banco:
+
+1. Registra la compra como siempre (**Registrar** → **Gasto** → **Pagar con** la tarjeta), por el valor total.
+2. En el detalle de la tarjeta, sección **Compras a cuotas** → **Diferir una compra**.
+3. Elige la compra (las de los últimos 12 meses con esa tarjeta), el **Número de cuotas** (2 a 48), la **Tasa** E.A.
+   del extracto (0 si es sin intereses) y la **Forma de las cuotas**: **Abono fijo a capital** (la cuota baja cada mes,
+   lo usual en Colombia) o **Cuota fija** (siempre la misma). Mientras escribes ves la primera cuota y los intereses
+   de toda la compra. → **Diferir**.
+
+Qué cambia:
+
+- **Debes** sigue mostrando toda la compra (le debes todo al banco) y avisa cuánto está **diferido a cuotas, aún sin
+  facturar**. El gasto del mes también es la compra completa.
+- Cada **extracto** cobra solo la cuota del mes (capital + intereses): **Pago total del extracto** paga eso, y **Pago
+  total de la deuda** incluye lo diferido.
+- Los **intereses** de cada cuota se registran solos al cerrar el extracto, como **Comisión** del día del corte
+  ("Intereses cuota 2/6 · Televisor").
+
+En la tabla ves cuántas cuotas van facturadas, la tasa (E.A. y mensual), la **Próxima cuota** y lo **Por facturar**.
+En el menú **⋯** de cada compra:
+
+- **Tabla de amortización**: cada cuota con su corte, capital, intereses y saldo.
+- **Cambiar cuotas o tasa**: los intereses ya registrados se recalculan.
+- **Ya la pagué completa**: si le pagaste al banco lo que faltaba, pon la fecha; desde ahí no se cobran más cuotas
+  ni intereses. El pago regístralo con **Pagar tarjeta** (un abono o el pago total de la deuda). **Deshacer pago
+  anticipado** lo revierte.
+- **Dejar de diferir**: la compra vuelve a cobrarse completa y se borran sus intereses (la compra no se borra).
+
+Si editas la compra (monto o fecha) los intereses se recalculan; si la borras, se borran también sus intereses. El
+banco puede cobrar la primera cuota por los días desde la compra: si sus intereses no cuadran, borra el de la app en
+Movimientos y registra el del banco con **Cargo del banco**.
 
 ---
 

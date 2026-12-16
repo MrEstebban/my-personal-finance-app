@@ -278,6 +278,8 @@ export type CardLine = {
   accountName: string;
   debt: number;
   creditInFavor: number;
+  /** Capital de compras a cuotas aún sin facturar (está en la deuda, no en el extracto). */
+  deferred: number;
   available: number | null;
   creditLimit: number | null;
   nextClosing: IsoDate | null;
@@ -302,6 +304,7 @@ function creditCardBlock(c: CardLine): string {
   lines.push(
     c.creditInFavor > 0 ? `Saldo a favor: <b>${money(c.creditInFavor)}</b>` : `Debes: <b>${money(c.debt)}</b>`,
   );
+  if (c.deferred > 0) lines.push(`Diferido a cuotas: ${money(c.deferred)} (aún sin facturar)`);
   if (c.creditLimit !== null && c.available !== null) {
     lines.push(`Cupo disponible: ${money(c.available)} de ${money(c.creditLimit)}`);
   }

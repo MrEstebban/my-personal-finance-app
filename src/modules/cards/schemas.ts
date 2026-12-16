@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isoDate, optionalId, optionalText, positiveMoney, money, requiredId } from "@/lib/validation";
 import { MAX_DUE_DAYS_AFTER_CLOSING, validateCycleRule } from "./domain/cycle";
+import { INSTALLMENT_METHODS, MAX_INSTALLMENTS, MIN_INSTALLMENTS } from "./domain/installments";
 import { CARD_REMINDER_DAY_OPTIONS } from "./domain/reminders";
 
 /**
@@ -172,3 +173,31 @@ export const cardReminderInput = z.object({
     .int()
     .refine((v) => v === 0 || (CARD_REMINDER_DAY_OPTIONS as readonly number[]).includes(v), "Elige una opción"),
 });
+
+const installmentTerms = {
+  installments: z.coerce
+    .number({ error: "Escribe el número de cuotas" })
+    .int("Usa un número entero")
+    .min(MIN_INSTALLMENTS, `Mínimo ${MIN_INSTALLMENTS} cuotas`)
+    .max(MAX_INSTALLMENTS, `Máximo ${MAX_INSTALLMENTS} cuotas`),
+  rateEa: z.coerce
+    .number({ error: "Escribe la tasa (0 si no tiene intereses)" })
+    .min(0, "La tasa no puede ser negativa")
+    .max(200, "Revisa la tasa: es E.A. en porcentaje (p. ej. 28,5)"),
+  method: z.enum(INSTALLMENT_METHODS).default("FIXED_PRINCIPAL"),
+};
+
+/** Diferir a cuotas una compra con tarjeta de crédito (paso 18.13). La tasa es E.A. en porcentaje. */
+export const installmentPlanInput = z.object({
+  transactionId: requiredId("Elige la compra"),
+  ...installmentTerms,
+});
+export type InstallmentPlanInput = z.input<typeof installmentPlanInput>;
+
+/** Cambiar las cuotas, la tasa o la forma de una compra diferida: se recalculan los intereses causados. */
+export const updateInstallmentPlanInput = z.object({ id: z.string(), ...installmentTerms });
+export type UpdateInstallmentPlanInput = z.input<typeof updateInstallmentPlanInput>;
+
+/** Pagar por anticipado lo que falta de una compra diferida (fecha) o deshacerlo (null). */
+export const settleInstallmentPlanInput = z.object({ id: z.string(), date: isoDate.nullable() });
+export type SettleInstallmentPlanInput = z.input<typeof settleInstallmentPlanInput>;

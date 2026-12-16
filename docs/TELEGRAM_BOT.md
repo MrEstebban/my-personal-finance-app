@@ -744,13 +744,16 @@ También puedes usar la entidad: @bancolombia, @nequi, @nu.
 Las dos últimas son las cuentas de deuda de las tarjetas de crédito. Las tarjetas de débito no salen aquí: se eligen
 con `@` por su nombre, sus últimos 4 dígitos o su franquicia (sección 4.6).
 
-Ejemplo de `/tarjetas` (`cardsText`):
+Ejemplo de `/tarjetas` (`cardsText`). La línea *Diferido a cuotas* solo sale si la tarjeta tiene compras diferidas
+(se registran en la app, ver la [guía de uso](USER_GUIDE.md#611-compras-a-cuotas)): es parte de lo que debes, pero
+aún no entra en el extracto.
 
 ```text
 💳 Tus tarjetas
 
 💳 Visa Oro · Visa •••• 4321
 Debes: $ 1.250.000
+Diferido a cuotas: $ 400.000 (aún sin facturar)
 Cupo disponible: $ 3.750.000 de $ 5.000.000
 Próximo corte: 05/01/2027
 Extracto del 05/12/2026: $ 800.000

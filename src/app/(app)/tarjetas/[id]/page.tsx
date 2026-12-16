@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CalendarClock, CreditCard, Receipt, Wallet } from "lucide-react";
+import { ArrowLeft, CalendarClock, CreditCard, Layers, Receipt, Wallet } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,13 +14,15 @@ import { requireUser } from "@/modules/auth/session";
 import { listAccountOptions } from "@/modules/accounts/queries";
 import { listInstitutions } from "@/modules/institutions/service";
 import { AccountTransactionsList } from "@/modules/transactions/components/account-transactions-list";
-import { getCardDetail } from "@/modules/cards/queries";
+import { getCardDetail, listDeferrablePurchases } from "@/modules/cards/queries";
 import { CardActions } from "@/modules/cards/components/card-actions";
 import { CardChargeDialog } from "@/modules/cards/components/card-charge-dialog";
 import { CardCycleDialog, CycleHistoryTable } from "@/modules/cards/components/card-cycle-dialog";
 import { CardDebtChart } from "@/modules/cards/components/card-debt-chart";
 import { cardLabel, describeCycle } from "@/modules/cards/components/card-status";
 import { CreditCardQuickActions, CreditLimitBar, NextPaymentInfo } from "@/modules/cards/components/card-tiles";
+import { InstallmentPlanDialog } from "@/modules/cards/components/installment-plan-dialog";
+import { InstallmentPlansTable } from "@/modules/cards/components/installment-plans";
 import { StatementsTable } from "@/modules/cards/components/statements-table";
 
 export const metadata: Metadata = { title: "Tarjeta" };
@@ -28,10 +30,11 @@ export const metadata: Metadata = { title: "Tarjeta" };
 export default async function CardDetailPage({ params }: PageProps<"/tarjetas/[id]">) {
   const { id } = await params;
   const user = await requireUser();
-  const [card, institutions, accounts] = await Promise.all([
+  const [card, institutions, accounts, purchases] = await Promise.all([
     getCardDetail(user.id, id),
     listInstitutions(user.id),
     listAccountOptions(user.id),
+    listDeferrablePurchases(user.id, id),
   ]);
   if (!card) notFound();
 
@@ -85,6 +88,13 @@ export default async function CardDetailPage({ params }: PageProps<"/tarjetas/[i
             <StatCard
               label={credit.creditInFavor > 0 ? "Saldo a favor" : "Debes"}
               value={<Amount value={credit.creditInFavor > 0 ? credit.creditInFavor : credit.debt} />}
+              hint={
+                credit.deferred > 0 ? (
+                  <>
+                    Incluye <Amount value={credit.deferred} /> diferido a cuotas, aún sin facturar
+                  </>
+                ) : undefined
+              }
               icon={CreditCard}
               tone={credit.creditInFavor > 0 ? "income" : "expense"}
             />
@@ -143,6 +153,28 @@ export default async function CardDetailPage({ params }: PageProps<"/tarjetas/[i
               </CardContent>
             </Card>
           </div>
+
+          <Card className="mb-6">
+            <CardHeader>
+              <CardTitle>Compras a cuotas</CardTitle>
+              {!card.archived ? (
+                <CardAction>
+                  <InstallmentPlanDialog
+                    card={card}
+                    purchases={purchases}
+                    trigger={
+                      <Button size="sm" variant="outline">
+                        <Layers /> Diferir una compra
+                      </Button>
+                    }
+                  />
+                </CardAction>
+              ) : null}
+            </CardHeader>
+            <CardContent>
+              <InstallmentPlansTable card={card} plans={card.installmentPlans} today={today} />
+            </CardContent>
+          </Card>
 
           <Card className="mb-6">
             <CardHeader>

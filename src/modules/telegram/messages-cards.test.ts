@@ -20,6 +20,7 @@ const visa: CardLine = {
   accountName: "Visa Oro",
   debt: 850_000,
   creditInFavor: 0,
+  deferred: 0,
   available: 4_150_000,
   creditLimit: 5_000_000,
   nextClosing: "2027-01-15",
@@ -48,6 +49,13 @@ describe("cardsText (/tarjetas)", () => {
     expect(text).toMatch(/Pago mínimo: \$\s?80\.000 \(faltan \$\s?30\.000\)/);
     expect(text).toContain("◐ Pago parcial");
     expect(text).toContain("pago tarjeta visa_oro minimo");
+    expect(text).not.toContain("Diferido");
+  });
+
+  it("muestra lo diferido a cuotas que aún no se factura", () => {
+    expect(cardsText([{ ...visa, deferred: 600_000 }])).toMatch(
+      /Debes: <b>\$\s?850\.000<\/b>\nDiferido a cuotas: \$\s?600\.000 \(aún sin facturar\)/,
+    );
   });
 
   it("extracto estimado sin mínimo, saldo a favor, débito y deuda total", () => {

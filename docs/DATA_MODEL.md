@@ -112,7 +112,7 @@ que se hizo.
 |---|---|---|
 | `WEB` (por defecto) | Lo registró el usuario | Movimientos, registro rápido, cuadrar saldo, rendimientos de cajita, inversiones; pagos, cargos del banco y cuadrar deuda de tarjetas |
 | `TELEGRAM` | Lo registró el bot | Mensajes al bot, borradores de la IA confirmados y pagos de tarjeta confirmados en el chat |
-| `SYSTEM` | Lo creó la app sola | Aperturas de cajitas, CDTs y fondos; liquidación de CDTs; extractos de fondos; recurrentes |
+| `SYSTEM` | Lo creó la app sola | Aperturas de cajitas, CDTs y fondos; liquidación de CDTs; extractos de fondos; recurrentes; intereses de compras a cuotas |
 
 `source` no es decorativo: la reversión de un CDT borra solo los movimientos `SYSTEM` de la fecha de liquidación, y
 "Deshacer" en el bot solo puede borrar movimientos `TELEGRAM`. En Movimientos se puede filtrar por origen.
@@ -159,7 +159,7 @@ Todo lo del usuario lleva `userId` (directo o a través de su cuenta o instrumen
 | Inversiones y TRM | `Instrument`, `Trade`, `PriceQuote`, `ExchangeRate` | Activos, operaciones, precios y TRM |
 | Recurrentes | `RecurringRule` | Plantillas de ingresos y gastos que se repiten |
 | Telegram | `TelegramLink`, `TelegramLinkCode`, `TelegramDraft` | Chats vinculados, códigos de vinculación, borradores de la IA y de pagos de tarjeta |
-| Tarjetas | `Card`, `CardCycle`, `CardStatement`, `CardPayment` | Ficha de la tarjeta, historial de fechas de corte, extractos y enlace de cada pago con su extracto |
+| Tarjetas | `Card`, `CardCycle`, `CardStatement`, `CardPayment`, `CardInstallmentPlan`, `CardInstallmentCharge` | Ficha de la tarjeta, historial de fechas de corte, extractos, enlace de cada pago con su extracto y compras diferidas a cuotas con sus intereses causados |
 
 Relaciones de las tablas de tarjetas (el resto del ER está en
 [ARCHITECTURE.md, sección 7](ARCHITECTURE.md#7-modelo-de-datos)):
@@ -174,6 +174,10 @@ erDiagram
     Card |o--o{ Transaction : "cardId (SetNull)"
     Transaction ||--o| CardPayment : "el pago (TRANSFER)"
     CardStatement |o--o{ CardPayment : "pagos enlazados (SetNull)"
+    Card ||--o{ CardInstallmentPlan : "compras a cuotas"
+    Transaction ||--o| CardInstallmentPlan : "la compra (EXPENSE)"
+    CardInstallmentPlan ||--o{ CardInstallmentCharge : "intereses causados"
+    Transaction |o--o| CardInstallmentCharge : "el FEE de intereses (SetNull)"
 ```
 
 ---
@@ -413,7 +417,9 @@ filtro "Tarjeta" de Movimientos, los movimientos de una tarjeta de débito y el 
   `SetNull` (borrar la ficha de una tarjeta de débito deja sus gastos en la cuenta, sin tarjeta).
 - Inversas 1:1: `trade` (`Trade.transactionId`, `Cascade`: borrar el movimiento borra la operación), `fundSnapshot`
   (`FundSnapshot.yieldTransactionId`, `SetNull`: borrar el rendimiento deja el extracto sin enlace) y `cardPayment`
-  (`CardPayment.transactionId`, `Cascade`: borrar la transferencia de un pago borra el pago).
+  (`CardPayment.transactionId`, `Cascade`: borrar la transferencia de un pago borra el pago), `installmentPlan`
+  (`CardInstallmentPlan.transactionId`, `Cascade`: borrar la compra borra su diferido; el servicio borra antes sus
+  intereses) e `installmentCharge` (`CardInstallmentCharge.transactionId`, `SetNull`: borrar el interés deja la marca).
 
 **Quién la escribe.**
 
@@ -429,10 +435,12 @@ filtro "Tarjeta" de Movimientos, los movimientos de una tarjeta de débito y el 
 | `src/modules/recurring/service.ts` (`runDueRecurring`) | `INCOME`, `EXPENSE` (con `cardId` si la cuenta es de una tarjeta de crédito) | `SYSTEM` |
 | `src/modules/cards/service.ts` (`recordCardCharge`; `adjustCardDebt` vía `adjustBalance`) | `FEE` (cargos del banco), `INCOME` (devolución) · `ADJUSTMENT` (cuadrar deuda) | `WEB` |
 | `src/modules/cards/statements.ts` (`payCard`) | `TRANSFER` de pago con su `CardPayment` | `WEB` · `TELEGRAM` (borrador confirmado) |
+| `src/modules/cards/installment-ledger.ts` (`syncInstallmentCharges`, al cerrar extractos y al diferir) | `FEE` de intereses de una cuota de compra diferida | `SYSTEM` |
 
 `createTransaction` y `updateTransaction` también mantienen `cardId` y `CardPayment` (`resolveCard` y
 `syncCardPayment`, sección 12): una transferencia hacia una tarjeta de crédito registrada desde Movimientos queda como
-*Abono*.
+*Abono*. `updateTransaction` además mantiene la compra diferida (`syncInstallmentPurchase`, sección 11.6) y
+`deleteTransaction` borra los intereses de una compra diferida antes de borrarla.
 
 Desde Movimientos solo se **editan** `INCOME`, `EXPENSE` y `TRANSFER`; el resto se edita desde su sección. Se puede
 **borrar** cualquier movimiento excepto los que tienen `Trade` (se borran desde Inversiones, que valida las ventas).
@@ -798,8 +806,9 @@ duplica; `cancelDraft`. `cleanupTelegramData` (cron) borra los vencidos.
 Ver D-27 a D-30 y el [ADR 0016](adr/0016-tarjetas-en-el-libro-contable.md). Las tarjetas no tienen un libro aparte:
 la deuda y los movimientos viven en `Account` + `Transaction` (sección 1) y estas tablas solo agregan la ficha, el
 ciclo de facturación, los extractos y el enlace de cada pago con su extracto. Fórmulas puras en
-`src/modules/cards/domain/` (`cycle.ts`, `statement.ts`, `reminders.ts`); casos de uso en `src/modules/cards/`
-(`service.ts`: tarjetas, ciclo y cargos; `statements.ts`: extractos y pagos).
+`src/modules/cards/domain/` (`cycle.ts`, `statement.ts`, `reminders.ts`, `installments.ts`); casos de uso en
+`src/modules/cards/` (`service.ts`: tarjetas, ciclo y cargos; `statements.ts`: extractos y pagos; `installments.ts` e
+`installment-ledger.ts`: compras diferidas a cuotas, paso 18.13).
 
 ### 11.1 Cómo se registra cada operación (D-27)
 
@@ -811,6 +820,7 @@ ciclo de facturación, los extractos y el enlace de cada pago con su extracto. F
 | Intereses, cuota de manejo, otros cargos | `FEE` sobre la cuenta de la tarjeta, sin categoría, con `cardId` (D-30) | — |
 | Devolución o reverso | `INCOME` sobre la cuenta de la tarjeta, en "Reembolsos", con `cardId` | — |
 | Avance | `TRANSFER` desde la cuenta de la tarjeta (la deuda sube), con el `cardId` de origen | — |
+| Compra diferida a cuotas | La compra sigue siendo un `EXPENSE` completo en su fecha + `CardInstallmentPlan`; cada corte factura solo la cuota y sus intereses entran como `FEE` del sistema el día del corte (`CardInstallmentCharge`) | — |
 | Cuadrar con el banco | `ADJUSTMENT` por la diferencia ("Cuadrar deuda": `adjustCardDebt` → `adjustBalance`) | — |
 
 Pagar la tarjeta no es un gasto (no hay doble conteo) y los `FEE` no cuentan en "Gastos del mes" (sección 1.3). La
@@ -895,7 +905,7 @@ Es la base del estado de pago, de los pagos sugeridos y de los recordatorios.
 | `periodStart` | `@db.Date` | Día siguiente al corte anterior (en el primer extracto, el inicio de la tarjeta) |
 | `closingDate` | `@db.Date` | Fecha de corte (del historial de `CardCycle`) |
 | `dueDate` | `@db.Date` | Fecha límite de pago, según la regla que generó el corte |
-| `statementBalance` | `Decimal(18,2)` | Saldo facturado = la deuda de la cuenta de la tarjeta al corte (incluido ese día; es toda la deuda, también lo no pagado del extracto anterior). Positivo = lo que se debe |
+| `statementBalance` | `Decimal(18,2)` | Saldo facturado = la deuda de la cuenta de la tarjeta al corte (incluido ese día; también lo no pagado del extracto anterior) **menos el capital de las compras a cuotas que aún no se factura** (sección 11.6). Positivo = lo que se debe |
 | `minimumPayment` | `Decimal(18,2)?` | Pago mínimo **copiado del extracto del banco** (la app no lo calcula); no mayor que el saldo facturado |
 | `source` | `TransactionSource` (`SYSTEM`) | `SYSTEM`: lo creó la app y se recalcula al volver a cerrarlo. `WEB`: se copiaron los datos del banco y ya no se recalcula |
 | `lastReminderOn` | `@db.Date?` | Último día en que se envió el recordatorio de pago por Telegram (evita duplicados) |
@@ -929,6 +939,10 @@ interna (`closeStatementTx`, idempotente):
 - **Pagar** (`payCard`, `syncCardPayment`): si el último corte antes de la fecha del pago aún no tiene extracto, lo
   cierra ahí mismo.
 - `closeStatement`: cierre de un corte puntual (mismo cálculo).
+- `recalculateStatementsFrom`: al diferir una compra, cambiar sus condiciones, pagarla por anticipado o dejar de
+  diferirla, recalcula los `SYSTEM` con corte desde la compra (los `WEB` no cambian).
+- Antes de calcular, `closeStatementTx` y el cron causan los intereses pendientes de las compras a cuotas
+  (`syncInstallmentCharges`), también si el extracto es `WEB`: suben la deuda aunque el extracto copiado no cambie.
 - `sendCardReminders` (`src/modules/telegram/notifications.ts`) escribe `lastReminderOn`: **reclama el día** con un
   `updateMany` condicional antes de enviar (como `TelegramLink.lastCdtReminderOn`) y, si ningún chat recibió el
   mensaje, devuelve el valor anterior. Avisa sobre el último extracto cerrado de cada tarjeta, solo si falta pagar
@@ -970,6 +984,68 @@ borrar la cuenta de origen) borra el pago y el extracto vuelve a su estado anter
 - `syncCardPayment`: lo llaman `createTransaction` y `updateTransaction` en la misma transacción. Una transferencia
   hacia una tarjeta de crédito queda como *Abono* (`PARTIAL`) con el mismo enlace y su `cardId`; si se edita para que
   deje de serlo, se borra el `CardPayment` y el `cardId`.
+
+### 11.6 `CardInstallmentPlan`
+
+**Para qué existe.** Una compra con tarjeta de crédito que el banco difirió a cuotas (paso 18.13). La compra sigue
+completa en la deuda (es un `EXPENSE` en su fecha: el gasto del mes es la compra entera), pero cada extracto factura
+solo el capital de su cuota más los intereses. Sin esta tabla, el extracto de la app cobraría toda la compra en el
+primer corte y no cuadraría con el del banco.
+
+| Campo | Tipo | Nota |
+|---|---|---|
+| `cardId` | `String` | La tarjeta de crédito de la compra |
+| `transactionId` | `String`, único | La compra (`EXPENSE` sobre la cuenta de la tarjeta). El monto y la fecha se leen de ahí |
+| `installments` | `Int` | Número de cuotas (2 a 48) |
+| `rateEa` | `Decimal(9,4)` | Tasa E.A. en porcentaje (0 = sin intereses); la mensual es `(1 + EA)^(1/12) − 1` |
+| `method` | `InstallmentMethod` | `FIXED_PRINCIPAL` (abono fijo a capital, por defecto) o `FIXED_PAYMENT` (cuota fija, sistema francés) |
+| `settledOn` | `@db.Date?` | Día en que se pagó por anticipado lo que faltaba: desde ese día no se facturan cuotas ni se causan intereses |
+| `createdAt`, `updatedAt` | `DateTime` | |
+
+La tabla de amortización no se guarda: se calcula con `installmentSchedule` (`src/modules/cards/domain/installments.ts`,
+fórmulas en [FINANCIAL_CALCULATIONS.md](FINANCIAL_CALCULATIONS.md#reglas-compras-diferidas-a-cuotas-paso-1813)). La
+cuota k se factura en el k-ésimo corte desde la compra (un corte el mismo día de la compra cuenta).
+
+**Restricciones.** `transactionId` único (una compra se difiere una sola vez); índice por `cardId`. Los servicios
+validan que la compra sea un `EXPENSE` del usuario hecho con una tarjeta de crédito activa, sobre su cuenta.
+
+**Relaciones.** `card` y `transaction` → `Cascade`; `charges` → `CardInstallmentCharge` (`Cascade`).
+
+**Quién la escribe.** `src/modules/cards/installments.ts`, siempre en una transacción de BD que termina con
+`recalculateStatementsFrom`:
+
+- `createInstallmentPlan` ("Diferir una compra" en el detalle de la tarjeta).
+- `updateInstallmentPlan`: nuevas cuotas, tasa o forma; borra los intereses causados y los vuelve a causar.
+- `settleInstallmentPlan`: "Ya la pagué completa" (con fecha) o deshacerlo (`null`); borra los intereses de los cortes
+  desde esa fecha. El pago en sí se registra aparte con *Pagar*.
+- `deleteInstallmentPlan`: "Dejar de diferir" (la compra no se borra; se borran sus intereses).
+- `syncInstallmentPurchase` (desde `updateTransaction`): si la compra deja de ser un gasto con esa tarjeta, deja de
+  estar diferida; si cambian el monto o la fecha, se recalculan los intereses. `deleteInstallmentFeesOf` (desde
+  `deleteTransaction` y el `/deshacer` del bot) borra los intereses antes de borrar la compra.
+
+### 11.7 `CardInstallmentCharge`
+
+**Para qué existe.** Marca que los intereses de una cuota ya se causaron, para causarlos **una sola vez** aunque el
+cierre de extractos se repita (cron diario, pagos, registrar extracto).
+
+| Campo | Tipo | Nota |
+|---|---|---|
+| `planId` | `String` | La compra diferida |
+| `number` | `Int` | Número de la cuota |
+| `closingDate` | `@db.Date` | Corte de la cuota (la fecha del `FEE`) |
+| `transactionId` | `String?`, único | El `FEE` de intereses; `null` si la persona lo borró en Movimientos |
+| `createdAt` | `DateTime` | |
+
+**Restricciones.** Único `(planId, number)`. `syncInstallmentCharges` inserta la marca con `skipDuplicates` **antes**
+de crear el `FEE`: si dos cierres corren a la vez, el segundo espera al primero y no duplica el interés. (La BD local
+de `prisma dev` ejecuta las transacciones de una en una, así que esta carrera solo se da en Neon.)
+
+**Relaciones.** `plan` → `Cascade`; `transaction` → `SetNull`: si se borra el interés desde Movimientos (p. ej. para
+registrar el valor exacto del banco con "Cargo del banco"), la marca queda y el cierre no lo vuelve a crear.
+
+**Quién la escribe.** `src/modules/cards/installment-ledger.ts`: `syncInstallmentCharges` (crea la marca y el `FEE`
+para cada cuota con corte anterior a hoy, no cancelada y con intereses > 0) y `clearInstallmentCharges` (borra marcas
+y `FEE`, todas o desde un corte).
 
 ---
 

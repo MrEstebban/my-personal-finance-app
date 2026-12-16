@@ -530,6 +530,20 @@ cubre el camino crear → gasto → extracto → pago mínimo; estos casos revis
 | TAR-35 | [ ] | Modo oscuro en `/tarjetas`, el detalle, Resumen y Tableros. | Estados con ícono y texto legibles (Pendiente, Mínimo cubierto, Pago parcial, Pagado, Vencido, Estimado); barra del cupo visible (roja sobre el cupo); gráficas y tablas con buen contraste. |
 | TAR-36 | [ ] | Revisar todos los formularios de tarjetas. | En ninguno se pide el número completo de la tarjeta, la fecha de vencimiento del plástico ni el código de seguridad; los últimos 4 dígitos son opcionales. |
 
+### 18.7 Compras a cuotas (paso 18.13)
+
+Usa una tarjeta con corte el 15 y una compra de $ 1.200.000 con fecha del mes anterior (antes del corte), más una
+compra normal de $ 150.000 en el mismo periodo. La prueba de integración `src/modules/cards/installments.int.test.ts`
+cubre el libro (intereses, extractos, editar y borrar); estos casos revisan la pantalla.
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| TAR-37 | [ ] | Detalle de la tarjeta → "Compras a cuotas" → "Diferir una compra": elegir la de $ 1.200.000, 6 cuotas, tasa 26,8242, "Abono fijo a capital". Probar también tasa 0 y "Cuota fija" antes de guardar → "Diferir". | La vista previa cambia al escribir: "Primera cuota: $ 224.000 (capital $ 200.000 + intereses $ 24.000)", "Última cuota", "Intereses de toda la compra: $ 84.000 · 2,0000 % M.V."; con 0 "Sin intereses"; con cuota fija una sola cuota igual. Al guardar: "Compra diferida a cuotas" y la fila con "1 de 6 facturadas", "26,82 % E.A. / 2,0000 % M.V.", la próxima cuota y "Por facturar $ 1.000.000". |
+| TAR-38 | [ ] | Mirar **Debes**, el extracto del último corte y Movimientos de la tarjeta. | **Debes** = las dos compras + los intereses causados, con "Incluye $ … diferido a cuotas, aún sin facturar". El extracto = compra normal + cuota 1 ("Incluye cuotas: $ 224.000"). En Movimientos, "Intereses cuota 1/6 · …" como Comisión automática el día del corte. "Pago total del extracto" sugiere solo lo facturado. |
+| TAR-39 | [ ] | Menú ⋯ de la compra → "Tabla de amortización"; luego "Cambiar cuotas o tasa" a 12 cuotas. | La tabla muestra cada cuota con corte, capital, intereses, cuota y saldo, las ya facturadas marcadas y los totales. Tras el cambio: "Cuotas actualizadas", "de 12" y los intereses en Movimientos dicen "…/12" con los montos nuevos. |
+| TAR-40 | [ ] | Menú ⋯ → "Ya la pagué completa" con la fecha de hoy; después "Deshacer pago anticipado". | "Compra marcada como pagada"; la fila dice "Pagada por anticipado", "Por facturar $ 0" y sin próxima cuota; en la tabla las cuotas siguientes salen tachadas. Al deshacer: "Las cuotas siguen vigentes" y vuelve como antes. |
+| TAR-41 | [ ] | Menú ⋯ → "Dejar de diferir" → confirmar. Diferirla otra vez y borrar la compra desde Movimientos. | "La compra ya no está diferida": el extracto vuelve a cobrar la compra completa y desaparecen sus intereses. Al borrar la compra se borran también sus intereses y la fila. `/tarjetas` en el bot muestra "Diferido a cuotas" solo mientras haya algo por facturar. |
+
 ---
 
 ## 19. Pruebas transversales
@@ -575,9 +589,9 @@ cubre el camino crear → gasto → extracto → pago mínimo; estos casos revis
 | 11 — Recurrentes | 15 | 11 | 0 | ⬜ Pendiente |
 | 12 — Telegram | 16 | 12 | 0 | ⬜ Pendiente |
 | 13 — Cron diario | 17 | 4 | 0 | ⬜ Pendiente |
-| 18 — Tarjetas | 18 | 36 | 0 | ⬜ Pendiente · por cambios de la Fase 18, repetir BASE-01, REG-02 y MOV-22 |
+| 18 — Tarjetas | 18 | 41 | 0 | ⬜ Pendiente · por cambios de la Fase 18, repetir BASE-01, REG-02 y MOV-22 |
 | Transversales | 19 | 18 | 0 | ⬜ Pendiente |
-| **Total** | | **283** | **0** | **65 pasan** |
+| **Total** | | **288** | **0** | **65 pasan** |
 
 
 ### Discrepancias detectadas al escribir este plan (posibles bugs, sin corregir)

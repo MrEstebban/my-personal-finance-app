@@ -82,7 +82,7 @@ export function PayCardDialog({
 const KIND_HINTS: Record<Kind, string> = {
   MINIMUM: "Lo que falta del pago mínimo",
   STATEMENT_TOTAL: "Lo que falta del extracto",
-  FULL_BALANCE: "Incluye las compras después del corte",
+  FULL_BALANCE: "Incluye las compras después del corte y lo diferido a cuotas",
   PARTIAL: "El monto que quieras",
 };
 

@@ -350,7 +350,8 @@ también cuenta como abono (`syncCardPayment`). Recordatorios: N días antes (po
 apagado en Preferencias), el mismo día y uno al vencer sin cubrir el mínimo, con `CardStatement.lastReminderOn`.
 
 **D-30. Intereses y cuota de manejo** de la tarjeta son `FEE`: **gasto financiero aparte** de "Gastos del mes" (como
-D-9) y **visibles en Tableros**. Las compras diferidas a cuotas quedan fuera del alcance inicial (paso opcional 18.13).
+D-9) y **visibles en Tableros**. Las compras diferidas a cuotas quedan fuera del alcance inicial (paso opcional 18.13;
+se hizo: sus intereses también son `FEE`, causados solos el día de cada corte).
 *Al implementar (18.7):* en el patrimonio las tarjetas son **pasivos** (restan del total, se reportan en `liabilities` y
 no achican la entidad en la distribución); el reporte de Tableros suma intereses, cuota de manejo y otros cargos juntos
 (la app no guarda cuál es cuál).
@@ -1351,7 +1352,7 @@ el cron y el bot de Telegram.
 | 18.10 | **Pruebas E2E y plan de pruebas**: nueva prueba de humo (crear tarjeta de crédito → gasto con la tarjeta → pago mínimo → ver deuda en Tarjetas y Resumen); `docs/PLAN_DE_PRUEBAS.md`: sección "Fase 18 — Tarjetas" (TAR-01…: crear, fechas de corte, registrar con tarjeta, extracto, los tres pagos, deshacer, Telegram, recordatorios, Resumen/Tableros, celular y modo oscuro) y tabla resumen recalculada | ✅ |
 | 18.11 | **Documentación técnica**: `DATA_MODEL.md` (tablas, enums, campos, reglas de integridad y migración nuevas), `ARCHITECTURE.md` (módulo `cards` en la tabla y el grafo de dependencias, ER de §7.2, cron de §6.5), `FINANCIAL_CALCULATIONS.md` (ciclo de facturación, extracto, cupo, los tres tipos de pago y estados, con ejemplos calculados con las funciones reales), `SECURITY.md` (qué datos de tarjeta se guardan y cuáles nunca; montos en los recordatorios de Telegram), `DESIGN_SYSTEM.md` (estados de pago, cómo se muestra una deuda, gráficas nuevas), `DEPLOYMENT.md` (migración nueva y `db:deploy`), y este plan (secciones 3, 6, 8, 9 y 10: contratos de `cards`) | ✅ |
 | 18.12 | **Documentación de usuario**: `USER_GUIDE.md` (pantalla Tarjetas, registrar con tarjeta, fechas de corte, registrar extracto, pagar con mínimo/total/abono, glosario: fecha de corte, fecha límite, pago mínimo, cupo, avance, cuota de manejo; preguntas frecuentes como "¿por qué pagar la tarjeta no es un gasto?"), `TELEGRAM_BOT.md` (`@tarjeta`, `/tarjetas`, pagos con confirmación, recordatorios, con ejemplos pasados por el parser real) y `README.md` (funcionalidades). Comprobar enlaces y anclas de todos los documentos | ✅ |
-| 18.13 | *(Opcional, decidir después de usar 18.1–18.12)* **Compras diferidas a cuotas**: número de cuotas y tasa por compra, tabla de amortización, cuota del mes dentro del extracto e intereses causados; si no se hace, pasa al backlog | ⬜ |
+| 18.13 | *(Opcional, decidir después de usar 18.1–18.12)* **Compras diferidas a cuotas**: número de cuotas y tasa por compra, tabla de amortización, cuota del mes dentro del extracto e intereses causados; si no se hace, pasa al backlog | ✅ |
 
 **Resultado de 18.0 (2026-12-15).** El usuario respondió las 8 preguntas (tabla de arriba; todas como la recomendación):
 - `docs/adr/0016-tarjetas-en-el-libro-contable.md`: contexto con las respuestas, la decisión (tabla de qué movimiento
@@ -1678,6 +1679,46 @@ una columna opcional; no toca datos existentes):
 - Verificación: 283 enlaces y anclas de todos los documentos sin rotos; `npm run check` (361 unitarias, build),
   `npm run test:integration` (74) y `npm run test:e2e` (2).
 
+**Resultado de 18.13 (2026-12-16).** Se hizo (no pasa al backlog): **compras diferidas a cuotas** sin cambiar cómo
+entra la compra al libro.
+- Modelo (migración aditiva `20261216214952_card_installments`): `CardInstallmentPlan` (la compra —un `EXPENSE` con
+  tarjeta de crédito, única—, cuotas 2–48, tasa E.A. `Decimal(9,4)`, forma `InstallmentMethod` = abono fijo a capital o
+  cuota fija, y `settledOn` para el pago anticipado) y `CardInstallmentCharge` (único `(planId, number)`: marca que los
+  intereses de una cuota ya se causaron y apunta a su `FEE`, `SetNull` si se borra a mano).
+- Reglas puras en `cards/domain/installments.ts` (14 pruebas): `amortizationSchedule` (los dos sistemas; la última
+  cuota absorbe el redondeo), `installmentSchedule` (la cuota k en el k-ésimo corte desde la compra, incluido el del
+  mismo día), `installmentStatusAt` (capital por facturar y próxima cuota), `dueInterestCharges` (cortes ya cerrados,
+  no cancelados, con intereses) y `billedBalance`; `monthlyRateFromEa` en `lib/finance.ts`.
+- En el libro: la compra sigue completa en la deuda y en el gasto del mes; el **saldo facturado** del extracto = deuda
+  al corte − capital aún sin facturar (también en el extracto estimado); los **intereses causados** de cada cuota son un
+  `FEE` `SYSTEM` el día del corte ("Intereses cuota k/n · compra"), creados una sola vez por `syncInstallmentCharges`
+  (`installment-ledger.ts`) al cerrar extractos, en el cron —también si los extractos son del banco— y al diferir.
+  Casos de uso en `cards/installments.ts`: diferir, cambiar cuotas/tasa/forma (borra y vuelve a causar intereses),
+  "Ya la pagué completa" (y deshacerlo) y dejar de diferir; cada uno recalcula los extractos `SYSTEM` desde la compra
+  (`recalculateStatementsFrom`). Editar la compra en Movimientos la mantiene (`syncInstallmentPurchase`: si cambia monto
+  o fecha recalcula; si deja de ser con esa tarjeta, deja de estar diferida) y borrarla —también con `/deshacer`—
+  borra sus intereses.
+- UI: en el detalle de la tarjeta, sección **Compras a cuotas** ("Diferir una compra" con vista previa de la primera
+  y última cuota, los intereses totales y la tasa M.V.; tabla con cuotas facturadas, tasa, próxima cuota y por
+  facturar; menú con tabla de amortización, cambiar, pagada por anticipado y dejar de diferir). **Debes** y la tarjeta
+  de `/tarjetas` avisan lo "diferido a cuotas, aún sin facturar"; cada extracto dice "Incluye cuotas: $ …"; *Pago total
+  de la deuda* aclara que incluye lo diferido. En el bot, `/tarjetas` agrega "Diferido a cuotas: $ … (aún sin
+  facturar)".
+- Pruebas: `installments.int.test.ts` (11: extracto con la cuota, pagar el total del extracto, cambiar condiciones,
+  interés borrado a mano que no vuelve, cron que causa lo que falta, pago anticipado y deshacer, editar y borrar la
+  compra, dejar de diferir, datos del banco, otro usuario, validaciones) y una de `/tarjetas`. Mutaciones: 8 de 9
+  detectadas; la que sobrevive es la guarda de carrera (`if (!count) continue`): la BD local de `prisma dev` ejecuta
+  las transacciones interactivas **de una en una** (comprobado), así que dos cierres a la vez no compiten en local
+  (ver §12).
+- Navegador (usuario temporal, sin capturas): con Televisor de $ 1.200.000 a 6 cuotas al 26,8242 % E.A. los extractos
+  del 15/10, 15/11 y 15/12 quedaron en $ 374.000, $ 594.000 y $ 1.710.000 (compras + cuota, sin pagos) y la deuda en
+  $ 2.310.000 con $ 600.000 por facturar; diferir el celular desde el diálogo recalculó el del 15/12; la tabla de
+  amortización y "Ya la pagué completa" (borró el interés del 15/12) funcionaron; en Movimientos los intereses salen
+  como Comisión automática.
+- Documentos: DATA_MODEL (§11.6–11.7 y relaciones), FINANCIAL_CALCULATIONS (reglas y ejemplo), USER_GUIDE (§6.11),
+  TELEGRAM_BOT (`/tarjetas`), PLAN_DE_PRUEBAS (TAR-37 a TAR-41: **288 casos**) y ADR 0016.
+- Verificación: `npm run check` (376 unitarias, build), `npm run test:integration` (85) y `npm run test:e2e` (2).
+
 *Aceptación de la fase:* se puede crear una tarjeta de crédito y una de débito, registrar compras con cada una (web y
 Telegram), cambiar las fechas de corte, ver el extracto del periodo y pagar con mínimo, total o abono; la deuda aparece
 en Cuentas, Tarjetas y el patrimonio, sin contar dos veces el gasto; llegan los recordatorios de pago.
@@ -1753,14 +1794,21 @@ de despliegue puede adelantarse si quieres publicar antes).
   y `payCard`, al confirmar, con los de la fecha del pago; con una fecha pasada el monto confirmado puede diferir del
   mostrado (o un abono puede fallar al confirmar). Raro en la práctica (se paga con fecha de hoy); está documentado en
   TELEGRAM_BOT.md. Opción: calcular el borrador con la deuda a la fecha del pago.
+- *Tarjetas: compras a cuotas* (18.13): (a) la cuota 1 se causa por un mes completo y el banco puede cobrarla por
+  días desde la compra; se corrige borrando el interés en Movimientos (los `FEE` no se editan) y usando "Cargo del
+  banco". (b) La guarda contra dos cierres a la vez (`skipDuplicates` + `if (!count) continue`) no se puede probar en
+  local porque `prisma dev` serializa las transacciones; en Neon sí compiten. (c) Borrar la compra no recalcula al
+  instante los extractos ya cerrados (como cualquier movimiento: el cron los recalcula dentro de los 93 días);
+  diferir, cambiar o dejar de diferir sí. (d) Editar la compra (monto o fecha) vuelve a causar todos sus intereses,
+  también los que se habían borrado a mano.
 
 ---
 
 
 ## 13. Backlog futuro (ideas)
 
-- Tarjetas (fuera de la Fase 18): cupo internacional en USD, compras diferidas a cuotas si se descarta 18.13,
-  importar el extracto de la tarjeta desde un PDF o CSV del banco.
+- Tarjetas (fuera de la Fase 18): cupo internacional en USD, importar el extracto de la tarjeta desde un PDF o CSV del
+  banco, diferir a cuotas desde Registrar o desde el bot (hoy solo en el detalle de la tarjeta).
 - Migrar el cron de `vercel.json` (Cron Jobs, ahora "legado") a Vercel *Schedules* (permite zona horaria de Bogotá).
 - API de precios (Alpha Vantage/Yahoo) vía `PriceProvider` + cron; TRM automática (datos abiertos del Banco de la República).
 - Presupuestos por categoría con alertas (y aviso por Telegram).

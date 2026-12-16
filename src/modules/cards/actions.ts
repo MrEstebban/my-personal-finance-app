@@ -8,10 +8,14 @@ import {
   cardCycleInput,
   cardReminderInput,
   createCardInput,
+  installmentPlanInput,
   payCardInput,
   recordStatementInput,
+  settleInstallmentPlanInput,
   updateCardInput,
+  updateInstallmentPlanInput,
 } from "./schemas";
+import * as installments from "./installments";
 import * as service from "./service";
 import * as statements from "./statements";
 
@@ -55,4 +59,20 @@ export const adjustCardDebtAction = authedAction(adjustCardDebtInput, (input, us
 
 export const setCardReminderDaysAction = authedAction(cardReminderInput, ({ days }, user) =>
   service.setCardReminderDays(user.id, days === 0 ? null : days),
+);
+
+export const createInstallmentPlanAction = authedAction(installmentPlanInput, (input, user) =>
+  installments.createInstallmentPlan(user.id, input),
+);
+
+export const updateInstallmentPlanAction = authedAction(updateInstallmentPlanInput, (input, user) =>
+  installments.updateInstallmentPlan(user.id, input),
+);
+
+export const settleInstallmentPlanAction = authedAction(settleInstallmentPlanInput, (input, user) =>
+  installments.settleInstallmentPlan(user.id, input),
+);
+
+export const deleteInstallmentPlanAction = authedAction(z.object({ id: z.string() }), ({ id }, user) =>
+  installments.deleteInstallmentPlan(user.id, id),
 );

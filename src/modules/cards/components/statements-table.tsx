@@ -5,8 +5,17 @@ import { formatDate } from "@/lib/dates";
 import type { CardStatementRow } from "../queries";
 import { StatementStatusBadge } from "./card-status";
 
-/** Extractos de una tarjeta (del más reciente al más antiguo), con su estado derivado de los pagos. */
-export function StatementsTable({ statements, accountId }: { statements: CardStatementRow[]; accountId: string }) {
+/**
+ * Extractos de una tarjeta (del más reciente al más antiguo), con su estado derivado de los pagos y, si hay compras
+ * diferidas, las cuotas (capital + intereses) que factura cada uno.
+ */
+export function StatementsTable({
+  statements,
+  accountId,
+}: {
+  statements: (CardStatementRow & { installmentsBilled?: number })[];
+  accountId: string;
+}) {
   if (!statements.length) {
     return (
       <p className="text-sm text-muted-foreground">
@@ -45,6 +54,11 @@ export function StatementsTable({ statements, accountId }: { statements: CardSta
               <TableCell>{formatDate(s.dueDate)}</TableCell>
               <TableCell className="text-right">
                 <Amount value={s.statementBalance} />
+                {s.installmentsBilled ? (
+                  <span className="block text-xs text-muted-foreground">
+                    Incluye cuotas: <Amount value={s.installmentsBilled} />
+                  </span>
+                ) : null}
               </TableCell>
               <TableCell className="text-right">
                 {s.minimumPayment !== null ? <Amount value={s.minimumPayment} /> : "—"}

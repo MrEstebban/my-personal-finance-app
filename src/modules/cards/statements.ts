@@ -14,6 +14,7 @@ import {
   previousClosingBefore,
   type CycleRule,
 } from "./domain/cycle";
+import { billedBalance } from "./domain/installments";
 import { CARD_PAYMENT_KIND_LABELS } from "./domain/labels";
 import {
   checkPayment,
@@ -24,21 +25,23 @@ import {
   type PaymentOptions,
   type StatementState,
 } from "./domain/statement";
+import { syncInstallmentCharges, unbilledPrincipalOf } from "./installment-ledger";
 import type { payCardInput, recordStatementInput } from "./schemas";
 import { assertCreditCard } from "./service";
 
 /**
  * Extractos y pagos de tarjetas de crédito (D-29).
  *
- * - El extracto de un corte guarda el saldo facturado (la deuda al corte, incluido el día de corte). Lo crea el
- *   sistema (`SYSTEM`, se recalcula al volver a cerrarlo) o se copia del banco (`WEB`, ya no se recalcula).
+ * - El extracto de un corte guarda el saldo facturado: la deuda al corte (incluido el día de corte) menos el capital
+ *   de las compras a cuotas que aún no se factura. Lo crea el sistema (`SYSTEM`, se recalcula al volver a cerrarlo)
+ *   o se copia del banco (`WEB`, ya no se recalcula). Al cerrar se causan los intereses de las cuotas (paso 18.13).
  * - Un pago es una `TRANSFER` de la cuenta de origen a la cuenta de la tarjeta con su `CardPayment`, enlazado al
  *   último extracto cerrado antes de la fecha del pago mientras le falte algo por pagar. El estado del extracto se
  *   deriva de esos pagos.
  */
 
 type CreditCard = Awaited<ReturnType<typeof assertCreditCard>>;
-type CardRef = Pick<CreditCard, "id" | "accountId">;
+type CardRef = Pick<CreditCard, "id" | "accountId" | "userId">;
 
 /** Cuentas desde las que se puede pagar una tarjeta. */
 const PAYMENT_SOURCE_TYPES = ["BANK", "WALLET", "CASH", "POCKET"] as const;
@@ -59,8 +62,8 @@ function paymentAmount(t: { amount: { toString(): string }; counterpartAmount: {
 }
 
 /**
- * Crea o recalcula el extracto de un corte con la deuda a esa fecha. Idempotente; si ya se copiaron los datos del
- * banco (`WEB`), no lo toca.
+ * Crea o recalcula el extracto de un corte con lo facturado a esa fecha. Idempotente; si ya se copiaron los datos del
+ * banco (`WEB`), no lo toca (los intereses de las cuotas sí se causan: suben la deuda).
  */
 async function closeStatementTx(tx: Tx, card: CardRef, closingDate: IsoDate) {
   // El día de corte el periodo sigue abierto (aún se registran compras de ese día): se cierra desde el día siguiente.
@@ -74,6 +77,7 @@ async function closeStatementTx(tx: Tx, card: CardRef, closingDate: IsoDate) {
   if (!period) {
     throw new UserError(`El ${formatDate(closingDate)} no es una fecha de corte de la tarjeta`, "closingDate");
   }
+  const plans = await syncInstallmentCharges(tx, card, cycles, todayIso());
   const existing = await tx.cardStatement.findUnique({
     where: { cardId_closingDate: { cardId: card.id, closingDate: toDbDate(closingDate) } },
   });
@@ -81,7 +85,10 @@ async function closeStatementTx(tx: Tx, card: CardRef, closingDate: IsoDate) {
   const data = {
     periodStart: toDbDate(period.periodStart),
     dueDate: toDbDate(period.dueDate),
-    statementBalance: debtFromBalance(await accountBalanceAsOf(tx, card.accountId, closingDate)),
+    statementBalance: billedBalance(
+      debtFromBalance(await accountBalanceAsOf(tx, card.accountId, closingDate)),
+      unbilledPrincipalOf(plans, cycles, closingDate),
+    ),
   };
   if (existing) {
     await tx.cardStatement.update({ where: { id: existing.id }, data });
@@ -91,6 +98,19 @@ async function closeStatementTx(tx: Tx, card: CardRef, closingDate: IsoDate) {
     data: { cardId: card.id, closingDate: toDbDate(closingDate), source: "SYSTEM", ...data },
   });
   return { id: created.id, created: true };
+}
+
+/**
+ * Causa los intereses pendientes de las cuotas y recalcula los extractos automáticos (`SYSTEM`) con corte desde
+ * `from`, p. ej. al diferir a cuotas una compra que ya estaba en extractos cerrados.
+ */
+export async function recalculateStatementsFrom(tx: Tx, card: CardRef, from: IsoDate) {
+  await syncInstallmentCharges(tx, card, await cyclesOf(tx, card.id), todayIso());
+  const statements = await tx.cardStatement.findMany({
+    where: { cardId: card.id, source: "SYSTEM", closingDate: { gte: toDbDate(from) } },
+    select: { closingDate: true },
+  });
+  for (const s of statements) await closeStatementTx(tx, card, fromDbDate(s.closingDate));
 }
 
 /** Cierra el extracto de un corte que ya llegó (lo usa el cron diario; idempotente). */
@@ -125,7 +145,7 @@ export async function closeDueStatements({
 }: { userId?: string; today?: IsoDate } = {}): Promise<CloseDueResult> {
   const cards = await db.card.findMany({
     where: { kind: "CREDIT", archived: false, ...(userId ? { userId } : {}) },
-    select: { id: true, accountId: true, cycles: true },
+    select: { id: true, accountId: true, userId: true, cycles: true },
   });
   const result: CloseDueResult = { cards: cards.length, created: 0, recalculated: 0, errors: [] };
   const from = addDays(today, -AUTO_CLOSE_LOOKBACK_DAYS);
@@ -140,6 +160,8 @@ export async function closeDueStatements({
     if (!periods.length) continue;
     try {
       await db.$transaction(async (tx) => {
+        // También si todos los extractos se copiaron del banco: los intereses de las cuotas suben la deuda.
+        await syncInstallmentCharges(tx, card, cycles, today);
         for (const period of periods) {
           const before = await tx.cardStatement.findUnique({
             where: { cardId_closingDate: { cardId: card.id, closingDate: toDbDate(period.closingDate) } },

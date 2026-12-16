@@ -11,6 +11,7 @@ import {
   type IsoDate,
   type MonthKey,
 } from "@/lib/dates";
+import { monthlyRateFromEa } from "@/lib/finance";
 import { round2, toNumber } from "@/lib/money";
 import { accountBalanceAsOf, listAccounts, monthlyLedgerDeltas } from "@/modules/accounts/queries";
 import { monthlyBalanceSeries } from "@/modules/pockets/domain/series";
@@ -25,6 +26,16 @@ import {
   type CycleRule,
   type StatementPeriod,
 } from "./domain/cycle";
+import {
+  billedBalance,
+  installmentBilledOn,
+  installmentSchedule,
+  installmentStatusAt,
+  type InstallmentMethod,
+  type InstallmentStatus,
+  type ScheduledInstallment,
+} from "./domain/installments";
+import { loadPlans, unbilledPrincipalOf, type LoadedPlan } from "./installment-ledger";
 import {
   availableCredit,
   creditInFavor,
@@ -77,6 +88,8 @@ export type CardSummary = {
     unclosed: (StatementPeriod & { estimatedBalance: number }) | null;
     /** Cortes ya pasados (antes de hoy; del más reciente al más antiguo) para registrar su extracto. */
     recentClosings: IsoDate[];
+    /** Capital de compras a cuotas que aún no se factura (está en la deuda, no en el extracto). */
+    deferred: number;
   } | null;
   /** Solo tarjetas de débito. */
   debit: { spentThisMonth: number } | null;
@@ -137,7 +150,7 @@ const statementInclude = {
 export async function listCards(userId: string, options: { includeArchived?: boolean } = {}): Promise<CardSummary[]> {
   const today = todayIso();
   const month = monthRange(monthKey(today));
-  const [cards, creditAccounts, debitSpent] = await Promise.all([
+  const [cards, creditAccounts, debitSpent, plans] = await Promise.all([
     db.card.findMany({
       where: { userId, ...(options.includeArchived ? {} : { archived: false }) },
       include: {
@@ -159,6 +172,7 @@ export async function listCards(userId: string, options: { includeArchived?: boo
       },
       _sum: { amount: true },
     }),
+    loadPlans(db, { card: { userId } }),
   ]);
   const balances = new Map(creditAccounts.map((a) => [a.id, a.balance]));
   const spent = new Map(debitSpent.map((s) => [s.cardId, toNumber(s._sum.amount)]));
@@ -181,6 +195,7 @@ export async function listCards(userId: string, options: { includeArchived?: boo
       const balance = round2(balances.get(card.accountId) ?? 0);
       const creditLimit = card.creditLimit === null ? null : toNumber(card.creditLimit);
       const cycles = card.cycles.map(toCycleRule);
+      const cardPlans = plans.filter((p) => p.cardId === card.id);
       const lastStatement = card.statements[0] ? toStatementRow(card.statements[0], today) : null;
       const lastClosing = previousClosingBefore(cycles, today);
       const pending =
@@ -200,10 +215,14 @@ export async function listCards(userId: string, options: { includeArchived?: boo
           unclosed: pending
             ? {
                 ...pending,
-                estimatedBalance: debtFromBalance(await accountBalanceAsOf(db, card.accountId, pending.closingDate)),
+                estimatedBalance: billedBalance(
+                  debtFromBalance(await accountBalanceAsOf(db, card.accountId, pending.closingDate)),
+                  unbilledPrincipalOf(cardPlans, cycles, pending.closingDate),
+                ),
               }
             : null,
           recentClosings: closingDatesBetween(cycles, addDays(today, -200), addDays(today, -1)).reverse().slice(0, 6),
+          deferred: unbilledPrincipalOf(cardPlans, cycles, today),
         },
         debit: null,
       };
@@ -211,10 +230,50 @@ export async function listCards(userId: string, options: { includeArchived?: boo
   );
 }
 
+export type InstallmentPlanView = {
+  id: string;
+  transactionId: string;
+  description: string;
+  purchaseDate: IsoDate;
+  amount: number;
+  installments: number;
+  rateEa: number;
+  /** Tasa mensual vencida equivalente, en porcentaje. */
+  monthlyRatePct: number;
+  method: InstallmentMethod;
+  settledOn: IsoDate | null;
+  schedule: ScheduledInstallment[];
+  status: InstallmentStatus;
+  /** Intereses de toda la tabla (sin las cuotas canceladas por un pago anticipado). */
+  totalInterest: number;
+};
+
+function toPlanView(plan: LoadedPlan, cycles: readonly CycleRule[], today: IsoDate): InstallmentPlanView {
+  const schedule = installmentSchedule(plan, cycles);
+  return {
+    id: plan.id,
+    transactionId: plan.transactionId,
+    description: plan.description,
+    purchaseDate: plan.purchaseDate,
+    amount: plan.amount,
+    installments: plan.installments,
+    rateEa: plan.rateEa,
+    monthlyRatePct: monthlyRateFromEa(plan.rateEa) * 100,
+    method: plan.method,
+    settledOn: plan.settledOn,
+    schedule,
+    status: installmentStatusAt(schedule, plan, today),
+    totalInterest: round2(schedule.filter((r) => !r.cancelled).reduce((sum, r) => sum + r.interest, 0)),
+  };
+}
+
 export type CardDetail = CardSummary & {
   /** Historial del ciclo, de la regla más reciente a la más antigua. */
   cycles: (CycleRule & { id: string })[];
-  statements: CardStatementRow[];
+  /** Con las cuotas (capital + intereses) que factura cada corte. */
+  statements: (CardStatementRow & { installmentsBilled: number })[];
+  /** Compras diferidas a cuotas (solo crédito). */
+  installmentPlans: InstallmentPlanView[];
   transactions: TransactionRow[];
   /** Deuda al cierre de cada mes (solo crédito). */
   debtSeries: { month: MonthKey; debt: number }[];
@@ -225,18 +284,29 @@ export async function getCardDetail(userId: string, cardId: string): Promise<Car
   const today = todayIso();
   const summary = (await listCards(userId, { includeArchived: true })).find((c) => c.id === cardId);
   if (!summary) return null;
-  const [cycles, statements, transactions, debtSeries] = await Promise.all([
+  const [cycles, statements, transactions, debtSeries, plans] = await Promise.all([
     db.cardCycle.findMany({ where: { cardId }, orderBy: { effectiveFrom: "desc" } }),
     db.cardStatement.findMany({ where: { cardId }, orderBy: { closingDate: "desc" }, include: statementInclude }),
     summary.kind === "CREDIT"
       ? listAccountTransactions(userId, summary.account.id, 50)
       : listCardTransactions(userId, cardId, 50),
     summary.kind === "CREDIT" ? monthlyDebt(userId, summary.account.id, today) : [],
+    summary.kind === "CREDIT" ? loadPlans(db, { cardId }) : [],
   ]);
+  const rules = cycles.map(toCycleRule);
+  const installmentPlans = plans.map((p) => toPlanView(p, rules, today));
   return {
     ...summary,
     cycles: cycles.map((c) => ({ id: c.id, ...toCycleRule(c) })),
-    statements: statements.map((s) => toStatementRow(s, today)),
+    statements: statements.map((s) => {
+      const row = toStatementRow(s, today);
+      const billed = installmentPlans.reduce(
+        (sum, p) => sum + (installmentBilledOn(p.schedule, row.closingDate)?.payment ?? 0),
+        0,
+      );
+      return { ...row, installmentsBilled: round2(billed) };
+    }),
+    installmentPlans,
     transactions,
     debtSeries,
   };
@@ -343,4 +413,29 @@ export async function listCardOptions(
 export async function getCardReminderDays(userId: string): Promise<number | null> {
   const user = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { cardReminderDays: true } });
   return user.cardReminderDays;
+}
+
+export type DeferrablePurchase = { id: string; date: IsoDate; amount: number; description: string };
+
+/** Compras con la tarjeta de crédito del último año que aún no están diferidas (para "Diferir a cuotas"). */
+export async function listDeferrablePurchases(userId: string, cardId: string): Promise<DeferrablePurchase[]> {
+  const rows = await db.transaction.findMany({
+    where: {
+      userId,
+      cardId,
+      type: "EXPENSE",
+      card: { kind: "CREDIT" },
+      installmentPlan: null,
+      date: { gte: toDbDate(addDays(todayIso(), -365)) },
+    },
+    select: { id: true, date: true, amount: true, note: true, category: { select: { name: true } } },
+    orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+    take: 60,
+  });
+  return rows.map((t) => ({
+    id: t.id,
+    date: fromDbDate(t.date),
+    amount: toNumber(t.amount),
+    description: t.note ?? t.category?.name ?? "Compra",
+  }));
 }

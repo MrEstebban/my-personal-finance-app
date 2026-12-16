@@ -9,6 +9,7 @@ import { listAccounts } from "@/modules/accounts/queries";
 import { CARD_NETWORK_LABELS, CARD_PAYMENT_KIND_LABELS } from "@/modules/cards/domain/labels";
 import { checkPayment, suggestedPaymentAmount } from "@/modules/cards/domain/statement";
 import { paymentPreview } from "@/modules/cards/preview";
+import { deleteInstallmentFeesOf } from "@/modules/cards/installments";
 import { listCards } from "@/modules/cards/queries";
 import { payCard } from "@/modules/cards/statements";
 import { createTransaction } from "@/modules/transactions/service";
@@ -512,6 +513,7 @@ export async function getChatCards(userId: string, today: IsoDate = todayIso()):
       accountName: c.account.name,
       debt: c.credit?.debt ?? 0,
       creditInFavor: c.credit?.creditInFavor ?? 0,
+      deferred: c.credit?.deferred ?? 0,
       available: c.credit?.available ?? null,
       creditLimit: c.credit?.creditLimit ?? null,
       nextClosing: c.credit?.currentPeriod?.closingDate ?? null,
@@ -570,7 +572,11 @@ export async function getTelegramTransactionSummary(userId: string, id: string):
 export async function undoTelegramTransaction(userId: string, id: string): Promise<EntrySummary | null> {
   const t = await db.transaction.findFirst({ where: telegramTxWhere(userId, id), select: summarySelect });
   if (!t) return null;
-  const deleted = await db.transaction.deleteMany({ where: telegramTxWhere(userId, id) });
+  // Si se difirió a cuotas desde la web, sus intereses causados se van con la compra.
+  const deleted = await db.$transaction(async (tx) => {
+    await deleteInstallmentFeesOf(tx, id);
+    return tx.transaction.deleteMany({ where: telegramTxWhere(userId, id) });
+  });
   return deleted.count ? toSummary(t) : null;
 }
 

@@ -4,6 +4,7 @@ import { db, type Tx } from "@/lib/db";
 import { UserError } from "@/lib/action-result";
 import { toDbDate } from "@/lib/dates";
 import { assertOwnedAccount } from "@/modules/accounts/service";
+import { deleteInstallmentFeesOf, syncInstallmentPurchase } from "@/modules/cards/installments";
 import { syncCardPayment } from "@/modules/cards/statements";
 import type { TransactionData } from "./schemas";
 
@@ -117,18 +118,27 @@ export async function updateTransaction(userId: string, id: string, input: Trans
       data: toData(input, validated),
     });
     await syncCardPayment(tx, userId, id);
+    // Una compra diferida a cuotas sigue a la compra (monto, fecha o tarjeta).
+    await syncInstallmentPurchase(tx, id, existing);
   });
 }
 
 export async function deleteTransaction(userId: string, id: string) {
   const existing = await db.transaction.findFirst({
     where: { id, userId },
-    select: { trade: { select: { id: true } } },
+    select: { trade: { select: { id: true } }, installmentPlan: { select: { id: true } } },
   });
   if (!existing) throw new UserError("El movimiento no existe");
   // Una operación de inversión se borra desde Inversiones: allí se valida que ninguna venta
   // posterior quede vendiendo unidades que ya no se tienen.
   if (existing.trade)
     throw new UserError("Este movimiento es una operación de inversión. Elimínala desde Inversiones.");
+  if (existing.installmentPlan) {
+    await db.$transaction(async (tx) => {
+      await deleteInstallmentFeesOf(tx, id);
+      await tx.transaction.delete({ where: { id } });
+    });
+    return;
+  }
   await db.transaction.delete({ where: { id } });
 }
