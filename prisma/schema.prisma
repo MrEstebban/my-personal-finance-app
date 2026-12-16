@@ -30,6 +30,8 @@ model User {
   totpLastStep     Int?
   /// Cuenta usada por defecto en el registro rápido y el bot de Telegram.
   defaultAccountId String?
+  /// Días antes de la fecha límite de una tarjeta para el recordatorio por Telegram (null = sin recordatorios).
+  cardReminderDays Int?     @default(3)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 

@@ -338,3 +338,9 @@ export async function listCardOptions(
     orderBy: [{ archived: "asc" }, { kind: "asc" }, { name: "asc" }],
   });
 }
+
+/** Días antes de la fecha límite para el recordatorio (null = sin recordatorios). */
+export async function getCardReminderDays(userId: string): Promise<number | null> {
+  const user = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { cardReminderDays: true } });
+  return user.cardReminderDays;
+}

@@ -380,7 +380,7 @@ Fuente de verdad: `prisma/schema.prisma` (está comentado). Resumen:
 | Tarjetas (Fase 18) | `Card` (kind, name, network, last4, accountId, creditLimit), `CardCycle` (effectiveFrom, closingDay, dueDay o dueDaysAfterClosing), `CardStatement` (periodStart, closingDate, dueDate, statementBalance, minimumPayment, source), `CardPayment` (transactionId, statementId, kind); `Transaction.cardId`; `AccountType.CREDIT_CARD` |
 
 Migraciones existentes: `20261213043549_init`, `20261213044520_user_totp_last_step`,
-`20261215163834_telegram_cdt_reminder_day`, `20261215213507_cards` (Fase 18). Detalle de cada tabla en
+`20261215163834_telegram_cdt_reminder_day`, `20261215213507_cards`, `20261216202951_card_reminder_days` (Fase 18). Detalle de cada tabla en
 [DATA_MODEL.md](DATA_MODEL.md) (las de tarjetas se documentan en 18.11).
 Datos por defecto al crear usuario (`src/modules/onboarding/defaults.ts`): 10 entidades colombianas y 24
 categorías (16 de gasto, 8 de ingreso) con palabras clave para el bot.
@@ -420,10 +420,10 @@ Funciones que otros módulos (sobre todo Resumen/Tableros) deben consumir. **Man
 | funds | `getFundsOverview(userId)` → `{ funds[{id,name,institution,balance,rateEa,lastSnapshotDate,yieldLast30d}], totalBalance }`, `listFunds`, `getFundDetail` | ✅ |
 | investments | `listInstruments(userId)` → `[{id,ticker,name,kind,currency,exchange,lastQuote,tradeCount}]`; `getPositionsValueByAccount(userId, asOf?)` → `Map<accountId, valor>`; `getPositionsValueSeries(userId, monthEnds[])` → `Map<fecha, Map<accountId, valor>>`; `getPortfolio(userId)` → `{accounts[{id,name,currency,cash,open[],closed[],totals,totalValue,totalValueCop}], totalsCop, usdRate, missingRate, recentTrades[]}`. Valores en la moneda de la cuenta (sin efectivo en ByAccount/Series) | ✅ |
 | fx | `getRateAsOf(userId, currency, date?)`, `listRates`, `listRecentRates` | ✅ |
-| telegram | `listTelegramLinks`, `isTelegramBotConfigured`, `getTelegramBotUsername`, `sendCdtReminders`, `handleWebhookUpdate` | ✅ |
+| telegram | `listTelegramLinks`, `isTelegramBotConfigured`, `getTelegramBotUsername`, `sendCdtReminders`, `sendCardReminders`, `handleWebhookUpdate` | ✅ |
 | dashboard | `getMonthlyCashflow(userId, {end?, count?})` → `{months[{month,income,expense,net,savingsRate}], missingRate}`; `getMonthSummary(userId, month?)` → `{current, previous, missingRate}`; `getExpensesByCategory(userId, month?)` → `{items[{categoryId,name,color,icon,total,pct}], total, missingRate}`; `getNetWorth(userId)` → `{total, assets, liabilities, byType[], byInstitution[], missingRate, usdRate, cdtAccruedInterest}` (tarjetas de crédito como pasivo, fuera de `byInstitution`); `getNetWorthHistory(userId, {end?, count?})` → `{points[{month,date,total,byType,missingRate}], missingRate}`; `getCardsReport(userId, {from, to})` → `{hasCards, hasCreditCards, series[{key,name,colorIndex}], creditSeries, spend[], fees[], debt[], totals{spend,fees,debtNow}, missingRate}` | ✅ |
 | recurring | `nextOccurrence`, `dueOccurrences`, `upcomingDates`, `planRun` (dominio); `listRecurringRules(userId)`, `runDueRecurring({userId?, today?})` → `{rules, created, skipped, paused, finished, errors}` | ✅ |
-| cards | `listCards(userId, {includeArchived?})`, `getCardDetail(userId, cardId)`; `getCardsOverview(userId)` → `{cards[{id,name,last4,network,institution,debt,creditLimit,available,usedPct,currentPeriod,pendingStatement (cerrado o estimado)}], totalDebt, totalLimit, nextPayment{cardId,name,dueDate,amount,isMinimum,status}, overdueCount}`; `paymentPreview`, `nextCardPayment` (`cards/preview.ts`); `closeStatement(userId, cardId, closingDate)` (idempotente, para el cron), `payCard(userId, input, {source?})`, `syncCardPayment(tx, userId, transactionId)` (lo llama `transactions/service`); `listCardOptions(userId, {includeArchived?})` (selectores), `adjustCardDebt` | ✅ (18.4, 18.6) |
+| cards | `listCards(userId, {includeArchived?})`, `getCardDetail(userId, cardId)`; `getCardsOverview(userId)` → `{cards[{id,name,last4,network,institution,debt,creditLimit,available,usedPct,currentPeriod,pendingStatement (cerrado o estimado)}], totalDebt, totalLimit, nextPayment{cardId,name,dueDate,amount,isMinimum,status}, overdueCount}`; `paymentPreview`, `nextCardPayment` (`cards/preview.ts`); `closeStatement(userId, cardId, closingDate)` (idempotente, para el cron), `payCard(userId, input, {source?})`, `syncCardPayment(tx, userId, transactionId)` (lo llama `transactions/service`); `listCardOptions(userId, {includeArchived?})` (selectores), `adjustCardDebt`; `closeDueStatements({userId?, today?})` → `{cards, created, recalculated, errors}` (cron) | ✅ (18.4, 18.6, 18.9) |
 
 ---
 
@@ -1327,7 +1327,7 @@ el cron y el bot de Telegram.
 | 18.6 | **Integración con lo existente**: formulario *Registrar* con "Pagar con" (cuenta o tarjeta: la de débito usa su cuenta y guarda `cardId`; la de crédito usa su cuenta `CREDIT_CARD`); Movimientos (filtro "Tarjeta", insignia en la fila, columna "Tarjeta" en el CSV); Cuentas (las tarjetas de crédito como deudas, enlazadas a su pantalla); Recurrentes (suscripciones cargadas a una tarjeta de crédito); validaciones del servicio de movimientos para el tipo nuevo; cuadrar saldo de una tarjeta | ✅ |
 | 18.7 | **Resumen y Tableros**: widget "Tarjetas" en Resumen (deuda total, próximo pago y mínimo, alertas de vencidas); patrimonio con la deuda de tarjetas como pasivo (comprobar total, distribución por tipo y por entidad, e historial); flujo de caja sin doble conteo (verificado con una prueba); Tableros: gasto por tarjeta y mes, intereses y cuotas de manejo pagados, evolución de la deuda; tablas alternativas en cada gráfica nueva | ✅ |
 | 18.8 | **Telegram**: `@tarjeta` por nombre, últimos 4 dígitos (`@4321`) o franquicia (`@visa`) en la coincidencia difusa (la de débito registra en su cuenta con `cardId`; `CREDIT_CARD` entra en las cuentas del chat); comando `/tarjetas` (deuda, cupo, corte, fecha límite, mínimo y estado); **pagar desde el chat** (`pago tarjeta visa minimo` / `total` / `200k` + `@cuenta de origen`) siempre como borrador con botones de confirmación, y "↩️ Deshacer"; tarjetas en el contexto de la IA; `BOT_COMMANDS`, `HELP_TEXT` y pruebas del parser y los mensajes | ✅ |
-| 18.9 | **Cron y recordatorios**: en `runDailyJobs`, cerrar los extractos cuyo corte ya pasó (idempotente y recupera cortes perdidos); recordatorio por Telegram N días antes de la fecha límite (por defecto 3, configurable en Preferencias) y el mismo día, y aviso de pago vencido o mínimo no cubierto; marcado por extracto antes de enviar (como `lastCdtReminderOn`) para no duplicar; pruebas | ⬜ |
+| 18.9 | **Cron y recordatorios**: en `runDailyJobs`, cerrar los extractos cuyo corte ya pasó (idempotente y recupera cortes perdidos); recordatorio por Telegram N días antes de la fecha límite (por defecto 3, configurable en Preferencias) y el mismo día, y aviso de pago vencido o mínimo no cubierto; marcado por extracto antes de enviar (como `lastCdtReminderOn`) para no duplicar; pruebas | ✅ |
 | 18.10 | **Pruebas E2E y plan de pruebas**: nueva prueba de humo (crear tarjeta de crédito → gasto con la tarjeta → pago mínimo → ver deuda en Tarjetas y Resumen); `docs/PLAN_DE_PRUEBAS.md`: sección "Fase 18 — Tarjetas" (TAR-01…: crear, fechas de corte, registrar con tarjeta, extracto, los tres pagos, deshacer, Telegram, recordatorios, Resumen/Tableros, celular y modo oscuro) y tabla resumen recalculada | ⬜ |
 | 18.11 | **Documentación técnica**: `DATA_MODEL.md` (tablas, enums, campos, reglas de integridad y migración nuevas), `ARCHITECTURE.md` (módulo `cards` en la tabla y el grafo de dependencias, ER de §7.2, cron de §6.5), `FINANCIAL_CALCULATIONS.md` (ciclo de facturación, extracto, cupo, los tres tipos de pago y estados, con ejemplos calculados con las funciones reales), `SECURITY.md` (qué datos de tarjeta se guardan y cuáles nunca; montos en los recordatorios de Telegram), `DESIGN_SYSTEM.md` (estados de pago, cómo se muestra una deuda, gráficas nuevas), `DEPLOYMENT.md` (migración nueva y `db:deploy`), y este plan (secciones 3, 6, 8, 9 y 10: contratos de `cards`) | ⬜ |
 | 18.12 | **Documentación de usuario**: `USER_GUIDE.md` (pantalla Tarjetas, registrar con tarjeta, fechas de corte, registrar extracto, pagar con mínimo/total/abono, glosario: fecha de corte, fecha límite, pago mínimo, cupo, avance, cuota de manejo; preguntas frecuentes como "¿por qué pagar la tarjeta no es un gasto?"), `TELEGRAM_BOT.md` (`@tarjeta`, `/tarjetas`, pagos con confirmación, recordatorios, con ejemplos pasados por el parser real) y `README.md` (funcionalidades). Comprobar enlaces y anclas de todos los documentos | ⬜ |
@@ -1542,6 +1542,32 @@ una columna opcional; no toca datos existentes):
   "deuda" como nombre de la tarjeta (corregido).
 - No se probó contra Telegram real (bloqueado en esta red); se cubre con las pruebas del servicio contra la BD local.
 - Verificación: `npm run check` (353 unitarias, build), `npm run test:integration` (71) y `npm run test:e2e`.
+
+**Resultado de 18.9 (2026-12-16).** Cron de tarjetas y recordatorios:
+- **Cierre automático** (`closeDueStatements` en `cards/statements.ts`, paso 2 de `runDailyJobs`, después de los
+  recurrentes para que una suscripción cargada a la tarjeta entre en su extracto): cierra los cortes ya pasados de las
+  tarjetas de crédito activas mirando `AUTO_CLOSE_LOOKBACK_DAYS` = 93 días atrás (recupera los cortes de días en que
+  el cron no corrió, sin llenar de extractos viejos una tarjeta registrada con historia ni bloquear el cambio de fechas
+  de corte). Idempotente: no duplica, recalcula los automáticos (compras registradas tarde) y no toca los copiados del
+  banco; una tarjeta con error no frena a las demás (`errors` en el resultado).
+- **Recordatorios por Telegram** (`sendCardReminders` en `telegram/notifications.ts`, después de los de CDT) sobre el
+  último extracto cerrado de cada tarjeta, solo si falta cubrir el mínimo (o el total, sin mínimo): **N días antes**
+  de la fecha límite, **el mismo día** y **uno al vencer** sin cubrir el mínimo (`cardReminderKind` en
+  `cards/domain/reminders.ts`: como mucho tres por extracto; si el cron no corrió un día, el aviso sale al siguiente).
+  Un mensaje por usuario (`cardReminderText`) con lo que vence hoy, pronto y lo vencido, montos, ejemplo
+  `pago tarjeta … minimo` y enlace a la app. Cada extracto se marca (`CardStatement.lastReminderOn`) **antes** de
+  enviar con una actualización condicional (dos corridas simultáneas no repiten avisos); si ningún chat lo recibió, se
+  libera para reintentar.
+- **Preferencias → "Recordatorios de tarjetas"**: 1, 2, 3 (por defecto), 5 o 7 días antes, o no enviar
+  (`User.cardReminderDays`, null = apagado; migración `20261216202951_card_reminder_days`, solo agrega una columna).
+- Pruebas: `cards/domain/reminders.test.ts` (5), `telegram/card-reminders.test.ts` (2) e integración
+  `cards/cron.int.test.ts` (3, con el bot simulado: ventana de cierre, idempotencia, datos del banco, archivadas,
+  pronto/hoy/vencido, pagada sin aviso, repetición, fallo de envío, dos corridas a la vez y recordatorios apagados).
+  Detectan errores: sin la marca condicional, sin liberar la marca al fallar o sin la ventana de 93 días falla 1
+  prueba en cada caso (se restauró). La de dos corridas a la vez se agregó porque la primera versión de las pruebas no
+  detectaba la falta de marca condicional.
+- No se probó contra Telegram real (bloqueado en esta red) ni la pantalla de Preferencias en el navegador.
+- Verificación: `npm run check` (360 unitarias, build), `npm run test:integration` (74) y `npm run test:e2e`.
 
 *Aceptación de la fase:* se puede crear una tarjeta de crédito y una de débito, registrar compras con cada una (web y
 Telegram), cambiar las fechas de corte, ver el extracto del periodo y pagar con mínimo, total o abono; la deuda aparece

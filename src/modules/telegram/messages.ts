@@ -391,3 +391,59 @@ export const CARD_PAYMENT_HELP_TEXT = [
   "• <code>pago tarjeta visa deuda</code>",
   "• <code>pago tarjeta visa 200k</code>",
 ].join("\n");
+
+// ───────────── Recordatorios de tarjetas (cron) ─────────────
+
+export type CardReminderItem = {
+  kind: "SOON" | "TODAY" | "OVERDUE";
+  cardName: string;
+  dueDate: IsoDate;
+  /** Lo que falta del mínimo (null si no se registró el mínimo). */
+  minimumRemaining: number | null;
+  /** Lo que falta del total del extracto. */
+  remaining: number;
+};
+
+function reminderLine(item: CardReminderItem, today: IsoDate): string {
+  const money = (n: number) => escapeHtml(formatMoney(n));
+  const amount =
+    item.minimumRemaining !== null
+      ? `mínimo ${money(item.minimumRemaining)} (total ${money(item.remaining)})`
+      : `total ${money(item.remaining)} (sin mínimo registrado)`;
+  if (item.kind === "OVERDUE")
+    return `• ${escapeHtml(item.cardName)}: ${amount} · venció el ${formatDate(item.dueDate)}`;
+  if (item.kind === "TODAY") return `• ${escapeHtml(item.cardName)}: ${amount}`;
+  const days = Math.round((Date.parse(item.dueDate) - Date.parse(today)) / 86_400_000);
+  const when = days === 1 ? "mañana" : `en ${days} días`;
+  return `• ${escapeHtml(item.cardName)}: ${amount} · antes del ${formatDate(item.dueDate)} (${when})`;
+}
+
+/**
+ * Recordatorio diario de pagos de tarjetas: lo que vence pronto, lo que vence hoy y lo que ya venció sin cubrir el
+ * mínimo. Incluye montos (son del propio usuario, en su chat privado vinculado).
+ */
+export function cardReminderText(items: CardReminderItem[], today: IsoDate, appUrl: string): string {
+  const group = (kind: CardReminderItem["kind"]) => items.filter((i) => i.kind === kind);
+  const blocks = ["<b>🔔 Recordatorio de tarjetas</b>"];
+  const dueToday = group("TODAY");
+  const soon = group("SOON");
+  const overdue = group("OVERDUE");
+  if (dueToday.length) blocks.push(`<b>Vencen hoy</b>\n${dueToday.map((i) => reminderLine(i, today)).join("\n")}`);
+  if (soon.length) blocks.push(`<b>Vencen pronto</b>\n${soon.map((i) => reminderLine(i, today)).join("\n")}`);
+  if (overdue.length) {
+    blocks.push(
+      `<b>⚠️ Vencidos sin cubrir el mínimo</b>\n${overdue.map((i) => reminderLine(i, today)).join("\n")}\nEl banco puede cobrar intereses de mora: paga al menos el mínimo cuanto antes.`,
+    );
+  }
+  const first = items[0];
+  blocks.push(
+    [
+      first ? `Para pagar: <code>pago tarjeta ${escapeHtml(chatAlias(first.cardName))} minimo</code>` : null,
+      `O en la app: ${escapeHtml(`${appUrl.replace(/\/$/, "")}/tarjetas`)}`,
+      "Cambia o apaga estos avisos en Configuración → Preferencias.",
+    ]
+      .filter(Boolean)
+      .join("\n"),
+  );
+  return blocks.join("\n\n");
+}

@@ -6,6 +6,7 @@ import {
   adjustCardDebtInput,
   cardChargeInput,
   cardCycleInput,
+  cardReminderInput,
   createCardInput,
   payCardInput,
   recordStatementInput,
@@ -50,4 +51,8 @@ export const undoCardPaymentAction = authedAction(z.object({ transactionId: z.st
 
 export const adjustCardDebtAction = authedAction(adjustCardDebtInput, (input, user) =>
   service.adjustCardDebt(user.id, input),
+);
+
+export const setCardReminderDaysAction = authedAction(cardReminderInput, ({ days }, user) =>
+  service.setCardReminderDays(user.id, days === 0 ? null : days),
 );

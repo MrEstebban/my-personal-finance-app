@@ -3,8 +3,10 @@ import { db } from "@/lib/db";
 import { addDays, formatDate, fromDbDate, todayIso, toDbDate, type IsoDate } from "@/lib/dates";
 import { formatMoney, toNumber } from "@/lib/money";
 import { env } from "@/lib/env";
+import { cardReminderKind } from "@/modules/cards/domain/reminders";
+import { listCards } from "@/modules/cards/queries";
 import { getBot, isBotConfigured } from "./bot";
-import { escapeHtml } from "./messages";
+import { cardReminderText, escapeHtml, type CardReminderItem } from "./messages";
 import { DRAFT_TTL_MINUTES } from "./schemas";
 
 /**
@@ -106,6 +108,113 @@ export async function sendCdtReminders(today: IsoDate = todayIso()) {
       await db.telegramLink
         .update({ where: { id: link.id }, data: { lastCdtReminderOn: link.lastCdtReminderOn } })
         .catch(() => undefined);
+    }
+  }
+  return result;
+}
+
+/**
+ * Recordatorios de pago de tarjetas (paso 18.9): por cada usuario con Telegram vinculado y recordatorios activos
+ * (`User.cardReminderDays`), revisa el último extracto cerrado de cada tarjeta de crédito y avisa lo que vence pronto,
+ * hoy o ya venció sin cubrir el mínimo (`cardReminderKind`). Cada extracto se marca (`lastReminderOn`) antes de
+ * enviar: si Vercel repite la llamada no se duplica; si el envío falla, se libera para reintentar.
+ * Corre después de `closeDueStatements`, para que el extracto del último corte ya exista.
+ */
+export async function sendCardReminders(today: IsoDate = todayIso()) {
+  const result = { users: 0, reminders: 0, messagesSent: 0, alreadySent: 0, errors: 0 };
+  if (!isBotConfigured()) return result;
+
+  const links = await db.telegramLink.findMany({
+    where: { user: { cardReminderDays: { not: null }, cards: { some: { kind: "CREDIT", archived: false } } } },
+    select: { id: true, chatId: true, userId: true, user: { select: { cardReminderDays: true } } },
+  });
+  const byUser = new Map<string, { daysBefore: number; chats: { id: string; chatId: string }[] }>();
+  for (const link of links) {
+    const entry = byUser.get(link.userId) ?? { daysBefore: link.user.cardReminderDays!, chats: [] };
+    entry.chats.push({ id: link.id, chatId: link.chatId });
+    byUser.set(link.userId, entry);
+  }
+  if (!byUser.size) return result;
+  const api = getBot().api;
+  const appUrl = env().APP_URL;
+
+  for (const [userId, { daysBefore, chats }] of byUser) {
+    result.users++;
+    const cards = (await listCards(userId)).filter((c) => c.credit?.lastStatement);
+    const statementIds = cards.map((c) => c.credit!.lastStatement!.id);
+    const marks = new Map(
+      (
+        await db.cardStatement.findMany({
+          where: { id: { in: statementIds } },
+          select: { id: true, lastReminderOn: true },
+        })
+      ).map((s) => [s.id, s.lastReminderOn]),
+    );
+
+    const due: { statementId: string; previous: Date | null; item: CardReminderItem }[] = [];
+    for (const card of cards) {
+      const s = card.credit!.lastStatement!;
+      const previous = marks.get(s.id) ?? null;
+      const kind = cardReminderKind({
+        status: s.state.status,
+        dueDate: s.dueDate,
+        lastReminderOn: previous ? fromDbDate(previous) : null,
+        daysBefore,
+        today,
+      });
+      if (!kind) continue;
+      due.push({
+        statementId: s.id,
+        previous,
+        item: {
+          kind,
+          cardName: card.name,
+          dueDate: s.dueDate,
+          minimumRemaining: s.state.minimumRemaining,
+          remaining: s.state.remaining,
+        },
+      });
+    }
+
+    // Se reclama cada extracto antes de enviar (como el recordatorio de CDTs).
+    const day = toDbDate(today);
+    const claimed: typeof due = [];
+    for (const d of due) {
+      const ok = await db.cardStatement.updateMany({
+        where: { id: d.statementId, OR: [{ lastReminderOn: null }, { lastReminderOn: { lt: day } }] },
+        data: { lastReminderOn: day },
+      });
+      if (ok.count) claimed.push(d);
+    }
+    if (!claimed.length) {
+      if (due.length) result.alreadySent++;
+      continue;
+    }
+    result.reminders += claimed.length;
+
+    const text = cardReminderText(
+      claimed.map((d) => d.item),
+      today,
+      appUrl,
+    );
+    let sent = 0;
+    for (const chat of chats) {
+      try {
+        await api.sendMessage(chat.chatId, text, { parse_mode: "HTML", link_preview_options: { is_disabled: true } });
+        sent++;
+      } catch (error) {
+        result.errors++;
+        console.error(`[cron] no se pudo enviar el recordatorio de tarjetas al chat ${chat.id}`, error);
+      }
+    }
+    result.messagesSent += sent;
+    if (!sent) {
+      // Nadie lo recibió: se libera para reintentar en la próxima corrida.
+      for (const d of claimed) {
+        await db.cardStatement
+          .update({ where: { id: d.statementId }, data: { lastReminderOn: d.previous } })
+          .catch(() => undefined);
+      }
     }
   }
   return result;

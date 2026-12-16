@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isoDate, optionalId, optionalText, positiveMoney, money, requiredId } from "@/lib/validation";
 import { MAX_DUE_DAYS_AFTER_CLOSING, validateCycleRule } from "./domain/cycle";
+import { CARD_REMINDER_DAY_OPTIONS } from "./domain/reminders";
 
 /**
  * Fecha límite: `DAY` = día fijo del mes (1–31); `DAYS_AFTER` = N días después del corte (1–60).
@@ -163,3 +164,11 @@ export const adjustCardDebtInput = z.object({
   note: optionalText(300),
 });
 export type AdjustCardDebtInput = z.input<typeof adjustCardDebtInput>;
+
+/** Recordatorios de pago por Telegram: días antes de la fecha límite (0 = no enviar). */
+export const cardReminderInput = z.object({
+  days: z.coerce
+    .number()
+    .int()
+    .refine((v) => v === 0 || (CARD_REMINDER_DAY_OPTIONS as readonly number[]).includes(v), "Elige una opción"),
+});

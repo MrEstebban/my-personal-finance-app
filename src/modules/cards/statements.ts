@@ -3,11 +3,17 @@ import type { z } from "zod";
 import type { CardPaymentKind, TransactionSource } from "@/generated/prisma/enums";
 import { db, type Tx } from "@/lib/db";
 import { UserError } from "@/lib/action-result";
-import { formatDate, fromDbDate, todayIso, toDbDate, type IsoDate } from "@/lib/dates";
+import { addDays, formatDate, fromDbDate, todayIso, toDbDate, type IsoDate } from "@/lib/dates";
 import { round2, toNumber } from "@/lib/money";
 import { accountBalanceAsOf } from "@/modules/accounts/queries";
 import { assertOwnedAccount } from "@/modules/accounts/service";
-import { closingDatesBetween, periodEndingOn, previousClosingBefore, type CycleRule } from "./domain/cycle";
+import {
+  closedPeriodsBetween,
+  closingDatesBetween,
+  periodEndingOn,
+  previousClosingBefore,
+  type CycleRule,
+} from "./domain/cycle";
 import { CARD_PAYMENT_KIND_LABELS } from "./domain/labels";
 import {
   checkPayment,
@@ -93,6 +99,63 @@ export async function closeStatement(userId: string, cardId: string, closingDate
     const card = await assertCreditCard(tx, userId, cardId);
     return closeStatementTx(tx, card, closingDate);
   });
+}
+
+/**
+ * Hasta dónde mira atrás el cierre automático: recupera los cortes que el cron no alcanzó a cerrar (unos 3 meses),
+ * sin llenar de extractos viejos una tarjeta registrada con historia (y sin bloquear el cambio de fechas de corte).
+ */
+export const AUTO_CLOSE_LOOKBACK_DAYS = 93;
+
+export type CloseDueResult = {
+  cards: number;
+  created: number;
+  recalculated: number;
+  errors: { cardId: string; message: string }[];
+};
+
+/**
+ * Cron diario (paso 18.9): cierra los extractos cuyo corte ya pasó (desde el día siguiente al corte). Idempotente:
+ * repetir no duplica; los automáticos (`SYSTEM`) se recalculan por si se registraron compras tarde y los copiados del
+ * banco (`WEB`) no se tocan. Una tarjeta con problemas no frena a las demás.
+ */
+export async function closeDueStatements({
+  userId,
+  today = todayIso(),
+}: { userId?: string; today?: IsoDate } = {}): Promise<CloseDueResult> {
+  const cards = await db.card.findMany({
+    where: { kind: "CREDIT", archived: false, ...(userId ? { userId } : {}) },
+    select: { id: true, accountId: true, cycles: true },
+  });
+  const result: CloseDueResult = { cards: cards.length, created: 0, recalculated: 0, errors: [] };
+  const from = addDays(today, -AUTO_CLOSE_LOOKBACK_DAYS);
+  for (const card of cards) {
+    const cycles = card.cycles.map((c) => ({
+      effectiveFrom: fromDbDate(c.effectiveFrom),
+      closingDay: c.closingDay,
+      dueDay: c.dueDay,
+      dueDaysAfterClosing: c.dueDaysAfterClosing,
+    }));
+    const periods = closedPeriodsBetween(cycles, from, today);
+    if (!periods.length) continue;
+    try {
+      await db.$transaction(async (tx) => {
+        for (const period of periods) {
+          const before = await tx.cardStatement.findUnique({
+            where: { cardId_closingDate: { cardId: card.id, closingDate: toDbDate(period.closingDate) } },
+            select: { source: true },
+          });
+          if (before?.source === "WEB") continue;
+          const { created } = await closeStatementTx(tx, card, period.closingDate);
+          if (created) result.created++;
+          else result.recalculated++;
+        }
+      });
+    } catch (error) {
+      result.errors.push({ cardId: card.id, message: error instanceof Error ? error.message : String(error) });
+    }
+  }
+  return result;
 }
 
 /**

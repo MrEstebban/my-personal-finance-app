@@ -248,3 +248,8 @@ export async function adjustCardDebt(userId: string, input: z.output<typeof adju
   // diff > 0: la deuda bajó; diff < 0: subió.
   return { debtChange: -diff };
 }
+
+/** Preferencia de recordatorios de pago (null = no enviar ningún recordatorio de tarjetas). */
+export async function setCardReminderDays(userId: string, days: number | null) {
+  await db.user.update({ where: { id: userId }, data: { cardReminderDays: days } });
+}
