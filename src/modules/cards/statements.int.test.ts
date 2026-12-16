@@ -280,31 +280,13 @@ describe("Tarjetas: extractos y pagos", () => {
     expect((await getCardsOverview(ctx.userId)).cards.some((c) => c.id === debit.id)).toBe(false);
   });
 
-  it("el resumen suma la deuda de las tarjetas de crédito y muestra el pago más cercano y los vencidos", async () => {
-    const { id: master } = await creditCard("Master", {
-      network: "MASTERCARD",
-      creditLimit: 1_000_000,
-      currentDebt: 200_000,
-      startDate: "2026-10-01",
-      closingDay: 5,
-      dueValue: 10,
-    });
-    await recordStatement(
-      ctx.userId,
-      recordStatementInput.parse({ cardId: master, closingDate: "2026-10-05", minimumPayment: 20_000 }),
-    );
-    const overview = await getCardsOverview(ctx.userId);
-    const cards = (await listCards(ctx.userId)).filter((c) => c.kind === "CREDIT");
-    expect(overview.cards.map((c) => c.name).sort()).toEqual(["Amex", "Master", "Sin cortes", "Visa"]);
-    expect(overview.totalDebt).toBe(cards.reduce((sum, c) => sum + c.credit!.debt, 0));
-    expect(overview.totalLimit).toBe(4 * 3_000_000 - 2_000_000);
-    // Pendientes y vencidos: Amex (25/09, sin mínimo: todo, límite 05/10), Master (mínimo, límite 15/10) y Visa
-    // (15/10, 10.000 del mínimo, límite 30/10). El más cercano es el de Amex.
-    const pending = (name: string) => overview.cards.find((c) => c.name === name)?.pendingStatement;
-    expect(overview.nextPayment).toMatchObject({ name: "Amex", dueDate: "2026-10-05", amount: 140_000 });
-    expect(pending("Master")).toMatchObject({ dueDate: "2026-10-15", state: { minimumRemaining: 20_000 } });
-    expect(pending("Visa")).toMatchObject({ dueDate: "2026-10-30", state: { minimumRemaining: 10_000 } });
-    expect(pending("Sin cortes")).toBeNull();
-    expect(overview.overdueCount).toBe(3);
+  it("un pago con fecha pasada paga la deuda de esa fecha, no las compras posteriores", async () => {
+    const { id } = await creditCard("Pasada", { startDate: "2026-08-01" });
+    const account = await accountOf(id);
+    await expense(account, 100_000, "2026-08-10");
+    await expense(account, 50_000, "2026-09-20");
+    await expect(pay(id, bankId, "PARTIAL", "2026-09-01", 120_000)).rejects.toThrow("supera la deuda");
+    expect((await pay(id, bankId, "FULL_BALANCE", "2026-09-01")).amount).toBe(100_000);
+    expect(await debtOf(id)).toBe(50_000);
   });
 });

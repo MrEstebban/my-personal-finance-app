@@ -43,7 +43,11 @@ export function formatMoney(value: number, currency: CurrencyCode = "COP"): stri
 
 /** $ 6,7 M (para ejes de gráficas) */
 export function formatMoneyCompact(value: number, currency: CurrencyCode = "COP"): string {
-  return formatter(currency, true).format(value).replace(/ /g, " ");
+  // Los datos de es-CO escriben "8 K" pero "16 k": siempre "k" (miles), para que un eje no mezcle las dos.
+  return formatter(currency, true)
+    .format(value)
+    .replace(/ /g, " ")
+    .replace(/(\d)\s?K\b/g, "$1 k");
 }
 
 /** 9,25 % */

@@ -6,7 +6,14 @@ import { toCop } from "@/modules/fx/domain/convert";
  * Patrimonio en COP. Cada cuenta aporta su valor en su moneda (saldo contable;
  * en cajitas el estimado de hoy; en inversiones efectivo + posiciones) y se
  * convierte con la TRM vigente. Sin TRM, lo que está en USD se omite y se avisa.
+ *
+ * Las tarjetas de crédito son **pasivos** (D-27): restan del total y se reportan aparte en `liabilities`; no
+ * entran en la distribución por entidad (si no, la deuda de una tarjeta "achicaría" el saldo del banco). En la
+ * distribución por tipo quedan con valor negativo, para que el historial por tipo cuadre con el total.
  */
+
+/** Tipos de cuenta que son deudas. */
+export const LIABILITY_TYPES: readonly AccountType[] = ["CREDIT_CARD"];
 
 export type NetWorthItem = {
   accountId: string;
@@ -32,6 +39,8 @@ export type NetWorth = {
   assets: number;
   byType: (NetWorthSlice & { type: AccountType })[];
   byInstitution: NetWorthSlice[];
+  /** Lo que se debe (en COP, positivo): saldo negativo de las tarjetas de crédito; un saldo a favor lo reduce. */
+  liabilities: number;
   missingRate: boolean;
 };
 
@@ -46,6 +55,7 @@ export function buildNetWorth(
   const byType = new Map<AccountType, number>();
   const byInstitution = new Map<string, { name: string; color: string | null; value: number }>();
   let total = 0;
+  let liabilities = 0;
   for (const item of items) {
     if (item.value === 0) continue;
     const cop = toCop(item.value, item.currency, usdRate);
@@ -55,6 +65,10 @@ export function buildNetWorth(
     }
     total += cop;
     byType.set(item.type, (byType.get(item.type) ?? 0) + cop);
+    if (LIABILITY_TYPES.includes(item.type)) {
+      liabilities -= cop;
+      continue;
+    }
     const key = item.institution?.id ?? "none";
     const current = byInstitution.get(key) ?? {
       name: item.institution?.name ?? "Sin entidad",
@@ -73,6 +87,7 @@ export function buildNetWorth(
   return {
     total: round2(total),
     assets,
+    liabilities: round2(liabilities),
     missingRate,
     byType: [...byType.entries()]
       .map(([type, value]) => ({

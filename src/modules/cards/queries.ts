@@ -15,6 +15,7 @@ import { round2, toNumber } from "@/lib/money";
 import { accountBalanceAsOf, listAccounts, monthlyLedgerDeltas } from "@/modules/accounts/queries";
 import { monthlyBalanceSeries } from "@/modules/pockets/domain/series";
 import { listAccountTransactions, listCardTransactions, type TransactionRow } from "@/modules/transactions/queries";
+import { nextCardPayment, paymentPreview, type NextCardPayment, type PreviewStatement } from "./preview";
 import {
   closingDatesBetween,
   cycleOn,
@@ -270,29 +271,27 @@ export type CardsOverview = {
     usedPct: number | null;
     /** Corte y fecha límite del periodo abierto. */
     currentPeriod: StatementPeriod | null;
-    /** Último extracto si le falta algo por pagar. */
-    pendingStatement: CardStatementRow | null;
+    /** El extracto que se paga hoy (cerrado o estimado) si le falta algo por pagar. */
+    pendingStatement: PreviewStatement | null;
   }[];
   totalDebt: number;
   /** Suma de los cupos registrados (null si ninguna tarjeta tiene cupo). */
   totalLimit: number | null;
   /** El pago más cercano con el mínimo sin cubrir (o el total, si no se conoce el mínimo). */
-  nextPayment: {
-    cardId: string;
-    name: string;
-    dueDate: IsoDate;
-    amount: number;
-    status: StatementState["status"];
-  } | null;
+  nextPayment: NextCardPayment | null;
   overdueCount: number;
 };
 
-/** Contrato para Resumen (paso 18.7): deuda total, cupos, próximo pago y extractos vencidos. */
+/**
+ * Contrato para Resumen (paso 18.7): deuda total, cupos, próximo pago y extractos vencidos. Usa el mismo extracto que
+ * la pantalla Tarjetas y `payCard` (`paymentPreview`): el del último corte, estimado si aún no se cierra.
+ */
 export async function getCardsOverview(userId: string): Promise<CardsOverview> {
+  const today = todayIso();
   const credit = (await listCards(userId)).filter((c) => c.credit !== null);
   const cards = credit.map((c) => {
     const info = c.credit!;
-    const last = info.lastStatement;
+    const { statement } = paymentPreview(info, today);
     return {
       id: c.id,
       name: c.name,
@@ -304,28 +303,15 @@ export async function getCardsOverview(userId: string): Promise<CardsOverview> {
       available: info.available,
       usedPct: info.usedPct,
       currentPeriod: info.currentPeriod,
-      pendingStatement: last && last.state.remaining > 0 ? last : null,
+      pendingStatement: statement && statement.state.remaining > 0 ? statement : null,
     };
   });
   const limits = cards.map((c) => c.creditLimit).filter((l): l is number => l !== null);
-  const toPay = cards
-    .filter((c) => c.pendingStatement && c.pendingStatement.state.status !== "MINIMUM_COVERED")
-    .map((c) => {
-      const s = c.pendingStatement!;
-      return {
-        cardId: c.id,
-        name: c.name,
-        dueDate: s.dueDate,
-        amount: s.state.minimumRemaining ?? s.state.remaining,
-        status: s.state.status,
-      };
-    })
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   return {
     cards,
     totalDebt: round2(cards.reduce((sum, c) => sum + c.debt, 0)),
     totalLimit: limits.length ? round2(limits.reduce((sum, l) => sum + l, 0)) : null,
-    nextPayment: toPay[0] ?? null,
+    nextPayment: nextCardPayment(credit, today),
     overdueCount: cards.filter((c) => c.pendingStatement?.state.status === "OVERDUE").length,
   };
 }

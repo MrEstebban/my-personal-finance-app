@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { monthKey, todayIso } from "@/lib/dates";
 import { requireUser } from "@/modules/auth/session";
 import {
+  getCardsReport,
   getCashflowReport,
   getCategoryComparison,
   getProductYields,
@@ -27,6 +28,7 @@ import {
   parseComparisonParams,
 } from "@/modules/dashboard/components/category-comparison";
 import { ProductYieldsSection } from "@/modules/dashboard/components/product-yields-section";
+import { CardsReportSection } from "@/modules/dashboard/components/cards-report";
 import { MissingRateNote } from "@/modules/dashboard/components/summary-widgets";
 
 export const metadata: Metadata = { title: "Tableros" };
@@ -35,12 +37,13 @@ export const metadata: Metadata = { title: "Tableros" };
 const SECTIONS = [
   { id: "flujo-de-caja", label: "Flujo de caja" },
   { id: "top-de-gastos", label: "Top de gastos" },
+  { id: "tarjetas", label: "Tarjetas" },
   { id: "comparar", label: "Comparar por categoría" },
   { id: "rentabilidad", label: "Rentabilidad" },
 ];
 
 /**
- * Tableros: flujo de caja y top de gastos (filtro de rango arriba), comparación
+ * Tableros: flujo de caja, top de gastos y tarjetas (filtro de rango arriba), comparación
  * por categoría entre períodos y rentabilidad de cajitas, CDTs y fondos. Todos
  * los filtros viven en la URL y cada sección conserva los de las demás.
  */
@@ -93,8 +96,9 @@ export default async function DashboardsPage({ searchParams }: PageProps<"/table
     );
   }
 
-  const [cashflow, comparison, productYields] = await Promise.all([
+  const [cashflow, cards, comparison, productYields] = await Promise.all([
     getCashflowReport(user.id, { from: range.from, to: range.to }),
+    getCardsReport(user.id, { from: range.from, to: range.to }),
     getCategoryComparison(user.id, params),
     getProductYields(user.id),
   ]);
@@ -105,7 +109,7 @@ export default async function DashboardsPage({ searchParams }: PageProps<"/table
       {header}
 
       <nav aria-label="Secciones de la página" className="-mt-2 mb-5 flex gap-2 overflow-x-auto pb-1">
-        {SECTIONS.map((s) => (
+        {SECTIONS.filter((s) => s.id !== "tarjetas" || cards.hasCards).map((s) => (
           <Button key={s.id} asChild size="sm" variant="ghost" className="shrink-0">
             <a href={`#${s.id}`}>{s.label}</a>
           </Button>
@@ -121,7 +125,7 @@ export default async function DashboardsPage({ searchParams }: PageProps<"/table
             presets={rangePresets(monthKey(today))}
             keepQuery={comparisonQuery(params)}
           />
-          {cashflow.missingRate ? <MissingRateNote /> : null}
+          {cashflow.missingRate || cards.missingRate ? <MissingRateNote /> : null}
           <div className="grid gap-6 lg:grid-cols-3">
             <section id="flujo-de-caja" className="scroll-mt-20 lg:col-span-2">
               <CashflowSection report={cashflow} label={rangeText} />
@@ -130,6 +134,11 @@ export default async function DashboardsPage({ searchParams }: PageProps<"/table
               <TopExpensesSection report={cashflow} label={rangeText} />
             </section>
           </div>
+          {cards.hasCards ? (
+            <section id="tarjetas" className="scroll-mt-20">
+              <CardsReportSection report={cards} label={rangeText} />
+            </section>
+          ) : null}
         </section>
 
         <section id="comparar" className="scroll-mt-20">

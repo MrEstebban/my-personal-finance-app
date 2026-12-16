@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatMoney, parseAmountText, round2 } from "./money";
+import { formatMoney, formatMoneyCompact, parseAmountText, round2 } from "./money";
 
 describe("parseAmountText", () => {
   it.each([
@@ -33,5 +33,15 @@ describe("round2", () => {
   it("redondea a centavos", () => {
     expect(round2(1.005)).toBe(1.01);
     expect(round2(0.1 + 0.2)).toBe(0.3);
+  });
+});
+
+describe("formatMoneyCompact", () => {
+  it("escribe los miles siempre con «k» (es-CO mezcla «8 K» y «16 k»)", () => {
+    expect([8_000, 16_000, 1_500_000].map((v) => formatMoneyCompact(v).replace(/\s/g, " "))).toEqual([
+      "$8 k",
+      "$16 k",
+      "$1,5 M",
+    ]);
   });
 });

@@ -109,3 +109,35 @@ describe("patrimonio", () => {
     expect(nw.byType.find((t) => t.type === "BANK")?.pct).toBe(100);
   });
 });
+
+describe("buildNetWorth con tarjetas de crédito", () => {
+  const withCard: NetWorthItem[] = [
+    { accountId: "bank", type: "BANK", currency: "COP", institution: bancolombia, value: 3_000_000 },
+    { accountId: "card", type: "CREDIT_CARD", currency: "COP", institution: bancolombia, value: -800_000 },
+    { accountId: "nu-card", type: "CREDIT_CARD", currency: "COP", institution: nu, value: 50_000 },
+  ];
+
+  it("la deuda resta del total y se reporta como pasivo (un saldo a favor la reduce)", () => {
+    const nw = buildNetWorth(withCard, null, ACCOUNT_TYPE_LABELS);
+    expect(nw.total).toBe(3_000_000 - 800_000 + 50_000);
+    expect(nw.liabilities).toBe(750_000);
+    expect(nw.assets).toBe(3_000_000);
+  });
+
+  it("la deuda no achica la entidad del banco en la distribución por entidad", () => {
+    const nw = buildNetWorth(withCard, null, ACCOUNT_TYPE_LABELS);
+    expect(nw.byInstitution).toEqual([
+      { key: "bc", name: "Bancolombia", color: "#fdda24", value: 3_000_000, pct: 100 },
+    ]);
+  });
+
+  it("por tipo, las tarjetas quedan con su valor neto negativo (cuadra con el historial)", () => {
+    const nw = buildNetWorth(withCard, null, ACCOUNT_TYPE_LABELS);
+    expect(nw.byType.find((t) => t.type === "CREDIT_CARD")?.value).toBe(-750_000);
+    expect(nw.byType.reduce((s, t) => s + t.value, 0)).toBe(nw.total);
+  });
+
+  it("sin tarjetas no hay pasivos", () => {
+    expect(buildNetWorth(items, 4000, ACCOUNT_TYPE_LABELS).liabilities).toBe(0);
+  });
+});

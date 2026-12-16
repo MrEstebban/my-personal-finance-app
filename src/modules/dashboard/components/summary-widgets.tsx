@@ -7,6 +7,7 @@ import { formatMoney, formatPct } from "@/lib/money";
 import { GoalBar } from "@/modules/pockets/components/goal-bar";
 import { goalProgress } from "@/modules/pockets/domain/goal";
 import type { TransactionRow } from "@/modules/transactions/queries";
+import type { CardsOverview } from "@/modules/cards/queries";
 import { accountDelta, TRANSACTION_TYPE_LABELS } from "@/modules/transactions/domain/ledger";
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -201,5 +202,53 @@ export function RecentTransactionsList({ rows }: { rows: TransactionRow[] }) {
         );
       })}
     </ul>
+  );
+}
+
+/** Widget "Tarjetas": deuda total, próximo pago (mínimo o total) y extractos vencidos (texto + ícono). */
+export function CardsWidget({ overview }: { overview: CardsOverview }) {
+  const { cards, totalDebt, nextPayment, overdueCount } = overview;
+  const withDebt = cards.filter((c) => c.debt > 0).length;
+  return (
+    <div className="grid gap-4">
+      <div>
+        <p className="text-xs text-muted-foreground">
+          {withDebt === 0
+            ? "No debes nada en tus tarjetas"
+            : `Debes en ${withDebt === 1 ? "1 tarjeta" : `${withDebt} tarjetas`}`}
+        </p>
+        <Amount value={totalDebt} className="text-2xl font-semibold tracking-tight" />
+      </div>
+      {overdueCount ? (
+        <p
+          role="status"
+          className="flex items-start gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive"
+        >
+          <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          {overdueCount === 1
+            ? "1 extracto vencido sin cubrir el mínimo"
+            : `${overdueCount} extractos vencidos sin cubrir el mínimo`}
+        </p>
+      ) : null}
+      {nextPayment ? (
+        <div className="rounded-lg border p-3 text-sm">
+          <p className="text-xs text-muted-foreground">Próximo pago</p>
+          <p className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <Link href={`/tarjetas/${nextPayment.cardId}`} className="font-medium hover:underline">
+              {nextPayment.name}
+            </Link>
+            <Amount value={nextPayment.amount} className="font-semibold" />
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {nextPayment.isMinimum ? "Pago mínimo" : "Total del extracto"}{" "}
+            {nextPayment.status === "OVERDUE"
+              ? `vencido el ${formatDate(nextPayment.dueDate)}`
+              : `antes del ${formatDate(nextPayment.dueDate)}`}
+          </p>
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">Sin pagos pendientes: tus extractos están al día.</p>
+      )}
+    </div>
   );
 }

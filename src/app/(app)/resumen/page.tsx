@@ -13,6 +13,7 @@ import { topWithOther } from "@/components/charts/palette";
 import { addMonths, isMonthKey, monthKey, todayIso } from "@/lib/dates";
 import { formatMoney, formatMoneyCompact, formatPct } from "@/lib/money";
 import { requireUser } from "@/modules/auth/session";
+import { getCardsOverview } from "@/modules/cards/queries";
 import { listUpcomingMaturities } from "@/modules/cdts/queries";
 import { getPocketsOverview } from "@/modules/pockets/queries";
 import { listRecentTransactions } from "@/modules/transactions/queries";
@@ -24,6 +25,7 @@ import {
 } from "@/modules/dashboard/queries";
 import { CashflowChart, NetWorthChart } from "@/modules/dashboard/components/dashboard-charts";
 import {
+  CardsWidget,
   MissingRateNote,
   MonthPicker,
   monthTitle,
@@ -43,7 +45,7 @@ export default async function SummaryPage({ searchParams }: PageProps<"/resumen"
   const month = typeof mes === "string" && isMonthKey(mes) && mes <= current ? mes : current;
   const previousMonth = addMonths(month, -1);
 
-  const [cashflow, categories, netWorth, history, maturities, pockets, recent] = await Promise.all([
+  const [cashflow, categories, netWorth, history, maturities, pockets, recent, cardsOverview] = await Promise.all([
     getMonthlyCashflow(user.id, { end: month, count: 12 }),
     getExpensesByCategory(user.id, month),
     getNetWorth(user.id),
@@ -51,7 +53,14 @@ export default async function SummaryPage({ searchParams }: PageProps<"/resumen"
     listUpcomingMaturities(user.id, 60),
     getPocketsOverview(user.id),
     listRecentTransactions(user.id, 8),
+    getCardsOverview(user.id),
   ]);
+  const hasCreditCards = cardsOverview.cards.length > 0;
+  // Con deudas, la distribución reparte los activos (la deuda va aparte y resta del patrimonio).
+  const distributionCenter =
+    netWorth.liabilities > 0
+      ? { label: "Activos", value: formatMoneyCompact(netWorth.assets) }
+      : { label: "Total", value: formatMoneyCompact(netWorth.total) };
   const thisMonth = cashflow.months.at(-1)!;
   const lastMonth = cashflow.months.at(-2)!;
   const missingRate = cashflow.missingRate || categories.missingRate || netWorth.missingRate || history.missingRate;
@@ -106,9 +115,11 @@ export default async function SummaryPage({ searchParams }: PageProps<"/resumen"
           value={<Amount value={netWorth.total} />}
           icon={Wallet}
           hint={
-            netWorth.cdtAccruedInterest > 0
-              ? `Sin contar ${formatMoneyCompact(netWorth.cdtAccruedInterest)} causados en CDTs`
-              : "Cuentas, cajitas, CDTs, fondos e inversiones"
+            netWorth.liabilities > 0
+              ? `Activos ${formatMoneyCompact(netWorth.assets)} − deudas ${formatMoneyCompact(netWorth.liabilities)}`
+              : netWorth.cdtAccruedInterest > 0
+                ? `Sin contar ${formatMoneyCompact(netWorth.cdtAccruedInterest)} causados en CDTs`
+                : "Cuentas, cajitas, CDTs, fondos e inversiones"
           }
         />
       </div>
@@ -201,17 +212,23 @@ export default async function SummaryPage({ searchParams }: PageProps<"/resumen"
                 <TabsContent value="type">
                   <DonutChart
                     data={byTypeSlices}
-                    centerLabel="Total"
-                    centerValue={formatMoneyCompact(netWorth.total)}
+                    centerLabel={distributionCenter.label}
+                    centerValue={distributionCenter.value}
                   />
                 </TabsContent>
                 <TabsContent value="institution">
                   <DonutChart
                     data={byInstitutionSlices}
-                    centerLabel="Total"
-                    centerValue={formatMoneyCompact(netWorth.total)}
+                    centerLabel={distributionCenter.label}
+                    centerValue={distributionCenter.value}
                   />
                 </TabsContent>
+                {netWorth.liabilities > 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    Deudas de tarjetas de crédito: <Amount value={-netWorth.liabilities} signed /> · Patrimonio:{" "}
+                    <Amount value={netWorth.total} className="font-medium text-foreground" />
+                  </p>
+                ) : null}
               </Tabs>
             ) : (
               <p className="text-sm text-muted-foreground">Aún no hay saldos para repartir.</p>
@@ -220,7 +237,23 @@ export default async function SummaryPage({ searchParams }: PageProps<"/resumen"
         </Card>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className={hasCreditCards ? "grid gap-6 md:grid-cols-2 xl:grid-cols-4" : "grid gap-6 lg:grid-cols-3"}>
+        {hasCreditCards ? (
+          <Card>
+            <CardHeader className="flex-row items-start justify-between gap-3">
+              <div className="space-y-1.5">
+                <CardTitle>Tarjetas</CardTitle>
+                <CardDescription>Deuda y próximo pago de tus tarjetas de crédito.</CardDescription>
+              </div>
+              <Button asChild size="sm" variant="ghost">
+                <Link href="/tarjetas">Ver tarjetas</Link>
+              </Button>
+            </CardHeader>
+            <CardContent>
+              <CardsWidget overview={cardsOverview} />
+            </CardContent>
+          </Card>
+        ) : null}
         <Card>
           <CardHeader className="flex-row items-start justify-between gap-3">
             <div className="space-y-1.5">

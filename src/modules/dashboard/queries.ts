@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { toNumber } from "@/lib/money";
+import { round2, toNumber } from "@/lib/money";
 import {
   fromDbDate,
   lastMonths,
@@ -46,6 +46,7 @@ import {
   type ExpenseRow,
 } from "./domain/cashflow-range";
 import { summarizeProductYields, type ProductYield } from "./domain/product-yields";
+import { cardSeries, monthlyByCard, monthlyDebt, type CardMonthRow } from "./domain/card-report";
 
 /** Ingresos y gastos por mes y moneda (la moneda es la de la cuenta). */
 async function flowRows(userId: string, from: MonthKey, to: MonthKey): Promise<FlowRow[]> {
@@ -383,6 +384,86 @@ export async function getCashflowReport(
 }
 
 export type CashflowReport = Awaited<ReturnType<typeof getCashflowReport>>;
+
+/** Totales por tarjeta, mes y moneda de un tipo de movimiento hecho con tarjeta, en un rango de fechas. */
+async function cardMonthRows(
+  userId: string,
+  type: "EXPENSE" | "FEE",
+  from: IsoDate,
+  to: IsoDate,
+): Promise<CardMonthRow[]> {
+  return db.$queryRaw<CardMonthRow[]>`
+    SELECT t."cardId" AS "cardId", to_char(t.date, 'YYYY-MM') AS month, a.currency::text AS currency,
+           SUM(t.amount)::float8 AS total
+    FROM "Transaction" t
+    JOIN "Account" a ON a.id = t."accountId"
+    WHERE t."userId" = ${userId}
+      AND t."cardId" IS NOT NULL
+      AND t.type::text = ${type}
+      AND t.date BETWEEN ${toDbDate(from)}::date AND ${toDbDate(to)}::date
+    GROUP BY 1, 2, 3`;
+}
+
+/**
+ * Tarjetas en un rango de meses (`from`..`to`, AAAA-MM): gasto por tarjeta y mes, intereses y cuotas de manejo
+ * (cargos del banco, aparte del gasto) y deuda de las tarjetas de crédito al cierre de cada mes. Cada tarjeta tiene
+ * su lugar (y color) por orden de creación.
+ */
+export async function getCardsReport(userId: string, { from, to }: { from: MonthKey; to: MonthKey }) {
+  const today = todayIso();
+  const dates = rangeDates(from, to, today);
+  const months = lastMonths(to, monthsBetween(from, to) + 1);
+  const [cards, spendRows, feeRows, deltas, rates] = await Promise.all([
+    db.card.findMany({
+      where: { userId },
+      orderBy: { createdAt: "asc" },
+      select: {
+        id: true,
+        name: true,
+        kind: true,
+        archived: true,
+        accountId: true,
+        account: { select: { openingBalance: true, openingDate: true } },
+      },
+    }),
+    cardMonthRows(userId, "EXPENSE", dates.from, dates.to),
+    cardMonthRows(userId, "FEE", dates.from, dates.to),
+    monthlyLedgerDeltas(userId),
+    listRates(userId, "USD"),
+  ]);
+  const { series, keyOf } = cardSeries(cards);
+  const spend = monthlyByCard({ rows: spendRows, keyOf, months, rates, today });
+  const fees = monthlyByCard({ rows: feeRows, keyOf, months, rates, today });
+  const credit = cards.filter((c) => c.kind === "CREDIT");
+  const debt = monthlyDebt({
+    accounts: credit.map((c) => ({
+      cardId: c.id,
+      accountId: c.accountId,
+      openingBalance: toNumber(c.account.openingBalance),
+      openingDate: fromDbDate(c.account.openingDate),
+    })),
+    monthlyDeltas: deltas,
+    keyOf,
+    months,
+    today,
+  });
+  const creditKeys = new Set(credit.map((c) => keyOf.get(c.id)));
+  const sum = (points: { total: number }[]) => round2(points.reduce((s, p) => s + p.total, 0));
+  return {
+    hasCards: cards.length > 0,
+    hasCreditCards: credit.length > 0,
+    /** Series de gasto (todas las tarjetas) y de deuda (solo las de crédito), en el mismo orden y color. */
+    series,
+    creditSeries: series.filter((s) => creditKeys.has(s.key)),
+    spend: spend.points,
+    fees: fees.points,
+    debt,
+    totals: { spend: sum(spend.points), fees: sum(fees.points), debtNow: debt.at(-1)?.total ?? 0 },
+    missingRate: spend.missingRate || fees.missingRate,
+  };
+}
+
+export type CardsReport = Awaited<ReturnType<typeof getCardsReport>>;
 
 export type CategoryComparison = Awaited<ReturnType<typeof getCategoryComparison>>;
 

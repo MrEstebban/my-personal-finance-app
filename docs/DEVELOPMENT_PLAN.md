@@ -421,9 +421,9 @@ Funciones que otros módulos (sobre todo Resumen/Tableros) deben consumir. **Man
 | investments | `listInstruments(userId)` → `[{id,ticker,name,kind,currency,exchange,lastQuote,tradeCount}]`; `getPositionsValueByAccount(userId, asOf?)` → `Map<accountId, valor>`; `getPositionsValueSeries(userId, monthEnds[])` → `Map<fecha, Map<accountId, valor>>`; `getPortfolio(userId)` → `{accounts[{id,name,currency,cash,open[],closed[],totals,totalValue,totalValueCop}], totalsCop, usdRate, missingRate, recentTrades[]}`. Valores en la moneda de la cuenta (sin efectivo en ByAccount/Series) | ✅ |
 | fx | `getRateAsOf(userId, currency, date?)`, `listRates`, `listRecentRates` | ✅ |
 | telegram | `listTelegramLinks`, `isTelegramBotConfigured`, `getTelegramBotUsername`, `sendCdtReminders`, `handleWebhookUpdate` | ✅ |
-| dashboard | `getMonthlyCashflow(userId, {end?, count?})` → `{months[{month,income,expense,net,savingsRate}], missingRate}`; `getMonthSummary(userId, month?)` → `{current, previous, missingRate}`; `getExpensesByCategory(userId, month?)` → `{items[{categoryId,name,color,icon,total,pct}], total, missingRate}`; `getNetWorth(userId)` → `{total, assets, byType[], byInstitution[], missingRate, usdRate, cdtAccruedInterest}`; `getNetWorthHistory(userId, {end?, count?})` → `{points[{month,date,total,byType,missingRate}], missingRate}` | ✅ |
+| dashboard | `getMonthlyCashflow(userId, {end?, count?})` → `{months[{month,income,expense,net,savingsRate}], missingRate}`; `getMonthSummary(userId, month?)` → `{current, previous, missingRate}`; `getExpensesByCategory(userId, month?)` → `{items[{categoryId,name,color,icon,total,pct}], total, missingRate}`; `getNetWorth(userId)` → `{total, assets, liabilities, byType[], byInstitution[], missingRate, usdRate, cdtAccruedInterest}` (tarjetas de crédito como pasivo, fuera de `byInstitution`); `getNetWorthHistory(userId, {end?, count?})` → `{points[{month,date,total,byType,missingRate}], missingRate}`; `getCardsReport(userId, {from, to})` → `{hasCards, hasCreditCards, series[{key,name,colorIndex}], creditSeries, spend[], fees[], debt[], totals{spend,fees,debtNow}, missingRate}` | ✅ |
 | recurring | `nextOccurrence`, `dueOccurrences`, `upcomingDates`, `planRun` (dominio); `listRecurringRules(userId)`, `runDueRecurring({userId?, today?})` → `{rules, created, skipped, paused, finished, errors}` | ✅ |
-| cards | `listCards(userId, {includeArchived?})`, `getCardDetail(userId, cardId)`; `getCardsOverview(userId)` → `{cards[{id,name,last4,network,institution,debt,creditLimit,available,usedPct,currentPeriod,pendingStatement}], totalDebt, totalLimit, nextPayment{cardId,name,dueDate,amount,status}, overdueCount}`; `closeStatement(userId, cardId, closingDate)` (idempotente, para el cron), `payCard(userId, input, {source?})`, `syncCardPayment(tx, userId, transactionId)` (lo llama `transactions/service`); `listCardOptions(userId, {includeArchived?})` (selectores), `adjustCardDebt` | ✅ (18.4, 18.6) |
+| cards | `listCards(userId, {includeArchived?})`, `getCardDetail(userId, cardId)`; `getCardsOverview(userId)` → `{cards[{id,name,last4,network,institution,debt,creditLimit,available,usedPct,currentPeriod,pendingStatement (cerrado o estimado)}], totalDebt, totalLimit, nextPayment{cardId,name,dueDate,amount,isMinimum,status}, overdueCount}`; `paymentPreview`, `nextCardPayment` (`cards/preview.ts`); `closeStatement(userId, cardId, closingDate)` (idempotente, para el cron), `payCard(userId, input, {source?})`, `syncCardPayment(tx, userId, transactionId)` (lo llama `transactions/service`); `listCardOptions(userId, {includeArchived?})` (selectores), `adjustCardDebt` | ✅ (18.4, 18.6) |
 
 ---
 
@@ -1325,7 +1325,7 @@ el cron y el bot de Telegram.
 | 18.4 | **Extractos y pagos**: `closeStatement` (crea o actualiza el extracto de un periodo con el saldo al corte; idempotente), registrar los datos del extracto del banco (saldo y pago mínimo), **`payCard`** (*Pago mínimo*, *Pago total* del extracto, *Pago total* de la deuda o *Abono*, desde una cuenta y en una fecha → `TRANSFER` + `CardPayment` en una sola transacción de BD), deshacer un pago; una transferencia normal hacia la tarjeta hecha desde Movimientos se toma como abono al extracto abierto. Contrato `getCardsOverview(userId)` para Resumen. Pruebas de integración: compra → corte → mínimo → abono → total; cambio de fecha de corte; tarjeta de débito sin pasivo; nada a medias si algo falla | ✅ |
 | 18.5 | **Pantalla Tarjetas** (`/tarjetas`, en `NAV_ITEMS` después de Cuentas): tarjetas de crédito con deuda, cupo disponible (barra), próximo corte, fecha límite, pago mínimo y estado (texto + ícono, no solo color); tarjetas de débito con su cuenta y el gasto del mes. Diálogos: *Nueva tarjeta*, *Editar*, *Fechas de corte* (con "aplica desde" y el historial), *Registrar extracto*, **Pagar tarjeta** (opciones *Pago mínimo* / *Pago total* / *Abono* con montos prellenados, cuenta de origen y fecha), *Cargo del banco*. Detalle `/tarjetas/[id]`: extractos con su estado, movimientos del periodo y gráfica de la deuda por mes con "Ver como tabla" | ✅ |
 | 18.6 | **Integración con lo existente**: formulario *Registrar* con "Pagar con" (cuenta o tarjeta: la de débito usa su cuenta y guarda `cardId`; la de crédito usa su cuenta `CREDIT_CARD`); Movimientos (filtro "Tarjeta", insignia en la fila, columna "Tarjeta" en el CSV); Cuentas (las tarjetas de crédito como deudas, enlazadas a su pantalla); Recurrentes (suscripciones cargadas a una tarjeta de crédito); validaciones del servicio de movimientos para el tipo nuevo; cuadrar saldo de una tarjeta | ✅ |
-| 18.7 | **Resumen y Tableros**: widget "Tarjetas" en Resumen (deuda total, próximo pago y mínimo, alertas de vencidas); patrimonio con la deuda de tarjetas como pasivo (comprobar total, distribución por tipo y por entidad, e historial); flujo de caja sin doble conteo (verificado con una prueba); Tableros: gasto por tarjeta y mes, intereses y cuotas de manejo pagados, evolución de la deuda; tablas alternativas en cada gráfica nueva | ⬜ |
+| 18.7 | **Resumen y Tableros**: widget "Tarjetas" en Resumen (deuda total, próximo pago y mínimo, alertas de vencidas); patrimonio con la deuda de tarjetas como pasivo (comprobar total, distribución por tipo y por entidad, e historial); flujo de caja sin doble conteo (verificado con una prueba); Tableros: gasto por tarjeta y mes, intereses y cuotas de manejo pagados, evolución de la deuda; tablas alternativas en cada gráfica nueva | ✅ |
 | 18.8 | **Telegram**: `@tarjeta` por nombre, últimos 4 dígitos (`@4321`) o franquicia (`@visa`) en la coincidencia difusa (la de débito registra en su cuenta con `cardId`; `CREDIT_CARD` entra en las cuentas del chat); comando `/tarjetas` (deuda, cupo, corte, fecha límite, mínimo y estado); **pagar desde el chat** (`pago tarjeta visa minimo` / `total` / `200k` + `@cuenta de origen`) siempre como borrador con botones de confirmación, y "↩️ Deshacer"; tarjetas en el contexto de la IA; `BOT_COMMANDS`, `HELP_TEXT` y pruebas del parser y los mensajes | ⬜ |
 | 18.9 | **Cron y recordatorios**: en `runDailyJobs`, cerrar los extractos cuyo corte ya pasó (idempotente y recupera cortes perdidos); recordatorio por Telegram N días antes de la fecha límite (por defecto 3, configurable en Preferencias) y el mismo día, y aviso de pago vencido o mínimo no cubierto; marcado por extracto antes de enviar (como `lastCdtReminderOn`) para no duplicar; pruebas | ⬜ |
 | 18.10 | **Pruebas E2E y plan de pruebas**: nueva prueba de humo (crear tarjeta de crédito → gasto con la tarjeta → pago mínimo → ver deuda en Tarjetas y Resumen); `docs/PLAN_DE_PRUEBAS.md`: sección "Fase 18 — Tarjetas" (TAR-01…: crear, fechas de corte, registrar con tarjeta, extracto, los tres pagos, deshacer, Telegram, recordatorios, Resumen/Tableros, celular y modo oscuro) y tabla resumen recalculada | ⬜ |
@@ -1482,6 +1482,36 @@ una columna opcional; no toca datos existentes):
 - Probado en el navegador con un usuario temporal (ya borrado): "Pagar con", insignia, filtro y edición en Movimientos,
   la sección de Cuentas, cuadrar deuda y el formulario de recurrentes.
 - Verificación: `npm run check` (316 unitarias, build), `npm run test:integration` (62) y `npm run test:e2e`.
+
+**Resultado de 18.7 (2026-12-16).** Tarjetas en Resumen y Tableros:
+- **Patrimonio con pasivos** (`dashboard/domain/net-worth.ts`, `LIABILITY_TYPES`): las tarjetas de crédito restan del
+  total y se reportan en `liabilities`; **no entran en la distribución por entidad** (antes la deuda de una tarjeta
+  "achicaba" el saldo del banco de la misma entidad); por tipo quedan con valor negativo para que el historial cuadre
+  con el total. Resumen: "Patrimonio hoy" muestra "Activos − deudas", la dona reparte los **activos** y debajo dice la
+  deuda de tarjetas y el patrimonio neto.
+- **Widget "Tarjetas" en Resumen** (solo con tarjetas de crédito): lo que se debe (cuenta solo las tarjetas con deuda),
+  próximo pago (mínimo o total, y "vencido el …" si pasó la fecha) y aviso de extractos vencidos con ícono y texto.
+- **Un solo "próximo pago"** (`cards/preview.ts`: `paymentPreview`, `nextCardPayment`) para la pantalla Tarjetas, sus
+  diálogos y `getCardsOverview`: el extracto del último corte, estimado si aún no se cierra. `pendingStatement` pasa a
+  ese extracto (cerrado o estimado) y `nextPayment` dice si el monto es el mínimo (`isMinimum`).
+- **Tableros → "Tarjetas"** (`getCardsReport`, mismo rango de meses que el flujo de caja): gastado con tarjetas,
+  intereses y cuotas de manejo (los `FEE` con tarjeta; la app no separa intereses de cuota de manejo en el reporte) y
+  deuda al final del rango; gráficas de gasto por tarjeta y mes (barras), cargos por mes y deuda de cada tarjeta de
+  crédito por mes, cada una con "Ver como tabla". Color fijo por tarjeta (orden de creación: el color sigue a la
+  tarjeta aunque cambie el rango); de la sexta en adelante van en "Otras" (nunca se repite un color).
+- **Flujo de caja sin doble conteo**, verificado con una prueba: compra con tarjeta + pago de la tarjeta = un solo
+  gasto; intereses y cuota de manejo no son gasto del mes (D-9); la devolución es ingreso.
+- Correcciones encontradas al probar: (1) *Pago total de la deuda* con fecha pasada usaba la deuda de hoy (cobraba
+  compras posteriores): ahora usa la deuda a la fecha del pago (prueba nueva en `statements.int.test.ts`); (2) los ejes
+  mezclaban "$8 K" y "$16 k" (datos de `Intl` es-CO): `formatMoneyCompact` deja siempre "k" (prueba en
+  `money.test.ts`).
+- Pruebas: `dashboard/domain/card-report.test.ts` (8) y 4 nuevas en `net-worth.test.ts`; integración
+  `cards/cards-dashboard.int.test.ts` (3) y `cards/cards-overview.int.test.ts` (1, con fechas relativas a hoy: reemplaza
+  la prueba de resumen de 18.4, que dependía del día). Detectan errores: con la deuda restando de la entidad o sin los
+  extractos estimados fallan 3 (se restauró).
+- Probado en el navegador con un usuario temporal (ya borrado): Resumen (patrimonio, distribución, widget) y la sección
+  de Tableros con sus tablas. No revisé el celular ni el modo oscuro.
+- Verificación: `npm run check` (329 unitarias, build), `npm run test:integration` (66) y `npm run test:e2e`.
 
 *Aceptación de la fase:* se puede crear una tarjeta de crédito y una de débito, registrar compras con cada una (web y
 Telegram), cambiar las fechas de corte, ver el extracto del periodo y pagar con mínimo, total o abono; la deuda aparece

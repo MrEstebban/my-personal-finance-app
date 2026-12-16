@@ -199,7 +199,8 @@ export async function payCard(
     }
 
     const statement = await statementToPay(tx, card, input.date);
-    const debt = debtFromBalance(await accountBalanceAsOf(tx, card.accountId, today));
+    // La deuda a la fecha del pago: un pago con fecha pasada no paga compras posteriores.
+    const debt = debtFromBalance(await accountBalanceAsOf(tx, card.accountId, input.date));
     const options = paymentOptions(statement?.state ?? null, debt);
     const amount = round2(input.amount ?? suggestedAmount(input.kind, options, statement));
     const check = checkPayment(input.kind, amount, debt, statement?.state.minimumRemaining ?? null);

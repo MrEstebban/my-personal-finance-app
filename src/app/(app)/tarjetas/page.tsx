@@ -13,7 +13,7 @@ import { listInstitutions } from "@/modules/institutions/service";
 import { listCards } from "@/modules/cards/queries";
 import { CardFormDialog } from "@/modules/cards/components/card-form-dialog";
 import { CreditCardTile, CardRow } from "@/modules/cards/components/card-tiles";
-import { paymentPreview } from "@/modules/cards/components/card-view";
+import { nextCardPayment } from "@/modules/cards/preview";
 
 export const metadata: Metadata = { title: "Tarjetas" };
 
@@ -34,11 +34,8 @@ export default async function CardsPage() {
   const totalDebt = credit.reduce((s, c) => s + c.credit!.debt, 0);
   const withLimit = credit.filter((c) => c.credit!.available !== null);
   const totalAvailable = withLimit.reduce((s, c) => s + c.credit!.available!, 0);
-  // Próximo pago: el extracto con algo pendiente y la fecha límite más cercana.
-  const nextPayment = credit
-    .map((c) => ({ card: c, statement: paymentPreview(c.credit!, today).statement }))
-    .filter((p) => p.statement && p.statement.state.remaining > 0 && p.statement.state.status !== "MINIMUM_COVERED")
-    .sort((a, b) => a.statement!.dueDate.localeCompare(b.statement!.dueDate))[0];
+  // Próximo pago: el extracto con algo pendiente y la fecha límite más cercana (igual que en Resumen).
+  const nextPayment = nextCardPayment(credit, today);
 
   const newButton = (
     <CardFormDialog
@@ -92,20 +89,10 @@ export default async function CardsPage() {
                 />
                 <StatCard
                   label="Próximo pago"
-                  value={
-                    nextPayment ? (
-                      <Amount
-                        value={nextPayment.statement!.state.minimumRemaining ?? nextPayment.statement!.state.remaining}
-                      />
-                    ) : (
-                      "Al día"
-                    )
-                  }
+                  value={nextPayment ? <Amount value={nextPayment.amount} /> : "Al día"}
                   hint={
                     nextPayment
-                      ? `${nextPayment.card.name} · ${
-                          nextPayment.statement!.state.minimumRemaining !== null ? "mínimo" : "total"
-                        } antes del ${formatDate(nextPayment.statement!.dueDate)}`
+                      ? `${nextPayment.name} · ${nextPayment.isMinimum ? "mínimo" : "total"} antes del ${formatDate(nextPayment.dueDate)}`
                       : "Sin pagos pendientes"
                   }
                   icon={CalendarClock}
