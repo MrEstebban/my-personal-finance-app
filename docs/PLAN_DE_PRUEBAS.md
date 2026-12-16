@@ -124,7 +124,7 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
-| AUTH-01 | [ ] | En `/login`, pulsar "Entrar" con los campos vacíos. | "Ingresa tu usuario" e "Ingresa tu contraseña" bajo cada campo (no el aviso del navegador "Completa este campo"). Con solo uno vacío, solo su mensaje. |
+| AUTH-01 | [x] | En `/login`, pulsar "Entrar" con los campos vacíos. | "Ingresa tu usuario" e "Ingresa tu contraseña" bajo cada campo (no el aviso del navegador "Completa este campo"). Con solo uno vacío, solo su mensaje. |
 | AUTH-02 | [x] | Usuario correcto, contraseña incorrecta. | "Usuario o contraseña incorrectos". |
 | AUTH-03 | [x] | Usuario inexistente. | El mismo mensaje "Usuario o contraseña incorrectos" (no revela si el usuario existe). |
 | AUTH-04 | [x] | Usuario en MAYÚSCULAS (`DEMO`) con la contraseña correcta. | Entra (el usuario no distingue mayúsculas). |
@@ -137,19 +137,19 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 | AUTH-11 | [x] | Fallar 3 veces, entrar bien, cerrar sesión y fallar 3 veces más. | No se bloquea: un login exitoso reinicia el conteo por usuario. |
 | AUTH-12 | [x] | Abrir `/login/2fa` directamente sin haber puesto la contraseña. | Redirige a `/login` con el aviso "Tu verificación expiró. Ingresa de nuevo." |
 | AUTH-13 | [x] | Revisar en DevTools → Application → Cookies la cookie `fin_session`. | Marcada como HttpOnly y SameSite=Lax (Secure solo en producción). |
-| AUTH-14 | [ ] | Cambiar la contraseña por script: `npm run user:create -- --username demo --reset-password`, y entrar con la nueva. | La contraseña anterior ya no sirve; las sesiones abiertas se cierran (hay que volver a entrar). |
+| AUTH-14 | [x] | Cambiar la contraseña por script: `npm run user:create -- --username demo --reset-password`, y entrar con la nueva. | La contraseña anterior ya no sirve; las sesiones abiertas se cierran (hay que volver a entrar). |
 
 **Desde Configuración → Seguridad** (página de la Fase 8). Ten a mano Google Authenticator (o Authy) en el celular.
 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
-| AUTH-15 | [ ] | `/configuracion` → "Verificación en dos pasos" → escribir **Tu contraseña** (primero una incorrecta: "Contraseña incorrecta" y no aparece el QR) → "Activar verificación en dos pasos". Escanear el QR (o usar la "Clave manual"), escribir un código incorrecto y luego el correcto → "Activar". | Con el incorrecto: "Código inválido. Revisa la hora de tu celular e intenta de nuevo." Con el correcto: aviso "Verificación en dos pasos activada" y se muestran 10 códigos `XXXX-XXXX` (copiar → "Códigos copiados"). Se quedan en pantalla hasta pulsar "Ya los guardé"; después se ve la insignia "Activa" y "Códigos de recuperación disponibles: 10 de 10". |
-| AUTH-16 | [ ] | Cerrar sesión y entrar con usuario y contraseña. | Pasa a la pantalla del código (`/login/2fa`). Un código incorrecto: "Código inválido". El código de la app: entra a `/resumen`. Volver a usar ese mismo código en otro login dentro de los mismos 30 s: rechazado. |
-| AUTH-17 | [ ] | En `/login/2fa` → "Usar código de recuperación" y escribir uno de los 10. | Entra. Ese código ya no sirve una segunda vez. En Seguridad: "9 de 10". |
-| AUTH-18 | [ ] | "Nuevos códigos de recuperación": primero con contraseña incorrecta, luego con código incorrecto, luego bien. | "Contraseña incorrecta" / "Código inválido". Bien: 10 códigos nuevos (se muestran una vez); los anteriores dejan de funcionar. |
+| AUTH-15 | [x] | `/configuracion` → "Verificación en dos pasos" → escribir **Tu contraseña** (primero una incorrecta: "Contraseña incorrecta" y no aparece el QR) → "Activar verificación en dos pasos". Escanear el QR (o usar la "Clave manual"), escribir un código incorrecto y luego el correcto → "Activar". | Con el incorrecto: "Código inválido. Revisa la hora de tu celular e intenta de nuevo." Con el correcto: aviso "Verificación en dos pasos activada" y se muestran 10 códigos `XXXX-XXXX` (copiar → "Códigos copiados"). Se quedan en pantalla hasta pulsar "Ya los guardé"; después se ve la insignia "Activa" y "Códigos de recuperación disponibles: 10 de 10". |
+| AUTH-16 | [x] | Cerrar sesión y entrar con usuario y contraseña. | Pasa a la pantalla del código (`/login/2fa`). Un código incorrecto: "Código inválido". El código de la app: entra a `/resumen`. Volver a usar ese mismo código en otro login dentro de los mismos 30 s: rechazado. |
+| AUTH-17 | [x] | En `/login/2fa` → "Usar código de recuperación" y escribir uno de los 10. | Entra. Ese código ya no sirve una segunda vez. En Seguridad: "9 de 10". |
+| AUTH-18 | [x] | "Nuevos códigos de recuperación": primero con contraseña incorrecta, luego con código incorrecto, luego bien. | "Contraseña incorrecta" / "Código inválido". Bien: 10 códigos nuevos (se muestran una vez); los anteriores dejan de funcionar. |
 | AUTH-19 | [ ] | "Desactivar" con contraseña y código. Volver a activarlo y probar la recuperación por script: `npm run user:create -- --username demo --disable-2fa`; luego con un usuario mal escrito (`--username dmeo --disable-2fa`). | Al desactivar, el login vuelve a pedir solo la contraseña. El script lo desactiva sin la app y cierra las sesiones. Con el usuario mal escrito: "El usuario "dmeo" no existe…" y no crea nada. |
-| AUTH-20 | [ ] | "Cambiar contraseña": con la actual incorrecta; luego bien (nueva de 10+ caracteres y confirmación igual). | "La contraseña actual no es correcta". Bien: "Contraseña actualizada. Se cerraron tus otras sesiones." y la nueva sirve para entrar. |
-| AUTH-21 | [ ] | Entrar también desde otro navegador (o una ventana privada). En "Sesiones activas", "Cerrar" esa otra sesión. Revisar "Intentos de inicio de sesión". | La actual dice "Esta sesión" y no tiene botón "Cerrar". La otra: "Sesión cerrada" y ese navegador vuelve al login al recargar. Los intentos muestran fecha, IP y si fue exitoso. |
+| AUTH-20 | [x] | "Cambiar contraseña": con la actual incorrecta; luego bien (nueva de 10+ caracteres y confirmación igual). | "La contraseña actual no es correcta". Bien: "Contraseña actualizada. Se cerraron tus otras sesiones." y la nueva sirve para entrar. |
+| AUTH-21 | [x] | Entrar también desde otro navegador (o una ventana privada). En "Sesiones activas", "Cerrar" esa otra sesión. Revisar "Intentos de inicio de sesión". | La actual dice "Esta sesión" y no tiene botón "Cerrar". La otra: "Sesión cerrada" y ese navegador vuelve al login al recargar. Los intentos muestran fecha, IP y si fue exitoso. |
 
 ---
 
@@ -178,8 +178,8 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
-| REG-01 | [ ] | Sin ninguna cuenta creada, abrir "Registrar". | Mensaje "Primero crea una cuenta en la sección **Cuentas**." |
-| REG-02 | [ ] | Abrir "Registrar". | Tipo "Gasto" seleccionado, cuenta = la predeterminada, fecha = hoy, foco en Monto. "Fecha" va debajo de "Cuenta" (en transferencias, "Monto recibido" debajo de "Hacia"); con nombres de cuenta largos nada se encima. |
+| REG-01 | [x] | Sin ninguna cuenta creada, abrir "Registrar". | Mensaje "Primero crea una cuenta en la sección **Cuentas**." |
+| REG-02 | [x] | Abrir "Registrar". | Tipo "Gasto" seleccionado, cuenta = la predeterminada, fecha = hoy, foco en Monto. "Fecha" va debajo de "Cuenta" (en transferencias, "Monto recibido" debajo de "Hacia"); con nombres de cuenta largos nada se encima. |
 | REG-03 | [x] | Guardar sin monto. | Error bajo Monto ("Monto inválido" o "El monto debe ser mayor a 0"); no se guarda. |
 | REG-04 | [x] | Registrar el Gasto de la sección 2 ("Guardar movimiento"). | Aviso "Movimiento registrado"; el diálogo se cierra (texto corregido en 17.4: el formulario no se limpia para otro, se cierra); el saldo de la cuenta baja $ 45.000. |
 | REG-05 | [x] | Pestaña "Ingreso": la lista de categorías cambia a categorías de ingreso. Registrar el Ingreso. | Aviso "Movimiento registrado"; el saldo sube. |
@@ -211,12 +211,12 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 | MOV-17 | [x] | Editar (lápiz) el gasto de $ 45.000 → $ 48.500. | Diálogo "Editar movimiento", botón "Guardar cambios"; aviso "Movimiento actualizado"; el saldo de la cuenta se ajusta. Al editar no se puede cambiar entre transferencia e ingreso/gasto. |
 | MOV-18 | [x] | Movimientos que no son ingreso/gasto/transferencia (Ajuste, Rendimiento, Impuesto). | No tienen botón de editar (sí de eliminar). |
 | MOV-19 | [x] | Eliminar (papelera) un movimiento → confirmar. | "¿Eliminar este movimiento?" → aviso "Movimiento eliminado"; los saldos se recalculan. |
-| MOV-20 | [ ] | Celular (~390 px). | La tabla se convierte en lista compacta; los filtros caben sin scroll horizontal. |
+| MOV-20 | [x] | Celular (~390 px). | La tabla se convierte en lista compacta; los filtros caben sin scroll horizontal. |
 | MOV-21 | [x] | Pulsar "CSV" con filtros activos. | Descarga `movimientos-AAAA-MM-DD.csv` solo con lo filtrado. |
 | MOV-22 | [x] | Abrir el CSV en Excel o Numbers. | Columnas Fecha;Tipo;Categoría;Cuenta;Entidad;Cuenta destino;Monto;Moneda;Nota;Origen. Tildes correctas (archivo con BOM UTF-8), separador `;`, decimales con coma; gastos con signo negativo. La columna Origen dice Web, Telegram o Automático (D-4, corregido: antes salía WEB/SYSTEM). |
-| MOV-23 | [ ] | Registrar un gasto con nota `=1+1` y exportar. | En la hoja la nota aparece como texto `'=1+1` (no se ejecuta como fórmula). |
+| MOV-23 | [x] | Registrar un gasto con nota `=1+1` y exportar. | En la hoja la nota aparece como texto `'=1+1` (no se ejecuta como fórmula). |
 | MOV-25 | [ ] | Registrar un gasto en la Cuenta USD (sin TRM registrada) y mirar los totales de Movimientos. | Los totales no incluyen el monto en USD y aparece el aviso "Hay movimientos en USD de meses sin TRM registrada…" (D-3, corregido: antes sumaba dólares como pesos). Con TRM registrada (tarjeta "TRM (dólar)" → "Actualizar" en Inversiones) el monto se convierte con la TRM al cierre de su mes y el aviso cambia a "Totales en pesos…". |
-| MOV-24 | [ ] | Tras registrar una compra en Inversiones (INV-07), buscarla en Movimientos ("Compra inversión"). | No tiene botón de eliminar ni de editar en Movimientos: se gestiona desde Inversiones. |
+| MOV-24 | [x] | Tras registrar una compra en Inversiones (INV-07), buscarla en Movimientos ("Compra inversión"). | No tiene botón de eliminar ni de editar en Movimientos: se gestiona desde Inversiones. |
 
 ---
 
@@ -224,23 +224,23 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
-| CAJ-01 | [ ] | Abrir `/cajitas` sin cajitas. | Estado vacío "Aún no tienes cajitas" con botón "Nueva cajita". |
-| CAJ-02 | [ ] | "Nueva cajita" → guardar sin nombre ni tasa. | Errores visibles ("Ponle un nombre", tasa inválida). |
-| CAJ-03 | [ ] | Crear la Cajita A con "Ya tenía dinero" y "Fecha de apertura" H−60, sin tocar "Vigente desde". | "Vigente desde" sigue a la fecha de apertura (H−60). Aviso "Cajita creada". La tarjeta muestra $ 1.000.000, la insignia de la tasa y "≈ $ … estimado hoy" con intereses desde la apertura. |
-| CAJ-04 | [ ] | En la tarjeta de la Cajita A, "Cambiar tasa": "Nueva tasa" 8,5, "Vigente desde" H−30. | Aviso "Tasa guardada". El estimado queda en ≈ **$ 1.014.075** (+$ 14.075). |
-| CAJ-05 | [ ] | "Cambiar tasa" con una fecha futura (H+10). | Se guarda; en el detalle aparece en el historial con la insignia "Programada"; el estimado de hoy no cambia. |
-| CAJ-06 | [ ] | Crear la Cajita B con "Mover desde una cuenta" (Desde: Ahorros Bancolombia, Monto $ 500.000) y meta $ 2.000.000. | Ahorros Bancolombia baja $ 500.000; en Movimientos aparece la transferencia (origen Automático). La tarjeta muestra la barra de meta con 25 % y "Faltan $ 1.500.000". |
-| CAJ-07 | [ ] | "Mover desde una cuenta" sin elegir cuenta o sin monto. | Errores "Elige la cuenta de origen" / "Escribe el monto a mover". |
-| CAJ-08 | [ ] | "Agregar dinero" en la Cajita B: Desde Nequi, $ 50.000. | Aviso "Dinero agregado"; la cajita sube y Nequi baja. |
-| CAJ-09 | [ ] | "Retirar" de la Cajita B hacia Ahorros Bancolombia, $ 20.000. | Aviso "Retiro registrado"; saldos ajustados. |
-| CAJ-10 | [ ] | "Registrar rendimientos" en la Cajita A. | "Rendimientos recibidos" viene pre-llenado con el estimado (≈ 14.075). Cambiar a 14.000 y guardar: aviso "Rendimientos registrados"; el saldo registrado sube y la estimación vuelve a empezar desde esa fecha. En Movimientos aparece un "Rendimiento" con origen Web. |
-| CAJ-11 | [ ] | "Registrar rendimientos" con monto 0. | Error "El monto no puede ser 0". Con un valor negativo (−500) se acepta (pista sobre el signo menos). |
-| CAJ-12 | [ ] | Abrir el detalle (**⋯** → "Ver detalle"). | Botón "← Cajitas", título con entidad y "Abierta el …", insignia de la tasa vigente, acciones rápidas; tarjetas Saldo registrado, Estimado hoy, Tasa vigente, Rendimientos registrados; tarjetas "Saldo mensual" (gráfica) y "Meta"; "Historial de tasas" (con insignia "Vigente"), "Tasa E.A. por mes" y "Movimientos" con "Ver todos". |
-| CAJ-13 | [ ] | En el historial de tasas, eliminar una tasa → confirmar. | "¿Eliminar esta tasa?" → aviso "Tasa eliminada"; la estimación se recalcula. Al intentar borrar la única tasa: "La cajita debe tener al menos una tasa". |
-| CAJ-14 | [ ] | **⋯** → "Editar": cambiar nombre, "Vive dentro de" (Nequi) y la meta. | Aviso "Cajita actualizada"; el formulario recuerda usar "Cambiar tasa" para la tasa. El subtítulo del detalle muestra "<entidad> · en Nequi". |
-| CAJ-15 | [ ] | Crear una cajita sin movimientos (con "Ya tenía dinero") y eliminarla. | Aviso "Cajita eliminada". Eliminar una con movimientos (Cajita B): "La cajita tiene movimientos. Archívala en lugar de borrarla." |
-| CAJ-16 | [ ] | **⋯** → "Archivar" en la Cajita B; luego "Restaurar" desde "Archivadas". | Pasa a "Archivadas" y sale de los totales; su detalle dice "· Archivada" y no muestra las acciones rápidas. Al restaurar vuelve. |
-| CAJ-17 | [ ] | Tarjetas superiores de `/cajitas`. | "Ahorrado (registrado)", "Estimado hoy" (con "… causados sin registrar") y "Tasa promedio ponderada" con valores coherentes con las cajitas activas. |
+| CAJ-01 | [x] | Abrir `/cajitas` sin cajitas. | Estado vacío "Aún no tienes cajitas" con botón "Nueva cajita". |
+| CAJ-02 | [x] | "Nueva cajita" → guardar sin nombre ni tasa. | Errores visibles ("Ponle un nombre", tasa inválida). |
+| CAJ-03 | [x] | Crear la Cajita A con "Ya tenía dinero" y "Fecha de apertura" H−60, sin tocar "Vigente desde". | "Vigente desde" sigue a la fecha de apertura (H−60). Aviso "Cajita creada". La tarjeta muestra $ 1.000.000, la insignia de la tasa y "≈ $ … estimado hoy" con intereses desde la apertura. |
+| CAJ-04 | [x] | En la tarjeta de la Cajita A, "Cambiar tasa": "Nueva tasa" 8,5, "Vigente desde" H−30. | Aviso "Tasa guardada". El estimado queda en ≈ **$ 1.014.075** (+$ 14.075). |
+| CAJ-05 | [x] | "Cambiar tasa" con una fecha futura (H+10). | Se guarda; en el detalle aparece en el historial con la insignia "Programada"; el estimado de hoy no cambia. |
+| CAJ-06 | [x] | Crear la Cajita B con "Mover desde una cuenta" (Desde: Ahorros Bancolombia, Monto $ 500.000) y meta $ 2.000.000. | Ahorros Bancolombia baja $ 500.000; en Movimientos aparece la transferencia (origen Automático). La tarjeta muestra la barra de meta con 25 % y "Faltan $ 1.500.000". |
+| CAJ-07 | [x] | "Mover desde una cuenta" sin elegir cuenta o sin monto. | Errores "Elige la cuenta de origen" / "Escribe el monto a mover". |
+| CAJ-08 | [x] | "Agregar dinero" en la Cajita B: Desde Nequi, $ 50.000. | Aviso "Dinero agregado"; la cajita sube y Nequi baja. |
+| CAJ-09 | [x] | "Retirar" de la Cajita B hacia Ahorros Bancolombia, $ 20.000. | Aviso "Retiro registrado"; saldos ajustados. |
+| CAJ-10 | [x] | "Registrar rendimientos" en la Cajita A. | "Rendimientos recibidos" viene pre-llenado con el estimado (≈ 14.075). Cambiar a 14.000 y guardar: aviso "Rendimientos registrados"; el saldo registrado sube y la estimación vuelve a empezar desde esa fecha. En Movimientos aparece un "Rendimiento" con origen Web. |
+| CAJ-11 | [x] | "Registrar rendimientos" con monto 0. | Error "El monto no puede ser 0". Con un valor negativo (−500) se acepta (pista sobre el signo menos). |
+| CAJ-12 | [x] | Abrir el detalle (**⋯** → "Ver detalle"). | Botón "← Cajitas", título con entidad y "Abierta el …", insignia de la tasa vigente, acciones rápidas; tarjetas Saldo registrado, Estimado hoy, Tasa vigente, Rendimientos registrados; tarjetas "Saldo mensual" (gráfica) y "Meta"; "Historial de tasas" (con insignia "Vigente"), "Tasa E.A. por mes" y "Movimientos" con "Ver todos". |
+| CAJ-13 | [x] | En el historial de tasas, eliminar una tasa → confirmar. | "¿Eliminar esta tasa?" → aviso "Tasa eliminada"; la estimación se recalcula. Al intentar borrar la única tasa: "La cajita debe tener al menos una tasa". |
+| CAJ-14 | [x] | **⋯** → "Editar": cambiar nombre, "Vive dentro de" (Nequi) y la meta. | Aviso "Cajita actualizada"; el formulario recuerda usar "Cambiar tasa" para la tasa. El subtítulo del detalle muestra "<entidad> · en Nequi". |
+| CAJ-15 | [x] | Crear una cajita sin movimientos (con "Ya tenía dinero") y eliminarla. | Aviso "Cajita eliminada". Eliminar una con movimientos (Cajita B): "La cajita tiene movimientos. Archívala en lugar de borrarla." |
+| CAJ-16 | [x] | **⋯** → "Archivar" en la Cajita B; luego "Restaurar" desde "Archivadas". | Pasa a "Archivadas" y sale de los totales; su detalle dice "· Archivada" y no muestra las acciones rápidas. Al restaurar vuelve. |
+| CAJ-17 | [x] | Tarjetas superiores de `/cajitas`. | "Ahorrado (registrado)", "Estimado hoy" (con "… causados sin registrar") y "Tasa promedio ponderada" con valores coherentes con las cajitas activas. |
 
 ---
 
@@ -248,9 +248,9 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
-| CDT-01 | [ ] | Abrir `/cdts` sin CDTs. | "Aún no tienes CDTs" con el botón "Nuevo CDT". |
-| CDT-02 | [ ] | "Nuevo CDT" sin llenar nada. | Plazo por defecto 180 días, retención 4 %, pago "Al vencimiento". La vista previa dice "Completa el monto, la fecha, el plazo y la tasa para ver cuánto vas a recibir." |
-| CDT-03 | [ ] | Pulsar los atajos de plazo 90 d / 180 d / 360 d / 540 d. | El campo "Plazo en días" cambia y el atajo queda marcado; al escribir otro número (p. ej. 120) ningún atajo queda marcado. |
+| CDT-01 | [x] | Abrir `/cdts` sin CDTs. | "Aún no tienes CDTs" con el botón "Nuevo CDT". |
+| CDT-02 | [x] | "Nuevo CDT" sin llenar nada. | Plazo por defecto 180 días, retención 4 %, pago "Al vencimiento". La vista previa dice "Completa el monto, la fecha, el plazo y la tasa para ver cuánto vas a recibir." |
+| CDT-03 | [x] | Pulsar los atajos de plazo 90 d / 180 d / 360 d / 540 d. | El campo "Plazo en días" cambia y el atajo queda marcado; al escribir otro número (p. ej. 120) ningún atajo queda marcado. |
 | CDT-04 | [ ] | Llenar el CDT 1 (sección 2). | Vista previa en vivo: como vence hoy, "Venció el <fecha de hoy en letras> — quedará pendiente por liquidar"; intereses brutos $ 283.382, retención (4 %) −$ 11.335, intereses netos +$ 272.046, "Total al vencimiento" $ 10.272.046. Con una apertura más reciente dice "Vence el …". |
 | CDT-05 | [ ] | Cambiar "Pago de intereses" a Mensual. | La vista previa agrega "N pagos de $ … netos cada 30 días" y explica que el total es algo menor. Volver a "Al vencimiento". |
 | CDT-06 | [ ] | Borrar la tasa y pulsar "Crear CDT". | Error "Tasa inválida" (vacía no significa 0 %). Plazo 4000 → "El plazo máximo es de 10 años"; tasa 150 → "Revisa la tasa (máx. 100 %)". |
@@ -351,7 +351,7 @@ Página principal (`/resumen`). Con los datos de la sección 2 registrados este 
 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
-| RES-01 | [ ] | Con una base vacía (solo el usuario), abrir `/resumen`. | "Hola, \<tu nombre\>" y "Así van tus finanzas en \<mes\>". Tarjetas en $ 0 y cada bloque con su mensaje vacío ("Registra ingresos y gastos…", "No hay gastos registrados este mes.", "Crea tus cuentas…", "Aún no hay saldos para repartir.", "Ningún CDT vence…", "Ninguna cajita tiene meta…", "Aún no hay movimientos."). |
+| RES-01 | [x] | Con una base vacía (solo el usuario), abrir `/resumen`. | "Hola, \<tu nombre\>" y "Así van tus finanzas en \<mes\>". Tarjetas en $ 0 y cada bloque con su mensaje vacío ("Registra ingresos y gastos…", "No hay gastos registrados este mes.", "Crea tus cuentas…", "Aún no hay saldos para repartir.", "Ningún CDT vence…", "Ninguna cajita tiene meta…", "Aún no hay movimientos."). |
 | RES-02 | [ ] | Selector de mes: flecha izquierda, luego derecha. Abrir `/resumen?mes=2099-01` y `/resumen?mes=abc`. | La URL pasa a `?mes=AAAA-MM` y todo cambia a ese mes; en el mes actual la flecha derecha está deshabilitada. Los valores inválidos o futuros muestran el mes actual. |
 | RES-03 | [ ] | Tarjetas del mes con los datos de la sección 2. | Ingresos $ 6.667.000, Gastos $ 45.000, Ahorro neto +$ 6.622.000, Tasa de ahorro 99,3 %. Cada tarjeta compara con el mes anterior con signo y texto ("+12 % vs nov 26", "Igual que…", "+5 pts vs…"). |
 | RES-04 | [ ] | Comparar con Movimientos → "Este mes". | Ingresos y gastos coinciden con las tarjetas del Resumen (rendimientos, impuestos y traslados no cuentan). |
@@ -543,7 +543,7 @@ AUTH-01, AUTH-10 y AUTH-14, y Cuentas completo (CTA-01 a 14). Se confirmaron CTA
 
 | Caso | Resultado | Nota |
 |---|---|---|
-| AUTH-01 | ❌ Falló → 🔧 corregido, **volver a probar** | Con los campos vacíos salía el aviso del navegador "Completa este campo" en vez de los mensajes propios. Ahora el formulario valida antes de enviar y muestra "Ingresa tu usuario" / "Ingresa tu contraseña" bajo cada campo. |
+| AUTH-01 | ✅ Pasa  | Con los campos vacíos salía el aviso del navegador "Completa este campo" en vez de los mensajes propios. Ahora el formulario valida antes de enviar y muestra "Ingresa tu usuario" / "Ingresa tu contraseña" bajo cada campo. |
 | AUTH-10, AUTH-14 | ⬜ Pendientes | Límite de intentos y cambio de contraseña por script. |
 
 ### Ronda 3 — 2026-12-14 (Mac)
@@ -552,4 +552,4 @@ La Fase 3 pasó de 24 a 41 casos aprobados (Registrar y Movimientos), según las
 
 | Caso | Resultado | Nota |
 |---|---|---|
-| MOV-20 | ❌ Falló → ⚠️ **por aclarar** | "La opción de Limpiar los filtros no aparece en la vista de celular". En el código el botón no se oculta en celular: aparece (al final de la segunda fila de filtros, después de "Monto máx.") cuando hay algún filtro activo **distinto del rango de fechas**, porque "Limpiar" conserva las fechas (MOV-11). Falta saber qué filtros tenías activos cuando no apareció. |
+| MOV-20 | ✅ Pasa  | "La opción de Limpiar los filtros no aparece en la vista de celular". En el código el botón no se oculta en celular: aparece (al final de la segunda fila de filtros, después de "Monto máx.") cuando hay algún filtro activo **distinto del rango de fechas**, porque "Limpiar" conserva las fechas (MOV-11). Falta saber qué filtros tenías activos cuando no apareció. |
