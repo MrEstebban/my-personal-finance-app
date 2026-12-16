@@ -12,21 +12,51 @@ import type { TransactionData } from "./schemas";
  * los recurrentes, para que las reglas sean las mismas en todos los canales.
  */
 
-/** Valida y devuelve el monto que llega al destino (solo transferencias entre monedas distintas). */
-async function validate(tx: Tx, userId: string, input: TransactionData): Promise<{ counterpartAmount: number | null }> {
+type Validated = { counterpartAmount: number | null; cardId: string | null };
+
+/**
+ * Tarjeta del movimiento: la elegida (debe ser propia, activa y de esa cuenta) o, si la cuenta es la de una tarjeta
+ * de crédito, esa tarjeta. Así una compra registrada directo sobre la cuenta de la tarjeta (bot, recurrentes) también
+ * queda marcada.
+ */
+async function resolveCard(
+  tx: Tx,
+  userId: string,
+  account: { id: string; type: string },
+  cardId: string | null,
+): Promise<string | null> {
+  if (cardId) {
+    const card = await tx.card.findFirst({ where: { id: cardId, userId } });
+    if (!card) throw new UserError("La tarjeta no existe", "cardId");
+    if (card.archived) throw new UserError("La tarjeta está archivada", "cardId");
+    if (card.accountId !== account.id) throw new UserError("La tarjeta no corresponde a esa cuenta", "cardId");
+    return card.id;
+  }
+  if (account.type !== "CREDIT_CARD") return null;
+  const card = await tx.card.findFirst({ where: { userId, accountId: account.id, kind: "CREDIT" } });
+  return card?.id ?? null;
+}
+
+/**
+ * Valida y devuelve el monto que llega al destino (solo transferencias entre monedas distintas) y la tarjeta usada.
+ * En una transferencia, la tarjeta es la de origen (avance); el pago a una tarjeta lo marca `syncCardPayment`.
+ */
+async function validate(tx: Tx, userId: string, input: TransactionData): Promise<Validated> {
   const account = await assertOwnedAccount(tx, userId, input.accountId);
   if (input.type === "TRANSFER") {
+    const cardId = await resolveCard(tx, userId, account, null);
     if (input.counterpartAccountId === input.accountId) {
       throw new UserError("La cuenta origen y destino deben ser distintas");
     }
     const destination = await assertOwnedAccount(tx, userId, input.counterpartAccountId);
     // Sin este monto, el destino recibiría el mismo número en otra moneda (400.000 COP → US$ 400.000).
-    if (destination.currency === account.currency) return { counterpartAmount: null };
+    if (destination.currency === account.currency) return { counterpartAmount: null, cardId };
     if (!input.counterpartAmount) {
       throw new UserError(`Escribe cuánto llega a la cuenta destino en ${destination.currency}`, "counterpartAmount");
     }
-    return { counterpartAmount: input.counterpartAmount };
+    return { counterpartAmount: input.counterpartAmount, cardId };
   }
+  const cardId = await resolveCard(tx, userId, account, input.cardId);
   if (input.categoryId) {
     const category = await tx.category.findFirst({
       where: { id: input.categoryId, userId },
@@ -36,11 +66,12 @@ async function validate(tx: Tx, userId: string, input: TransactionData): Promise
       throw new UserError(input.type === "INCOME" ? "Elige una categoría de ingreso" : "Elige una categoría de gasto");
     }
   }
-  return { counterpartAmount: null };
+  return { counterpartAmount: null, cardId };
 }
 
-function toData(input: TransactionData, counterpartAmount: number | null) {
+function toData(input: TransactionData, { counterpartAmount, cardId }: Validated) {
   return {
+    cardId,
     type: input.type,
     date: toDbDate(input.date),
     amount: input.amount,
@@ -58,10 +89,10 @@ export async function createTransaction(
   meta: { source?: TransactionSource; recurringRuleId?: string } = {},
 ) {
   return db.$transaction(async (tx) => {
-    const { counterpartAmount } = await validate(tx, userId, input);
+    const validated = await validate(tx, userId, input);
     const created = await tx.transaction.create({
       data: {
-        ...toData(input, counterpartAmount),
+        ...toData(input, validated),
         userId,
         source: meta.source ?? "WEB",
         recurringRuleId: meta.recurringRuleId,
@@ -80,10 +111,10 @@ export async function updateTransaction(userId: string, id: string, input: Trans
     if (!["INCOME", "EXPENSE", "TRANSFER"].includes(existing.type)) {
       throw new UserError("Este movimiento se edita desde su sección (cajitas, CDTs, fondos o inversiones)");
     }
-    const { counterpartAmount } = await validate(tx, userId, input);
+    const validated = await validate(tx, userId, input);
     await tx.transaction.update({
       where: { id },
-      data: toData(input, counterpartAmount),
+      data: toData(input, validated),
     });
     await syncCardPayment(tx, userId, id);
   });

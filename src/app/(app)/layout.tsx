@@ -2,6 +2,7 @@ import { AppSidebar } from "@/components/layout/app-sidebar";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { requireUser } from "@/modules/auth/session";
 import { listAccountOptions } from "@/modules/accounts/queries";
+import { listCardOptions } from "@/modules/cards/queries";
 import { listCategoryOptions } from "@/modules/categories/service";
 import { QuickAdd } from "@/modules/transactions/components/quick-add";
 
@@ -11,7 +12,11 @@ import { QuickAdd } from "@/modules/transactions/components/quick-add";
  */
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
-  const [accounts, categories] = await Promise.all([listAccountOptions(user.id), listCategoryOptions(user.id)]);
+  const [accounts, cards, categories] = await Promise.all([
+    listAccountOptions(user.id),
+    listCardOptions(user.id),
+    listCategoryOptions(user.id),
+  ]);
 
   return (
     <div className="flex min-h-dvh">
@@ -28,7 +33,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b bg-background px-4 py-3 lg:px-8">
           <p className="font-semibold lg:hidden">Mis Finanzas</p>
           <div className="ml-auto">
-            <QuickAdd accounts={accounts} categories={categories} defaultAccountId={user.defaultAccountId} />
+            <QuickAdd
+              accounts={accounts}
+              cards={cards}
+              categories={categories}
+              defaultAccountId={user.defaultAccountId}
+            />
           </div>
         </header>
         <main

@@ -154,3 +154,12 @@ export const payCardInput = z
     message: "Escribe cuánto vas a abonar",
   });
 export type PayCardInput = z.input<typeof payCardInput>;
+
+/** "El banco dice que debo X": ajusta la cuenta de la tarjeta por la diferencia (como cuadrar el saldo de una cuenta). */
+export const adjustCardDebtInput = z.object({
+  cardId: z.string(),
+  debt: money.min(0, "La deuda no puede ser negativa"),
+  date: isoDate,
+  note: optionalText(300),
+});
+export type AdjustCardDebtInput = z.input<typeof adjustCardDebtInput>;

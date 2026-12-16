@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { requireUser } from "@/modules/auth/session";
 import { listAccountOptions } from "@/modules/accounts/queries";
+import { listCardOptions } from "@/modules/cards/queries";
 import { listCategoryOptions } from "@/modules/categories/service";
 import { listInstitutions } from "@/modules/institutions/service";
 import { listTransactions } from "@/modules/transactions/queries";
@@ -23,9 +24,11 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/mov
   const flat = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]));
   const filters = transactionFiltersSchema.parse(flat);
 
-  const [result, accounts, categories, institutions] = await Promise.all([
+  const [result, accounts, cards, categories, institutions] = await Promise.all([
     listTransactions(user.id, filters),
     listAccountOptions(user.id),
+    // Con las archivadas, para poder filtrar su historia.
+    listCardOptions(user.id, { includeArchived: true }),
     listCategoryOptions(user.id),
     listInstitutions(user.id),
   ]);
@@ -47,6 +50,7 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/mov
         <CardContent>
           <TransactionFilters
             accounts={accounts}
+            cards={cards}
             categories={categories}
             institutions={institutions.map((i) => ({ id: i.id, name: i.name, color: i.color }))}
           />
@@ -79,7 +83,12 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/mov
       <Card>
         <CardContent>
           {result.rows.length ? (
-            <TransactionsTable rows={result.rows} accounts={accounts} categories={categories} />
+            <TransactionsTable
+              rows={result.rows}
+              accounts={accounts}
+              cards={cards.filter((c) => !c.archived)}
+              categories={categories}
+            />
           ) : (
             <EmptyState
               icon={ArrowLeftRight}

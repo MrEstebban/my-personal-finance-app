@@ -412,7 +412,7 @@ Funciones que otros módulos (sobre todo Resumen/Tableros) deben consumir. **Man
 |---|---|---|
 | accounts | `listAccounts(userId, {types?, includeArchived?, asOf?})`, `ledgerDeltas(userId, asOf)`, `monthlyLedgerDeltas(userId)`, `listAccountOptions(userId)`, `getAccount` | ✅ |
 | accounts/service | `assertOwnedAccount(client, userId, accountId, allowedTypes?)`, `assertOwnedInstitution` | ✅ |
-| transactions | `createTransaction(userId, input, {source?, recurringRuleId?})`, `updateTransaction`, `deleteTransaction`, `listTransactions(userId, filters)`, `exportTransactions`, `listRecentTransactions`, `listAccountTransactions`, `getTransaction` | ✅ |
+| transactions | `createTransaction(userId, input, {source?, recurringRuleId?})` (ingreso/gasto con `cardId` opcional, validado o deducido de la cuenta de una tarjeta de crédito), `updateTransaction`, `deleteTransaction`, `listTransactions(userId, filters)`, `exportTransactions`, `listRecentTransactions`, `listAccountTransactions`, `getTransaction` | ✅ |
 | categories | `listCategories`, `listCategoryOptions` | ✅ |
 | institutions | `listInstitutions` | ✅ |
 | pockets | `getPocketsOverview(userId)` → `{ pockets[{id,name,institution,balance,estimatedBalance,accruedYield,rateEa,goalAmount,goalDate,progressPct}], totalBalance, totalEstimated }`, `listPockets`, `getPocketDetail` | ✅ |
@@ -423,7 +423,7 @@ Funciones que otros módulos (sobre todo Resumen/Tableros) deben consumir. **Man
 | telegram | `listTelegramLinks`, `isTelegramBotConfigured`, `getTelegramBotUsername`, `sendCdtReminders`, `handleWebhookUpdate` | ✅ |
 | dashboard | `getMonthlyCashflow(userId, {end?, count?})` → `{months[{month,income,expense,net,savingsRate}], missingRate}`; `getMonthSummary(userId, month?)` → `{current, previous, missingRate}`; `getExpensesByCategory(userId, month?)` → `{items[{categoryId,name,color,icon,total,pct}], total, missingRate}`; `getNetWorth(userId)` → `{total, assets, byType[], byInstitution[], missingRate, usdRate, cdtAccruedInterest}`; `getNetWorthHistory(userId, {end?, count?})` → `{points[{month,date,total,byType,missingRate}], missingRate}` | ✅ |
 | recurring | `nextOccurrence`, `dueOccurrences`, `upcomingDates`, `planRun` (dominio); `listRecurringRules(userId)`, `runDueRecurring({userId?, today?})` → `{rules, created, skipped, paused, finished, errors}` | ✅ |
-| cards | `listCards(userId, {includeArchived?})`, `getCardDetail(userId, cardId)`; `getCardsOverview(userId)` → `{cards[{id,name,last4,network,institution,debt,creditLimit,available,usedPct,currentPeriod,pendingStatement}], totalDebt, totalLimit, nextPayment{cardId,name,dueDate,amount,status}, overdueCount}`; `closeStatement(userId, cardId, closingDate)` (idempotente, para el cron), `payCard(userId, input, {source?})`, `syncCardPayment(tx, userId, transactionId)` (lo llama `transactions/service`) | ✅ (18.4) |
+| cards | `listCards(userId, {includeArchived?})`, `getCardDetail(userId, cardId)`; `getCardsOverview(userId)` → `{cards[{id,name,last4,network,institution,debt,creditLimit,available,usedPct,currentPeriod,pendingStatement}], totalDebt, totalLimit, nextPayment{cardId,name,dueDate,amount,status}, overdueCount}`; `closeStatement(userId, cardId, closingDate)` (idempotente, para el cron), `payCard(userId, input, {source?})`, `syncCardPayment(tx, userId, transactionId)` (lo llama `transactions/service`); `listCardOptions(userId, {includeArchived?})` (selectores), `adjustCardDebt` | ✅ (18.4, 18.6) |
 
 ---
 
@@ -1324,7 +1324,7 @@ el cron y el bot de Telegram.
 | 18.3 | **Servicio de tarjetas y ciclos**: crear tarjeta (crédito: crea su cuenta `CREDIT_CARD`, el ciclo inicial y la deuda inicial opcional como saldo de apertura; débito: valida que la cuenta sea banco o billetera), editar, archivar y borrar (solo sin movimientos); **cambiar fechas de corte** con "aplica desde" (recalcula solo el extracto abierto); cargos del banco (intereses y cuota de manejo como `FEE`) y devoluciones. Queries `listCards`, `getCardDetail`. `schemas.ts` + `actions.ts` con `authedAction`. Pruebas de integración (`cards/cards.int.test.ts`) | ✅ |
 | 18.4 | **Extractos y pagos**: `closeStatement` (crea o actualiza el extracto de un periodo con el saldo al corte; idempotente), registrar los datos del extracto del banco (saldo y pago mínimo), **`payCard`** (*Pago mínimo*, *Pago total* del extracto, *Pago total* de la deuda o *Abono*, desde una cuenta y en una fecha → `TRANSFER` + `CardPayment` en una sola transacción de BD), deshacer un pago; una transferencia normal hacia la tarjeta hecha desde Movimientos se toma como abono al extracto abierto. Contrato `getCardsOverview(userId)` para Resumen. Pruebas de integración: compra → corte → mínimo → abono → total; cambio de fecha de corte; tarjeta de débito sin pasivo; nada a medias si algo falla | ✅ |
 | 18.5 | **Pantalla Tarjetas** (`/tarjetas`, en `NAV_ITEMS` después de Cuentas): tarjetas de crédito con deuda, cupo disponible (barra), próximo corte, fecha límite, pago mínimo y estado (texto + ícono, no solo color); tarjetas de débito con su cuenta y el gasto del mes. Diálogos: *Nueva tarjeta*, *Editar*, *Fechas de corte* (con "aplica desde" y el historial), *Registrar extracto*, **Pagar tarjeta** (opciones *Pago mínimo* / *Pago total* / *Abono* con montos prellenados, cuenta de origen y fecha), *Cargo del banco*. Detalle `/tarjetas/[id]`: extractos con su estado, movimientos del periodo y gráfica de la deuda por mes con "Ver como tabla" | ✅ |
-| 18.6 | **Integración con lo existente**: formulario *Registrar* con "Pagar con" (cuenta o tarjeta: la de débito usa su cuenta y guarda `cardId`; la de crédito usa su cuenta `CREDIT_CARD`); Movimientos (filtro "Tarjeta", insignia en la fila, columna "Tarjeta" en el CSV); Cuentas (las tarjetas de crédito como deudas, enlazadas a su pantalla); Recurrentes (suscripciones cargadas a una tarjeta de crédito); validaciones del servicio de movimientos para el tipo nuevo; cuadrar saldo de una tarjeta | ⬜ |
+| 18.6 | **Integración con lo existente**: formulario *Registrar* con "Pagar con" (cuenta o tarjeta: la de débito usa su cuenta y guarda `cardId`; la de crédito usa su cuenta `CREDIT_CARD`); Movimientos (filtro "Tarjeta", insignia en la fila, columna "Tarjeta" en el CSV); Cuentas (las tarjetas de crédito como deudas, enlazadas a su pantalla); Recurrentes (suscripciones cargadas a una tarjeta de crédito); validaciones del servicio de movimientos para el tipo nuevo; cuadrar saldo de una tarjeta | ✅ |
 | 18.7 | **Resumen y Tableros**: widget "Tarjetas" en Resumen (deuda total, próximo pago y mínimo, alertas de vencidas); patrimonio con la deuda de tarjetas como pasivo (comprobar total, distribución por tipo y por entidad, e historial); flujo de caja sin doble conteo (verificado con una prueba); Tableros: gasto por tarjeta y mes, intereses y cuotas de manejo pagados, evolución de la deuda; tablas alternativas en cada gráfica nueva | ⬜ |
 | 18.8 | **Telegram**: `@tarjeta` por nombre, últimos 4 dígitos (`@4321`) o franquicia (`@visa`) en la coincidencia difusa (la de débito registra en su cuenta con `cardId`; `CREDIT_CARD` entra en las cuentas del chat); comando `/tarjetas` (deuda, cupo, corte, fecha límite, mínimo y estado); **pagar desde el chat** (`pago tarjeta visa minimo` / `total` / `200k` + `@cuenta de origen`) siempre como borrador con botones de confirmación, y "↩️ Deshacer"; tarjetas en el contexto de la IA; `BOT_COMMANDS`, `HELP_TEXT` y pruebas del parser y los mensajes | ⬜ |
 | 18.9 | **Cron y recordatorios**: en `runDailyJobs`, cerrar los extractos cuyo corte ya pasó (idempotente y recupera cortes perdidos); recordatorio por Telegram N días antes de la fecha límite (por defecto 3, configurable en Preferencias) y el mismo día, y aviso de pago vencido o mínimo no cubierto; marcado por extracto antes de enviar (como `lastCdtReminderOn`) para no duplicar; pruebas | ⬜ |
@@ -1456,6 +1456,32 @@ una columna opcional; no toca datos existentes):
   mínimo, cambiar fechas de corte, cargo del banco, editar, archivar/restaurar y el detalle de débito. No revisé con
   capturas el celular ni el modo oscuro.
 - Verificación: `npm run check` (316 unitarias, build), `npm run test:integration` (55) y `npm run test:e2e`.
+
+**Resultado de 18.6 (2026-12-16).** Las tarjetas entran en el resto de la app:
+- **Movimientos (servicio)**: ingresos y gastos aceptan `cardId`; la tarjeta debe ser propia, activa y de esa cuenta
+  (débito: su cuenta; crédito: su cuenta `CREDIT_CARD`). Si no se elige y la cuenta es la de una tarjeta de crédito, la
+  tarjeta se deduce (así quedan marcados lo del bot y los recurrentes); en una transferencia desde la tarjeta (avance)
+  queda la de origen y el pago lo sigue marcando `syncCardPayment`. Editar puede cambiar o quitar la tarjeta.
+- **Registrar**: en un gasto, "Cuenta" pasa a **"Pagar con"** (`PaymentMethodSelect`): tarjetas de crédito, de débito
+  (con su cuenta) y cuentas; las cuentas de tarjetas de crédito no se repiten como cuentas. Ingresos y transferencias
+  siguen con el selector de cuentas (incluye las de tarjetas, para devoluciones y avances).
+- **Movimientos (pantalla)**: filtro "Tarjeta" (crédito/débito, también archivadas), insignia "•••• 4321" (o el nombre)
+  en la fila y columna "Tarjeta" en el CSV.
+- **Cuentas**: sección "Tarjetas de crédito (deudas)" con lo que se debe (o el saldo a favor), enlazada a cada tarjeta, y
+  el total de deuda en el encabezado; no se suma al disponible.
+- **Recurrentes**: un gasto recurrente se puede cargar a una tarjeta de crédito (suscripciones) y cada movimiento creado
+  lleva la tarjeta; un ingreso recurrente a una tarjeta de crédito no se permite (ni se ofrece en el formulario).
+- **Cuadrar deuda** (menú de la tarjeta): "el banco dice que debo X" → `adjustCardDebt` crea el `ADJUSTMENT` por la
+  diferencia en la cuenta de la tarjeta (reutiliza `adjustBalance`); el diálogo recomienda "Cargo del banco" si la
+  diferencia son intereses o cuota de manejo.
+- El bot pasa `cardId: null` (la tarjeta se deduce de la cuenta); `@tarjeta` llega en 18.8. El patrimonio y los
+  tableros con tarjetas se revisan en 18.7.
+- `cards/cards-ledger.int.test.ts`: **7 pruebas**. Detectan errores: sin deducir la tarjeta o sin validar su cuenta
+  fallan 4 (se restauró). Se actualizaron la prueba unitaria de filtros (campo `cards`) y la E2E (el campo se llama
+  "Pagar con").
+- Probado en el navegador con un usuario temporal (ya borrado): "Pagar con", insignia, filtro y edición en Movimientos,
+  la sección de Cuentas, cuadrar deuda y el formulario de recurrentes.
+- Verificación: `npm run check` (316 unitarias, build), `npm run test:integration` (62) y `npm run test:e2e`.
 
 *Aceptación de la fase:* se puede crear una tarjeta de crédito y una de débito, registrar compras con cada una (web y
 Telegram), cambiar las fechas de corte, ver el extracto del periodo y pagar con mínimo, total o abono; la deuda aparece

@@ -11,8 +11,9 @@ const base = {
 
 /** Movimientos que se registran manualmente (web y Telegram). */
 export const transactionInput = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("INCOME"), categoryId: optionalId, ...base }),
-  z.object({ type: z.literal("EXPENSE"), categoryId: optionalId, ...base }),
+  z.object({ type: z.literal("INCOME"), categoryId: optionalId, cardId: optionalId, ...base }),
+  /** `cardId`: la tarjeta con la que se pagó (débito: su cuenta; crédito: la cuenta de la tarjeta). */
+  z.object({ type: z.literal("EXPENSE"), categoryId: optionalId, cardId: optionalId, ...base }),
   z.object({
     type: z.literal("TRANSFER"),
     ...base,
@@ -45,6 +46,7 @@ export const transactionFiltersSchema = z.object({
   types: csv.transform((list) => list.filter((t): t is TransactionType => TRANSACTION_TYPES.has(t))),
   accounts: csv,
   categories: csv,
+  cards: csv,
   institution: z.string().max(50).optional().catch(undefined),
   source: z.enum(["WEB", "TELEGRAM", "SYSTEM"]).optional().catch(undefined),
   min: z.coerce.number().positive().optional().catch(undefined),

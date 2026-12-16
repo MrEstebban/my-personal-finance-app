@@ -21,6 +21,8 @@ export type TransactionRow = {
   account: { id: string; name: string; currency: "COP" | "USD"; institution: string | null };
   counterpartAccount: { id: string; name: string; currency: "COP" | "USD" } | null;
   category: { id: string; name: string; color: string | null } | null;
+  /** Tarjeta con la que se hizo (compras, pagos y cargos de tarjetas). */
+  card: { id: string; name: string; kind: "CREDIT" | "DEBIT"; last4: string | null } | null;
   isTrade: boolean;
 };
 
@@ -34,6 +36,7 @@ export function buildTransactionWhere(userId: string, f: Partial<TransactionFilt
     and.push({ OR: [{ accountId: { in: f.accounts } }, { counterpartAccountId: { in: f.accounts } }] });
   }
   if (f.categories?.length) and.push({ categoryId: { in: f.categories } });
+  if (f.cards?.length) and.push({ cardId: { in: f.cards } });
   if (f.institution) {
     and.push({
       OR: [{ account: { institutionId: f.institution } }, { counterpartAccount: { institutionId: f.institution } }],
@@ -65,6 +68,7 @@ const rowSelect = {
   account: { select: { id: true, name: true, currency: true, institution: { select: { name: true } } } },
   counterpartAccount: { select: { id: true, name: true, currency: true } },
   category: { select: { id: true, name: true, color: true } },
+  card: { select: { id: true, name: true, kind: true, last4: true } },
   trade: { select: { id: true } },
 } satisfies Prisma.TransactionSelect;
 
@@ -87,6 +91,7 @@ function toRow(t: RawRow): TransactionRow {
     },
     counterpartAccount: t.counterpartAccount,
     category: t.category,
+    card: t.card,
     isTrade: Boolean(t.trade),
   };
 }
@@ -180,6 +185,7 @@ export async function getTransaction(userId: string, id: string) {
     counterpartAccountId: t.counterpartAccountId,
     counterpartAmount: t.counterpartAmount === null ? null : toNumber(t.counterpartAmount),
     categoryId: t.categoryId,
+    cardId: t.cardId,
     note: t.note,
   };
 }

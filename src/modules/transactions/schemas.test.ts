@@ -42,6 +42,7 @@ describe("transactionFiltersSchema", () => {
       types: ["EXPENSE"],
       accounts: [],
       categories: [],
+      cards: [],
       institution: undefined,
       source: undefined,
       min: undefined,

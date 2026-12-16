@@ -11,12 +11,15 @@ import type { recurringRuleInput, updateRecurringRuleInput } from "./schemas";
 
 type RuleData = z.output<typeof recurringRuleInput>;
 
-/** Cuentas donde puede caer un ingreso o gasto recurrente. */
-const RULE_ACCOUNT_TYPES = [...BASIC_ACCOUNT_TYPES, "POCKET" as const];
+/** Cuentas donde puede caer un ingreso o gasto recurrente (a una tarjeta de crédito, solo gastos: suscripciones). */
+const RULE_ACCOUNT_TYPES = [...BASIC_ACCOUNT_TYPES, "POCKET" as const, "CREDIT_CARD" as const];
 
 async function validateRule(userId: string, input: RuleData) {
   const account = await assertOwnedAccount(db, userId, input.accountId, RULE_ACCOUNT_TYPES);
   if (account.archived) throw new UserError("La cuenta está archivada", "accountId");
+  if (account.type === "CREDIT_CARD" && input.type !== "EXPENSE") {
+    throw new UserError("A una tarjeta de crédito solo se cargan gastos recurrentes", "accountId");
+  }
   if (input.categoryId) {
     const category = await db.category.findFirst({
       where: { id: input.categoryId, userId },
@@ -148,7 +151,11 @@ export async function runDueRecurring({
       nextDate: { lte: toDbDate(today) },
       ...(userId ? { userId } : {}),
     },
-    include: { account: { select: { archived: true } } },
+    include: {
+      account: {
+        select: { archived: true, type: true, cards: { where: { kind: "CREDIT" }, select: { id: true } } },
+      },
+    },
   });
   const result: RecurringRunResult = {
     rules: rules.length,
@@ -192,6 +199,8 @@ export async function runDueRecurring({
           data: { nextDate: toDbDate(plan.nextDate), active: !plan.finished },
         });
         if (!claimed.count) return 0;
+        // Una suscripción cargada a una tarjeta de crédito queda marcada con la tarjeta.
+        const cardId = rule.account.type === "CREDIT_CARD" ? (rule.account.cards[0]?.id ?? null) : null;
         for (const date of plan.create) {
           await tx.transaction.create({
             data: {
@@ -204,6 +213,7 @@ export async function runDueRecurring({
               note: rule.name,
               source: "SYSTEM",
               recurringRuleId: rule.id,
+              cardId,
             },
           });
         }

@@ -329,3 +329,26 @@ export async function getCardsOverview(userId: string): Promise<CardsOverview> {
     overdueCount: cards.filter((c) => c.pendingStatement?.state.status === "OVERDUE").length,
   };
 }
+
+export type CardOption = {
+  id: string;
+  name: string;
+  kind: CardKind;
+  network: CardNetwork;
+  last4: string | null;
+  /** Crédito: su cuenta `CREDIT_CARD`. Débito: la cuenta que debita. */
+  accountId: string;
+  archived: boolean;
+};
+
+/** Tarjetas para selectores ("Pagar con", filtro de Movimientos). Las archivadas solo si se piden. */
+export async function listCardOptions(
+  userId: string,
+  options: { includeArchived?: boolean } = {},
+): Promise<CardOption[]> {
+  return db.card.findMany({
+    where: { userId, ...(options.includeArchived ? {} : { archived: false }) },
+    select: { id: true, name: true, kind: true, network: true, last4: true, accountId: true, archived: true },
+    orderBy: [{ archived: "asc" }, { kind: "asc" }, { name: "asc" }],
+  });
+}

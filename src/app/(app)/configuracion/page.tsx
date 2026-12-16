@@ -50,9 +50,11 @@ export default async function SettingsPage({ searchParams }: PageProps<"/configu
     listTelegramLinks(user.id),
     getTelegramBotUsername(),
   ]);
-  // Los recurrentes caen en bancos, billeteras, efectivo o cajitas (activas: listAccountOptions ya excluye archivadas).
+  // Los recurrentes caen en bancos, billeteras, efectivo, cajitas o tarjetas de crédito (estas, solo gastos;
+  // activas: listAccountOptions ya excluye archivadas).
   const recurringAccounts = accounts.filter(
-    (a) => (BASIC_ACCOUNT_TYPES as readonly string[]).includes(a.type) || a.type === "POCKET",
+    (a) =>
+      (BASIC_ACCOUNT_TYPES as readonly string[]).includes(a.type) || a.type === "POCKET" || a.type === "CREDIT_CARD",
   );
   const activeCategories = categories.filter((c) => !c.archived);
   const basicAccounts = accounts.filter((a) => (BASIC_ACCOUNT_TYPES as readonly string[]).includes(a.type));

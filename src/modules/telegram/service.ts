@@ -178,6 +178,8 @@ export async function recordFromText(
         amount: entry.amount,
         accountId: account.id,
         categoryId: category?.id ?? null,
+        // La tarjeta se deduce de la cuenta (las de crédito); "@tarjeta" llega en el paso 18.8.
+        cardId: null,
         note: entry.note,
       },
       { source: "TELEGRAM" },
@@ -264,7 +266,7 @@ export async function confirmDraft(userId: string, chatId: string, draftId: stri
 
   const payload = draftPayloadSchema.safeParse(draft.payload);
   if (!payload.success) return { kind: "expired" };
-  const created = await createTransaction(userId, payload.data, { source: "TELEGRAM" });
+  const created = await createTransaction(userId, { ...payload.data, cardId: null }, { source: "TELEGRAM" });
   const summary = await getTelegramTransactionSummary(userId, created.id);
   if (!summary) return { kind: "expired" };
   return { kind: "recorded", transactionId: created.id, summary };

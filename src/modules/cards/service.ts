@@ -3,11 +3,12 @@ import type { z } from "zod";
 import { db, type Tx } from "@/lib/db";
 import { UserError } from "@/lib/action-result";
 import { formatDate, fromDbDate, todayIso, toDbDate } from "@/lib/dates";
-import { assertOwnedAccount, assertOwnedInstitution } from "@/modules/accounts/service";
+import { adjustBalance, assertOwnedAccount, assertOwnedInstitution } from "@/modules/accounts/service";
 import { normalizeText } from "@/lib/text";
 import {
   CARD_CHARGE_LABELS,
   cycleColumns,
+  type adjustCardDebtInput,
   type cardChargeInput,
   type cardCycleInput,
   type createCardInput,
@@ -230,4 +231,20 @@ export async function recordCardCharge(userId: string, input: z.output<typeof ca
     });
     return { id: created.id };
   });
+}
+
+/**
+ * Cuadra la deuda con la que reporta el banco: un `ADJUSTMENT` en la cuenta de la tarjeta por la diferencia (la
+ * deuda es el saldo negativo). Para intereses o cuotas conocidos es mejor "Cargo del banco": quedan como gasto.
+ */
+export async function adjustCardDebt(userId: string, input: z.output<typeof adjustCardDebtInput>) {
+  const card = await assertCreditCard(db, userId, input.cardId);
+  const { diff } = await adjustBalance(userId, {
+    accountId: card.accountId,
+    realBalance: -input.debt,
+    date: input.date,
+    note: input.note ?? `Ajuste de deuda · ${card.name}`,
+  });
+  // diff > 0: la deuda bajó; diff < 0: subió.
+  return { debtChange: -diff };
 }

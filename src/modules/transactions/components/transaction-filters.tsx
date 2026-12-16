@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import type { AccountChoice, CategoryChoice } from "@/components/forms/entity-selects";
+import type { AccountChoice, CardChoice, CategoryChoice } from "@/components/forms/entity-selects";
 import type { InstitutionChoice } from "@/components/forms/institution-select";
 import { addDays, addMonths, monthKey, monthRange, todayIso } from "@/lib/dates";
 import { cn } from "@/lib/utils";
@@ -39,10 +39,12 @@ const PRESETS: Preset[] = [
  */
 export function TransactionFilters({
   accounts,
+  cards,
   categories,
   institutions,
 }: {
   accounts: AccountChoice[];
+  cards: CardChoice[];
   categories: CategoryChoice[];
   institutions: InstitutionChoice[];
 }) {
@@ -102,6 +104,7 @@ export function TransactionFilters({
   const types = list("types");
   const selectedAccounts = list("accounts");
   const selectedCategories = list("categories");
+  const selectedCards = list("cards");
   const hasFilters = [...params.keys()].some((k) => k !== "page" && k !== "from" && k !== "to");
 
   return (
@@ -183,6 +186,21 @@ export function TransactionFilters({
           ]}
           onToggle={(v) => toggle("categories", v)}
         />
+        {cards.length ? (
+          <MultiSelect
+            label="Tarjeta"
+            selected={selectedCards}
+            // Agrupadas por tipo (el encabezado de grupo aparece cuando cambia).
+            options={[...cards]
+              .sort((a, b) => a.kind.localeCompare(b.kind))
+              .map((c) => ({
+                value: c.id,
+                label: `${c.last4 ? `${c.name} •••• ${c.last4}` : c.name}${c.archived ? " (archivada)" : ""}`,
+                group: c.kind === "CREDIT" ? "Crédito" : "Débito",
+              }))}
+            onToggle={(v) => toggle("cards", v)}
+          />
+        ) : null}
         <Select
           value={params.get("institution") ?? ALL}
           onValueChange={(v) => update({ institution: v === ALL ? null : v })}

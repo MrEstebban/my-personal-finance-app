@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { authedAction } from "@/lib/action";
 import {
+  adjustCardDebtInput,
   cardChargeInput,
   cardCycleInput,
   createCardInput,
@@ -45,4 +46,8 @@ export const payCardAction = authedAction(payCardInput, (input, user) => stateme
 
 export const undoCardPaymentAction = authedAction(z.object({ transactionId: z.string() }), ({ transactionId }, user) =>
   statements.undoCardPayment(user.id, transactionId),
+);
+
+export const adjustCardDebtAction = authedAction(adjustCardDebtInput, (input, user) =>
+  service.adjustCardDebt(user.id, input),
 );

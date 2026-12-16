@@ -9,7 +9,9 @@ import { MoneyInput } from "@/components/forms/money-input";
 import {
   AccountSelect,
   CategorySelect,
+  PaymentMethodSelect,
   type AccountChoice,
+  type CardChoice,
   type CategoryChoice,
 } from "@/components/forms/entity-selects";
 import { useFormAction } from "@/hooks/use-form-action";
@@ -31,12 +33,15 @@ export type TransactionFormInitial = Partial<TransactionInput> & {
 /** Formulario de ingreso / gasto / transferencia (crear y editar). */
 export function TransactionForm({
   accounts,
+  cards = [],
   categories,
   defaultAccountId,
   initial,
   onDone,
 }: {
   accounts: AccountChoice[];
+  /** Tarjetas activas para "Pagar con" (solo gastos). */
+  cards?: CardChoice[];
   categories: CategoryChoice[];
   defaultAccountId?: string | null;
   initial?: TransactionFormInitial;
@@ -65,6 +70,7 @@ export function TransactionForm({
     date: string;
     accountId: string;
     categoryId: string | null;
+    cardId: string | null;
     counterpartAccountId: string;
     counterpartAmount: number | null;
     note: string | null;
@@ -87,6 +93,9 @@ export function TransactionForm({
             onClick={() => {
               set("type", t.value);
               set("categoryId", null);
+              // La tarjeta solo se elige en gastos; un gasto sobre la cuenta de una tarjeta de crédito es con esa tarjeta.
+              const creditCard = cards.find((c) => c.kind === "CREDIT" && c.accountId === v.accountId);
+              set("cardId", t.value === "EXPENSE" ? (creditCard?.id ?? null) : null);
             }}
             className={cn(
               "flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-sm font-medium transition-colors disabled:opacity-40",
@@ -110,15 +119,32 @@ export function TransactionForm({
         />
       </Field>
 
-      <Field label={v.type === "TRANSFER" ? "Desde" : "Cuenta"} htmlFor="tx-account" error={form.errors.accountId}>
-        <AccountSelect
-          id="tx-account"
-          accounts={accounts}
-          value={v.accountId}
-          onChange={(id) => set("accountId", id)}
-          invalid={Boolean(form.errors.accountId)}
-        />
-      </Field>
+      {v.type === "EXPENSE" ? (
+        <Field label="Pagar con" htmlFor="tx-account" error={form.errors.accountId ?? form.errors.cardId}>
+          <PaymentMethodSelect
+            id="tx-account"
+            accounts={accounts}
+            cards={cards}
+            accountId={v.accountId}
+            cardId={v.cardId}
+            onChange={({ accountId, cardId }) => {
+              set("accountId", accountId);
+              set("cardId", cardId);
+            }}
+            invalid={Boolean(form.errors.accountId ?? form.errors.cardId)}
+          />
+        </Field>
+      ) : (
+        <Field label={v.type === "TRANSFER" ? "Desde" : "Cuenta"} htmlFor="tx-account" error={form.errors.accountId}>
+          <AccountSelect
+            id="tx-account"
+            accounts={accounts}
+            value={v.accountId}
+            onChange={(id) => set("accountId", id)}
+            invalid={Boolean(form.errors.accountId)}
+          />
+        </Field>
+      )}
       <Field label="Fecha" htmlFor="tx-date" error={form.errors.date}>
         <Input id="tx-date" type="date" value={v.date ?? ""} onChange={(e) => set("date", e.target.value)} />
       </Field>

@@ -2,7 +2,17 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Archive, ArchiveRestore, CalendarClock, Eye, MoreHorizontal, Pencil, Receipt, Trash2 } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  CalendarClock,
+  Eye,
+  MoreHorizontal,
+  Pencil,
+  Receipt,
+  Scale,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,6 +27,7 @@ import type { AccountChoice } from "@/components/forms/entity-selects";
 import type { InstitutionChoice } from "@/components/forms/institution-select";
 import { deleteCardAction, setCardArchivedAction } from "../actions";
 import type { CardSummary } from "../queries";
+import { CardAdjustDialog } from "./card-adjust-dialog";
 import { CardChargeDialog } from "./card-charge-dialog";
 import { CardCycleDialog } from "./card-cycle-dialog";
 import { CardFormDialog } from "./card-form-dialog";
@@ -84,6 +95,14 @@ export function CardActions({
               trigger={
                 <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
                   <Receipt /> Cargo del banco
+                </DropdownMenuItem>
+              }
+            />
+            <CardAdjustDialog
+              card={{ id: card.id, name: card.name, debt: card.credit?.debt ?? 0 }}
+              trigger={
+                <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                  <Scale /> Cuadrar deuda
                 </DropdownMenuItem>
               }
             />

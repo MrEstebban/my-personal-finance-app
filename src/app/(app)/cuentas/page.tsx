@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Landmark, Plus } from "lucide-react";
+import Link from "next/link";
+import { ChevronRight, CreditCard, Landmark, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,19 +12,24 @@ import { listAccounts, type AccountSummary } from "@/modules/accounts/queries";
 import { AccountActions } from "@/modules/accounts/components/account-actions";
 import { AccountFormDialog } from "@/modules/accounts/components/account-form-dialog";
 import { listInstitutions } from "@/modules/institutions/service";
+import { listCards } from "@/modules/cards/queries";
 import { ACCOUNT_TYPE_LABELS, BASIC_ACCOUNT_TYPES } from "@/modules/transactions/domain/ledger";
 
 export const metadata: Metadata = { title: "Cuentas" };
 
 export default async function AccountsPage() {
   const user = await requireUser();
-  const [accounts, institutions] = await Promise.all([
+  const [accounts, institutions, cards] = await Promise.all([
     listAccounts(user.id, {
       types: [...BASIC_ACCOUNT_TYPES],
       includeArchived: true,
     }),
     listInstitutions(user.id),
+    listCards(user.id),
   ]);
+  // Las tarjetas de crédito son deudas: se muestran aparte y no se suman al disponible.
+  const creditCards = cards.filter((c) => c.credit);
+  const cardsDebt = creditCards.reduce((sum, c) => sum + c.credit!.debt, 0);
   const active = accounts.filter((a) => !a.archived);
   const archived = accounts.filter((a) => a.archived);
   const totalCop = active.filter((a) => a.currency === "COP").reduce((sum, a) => sum + a.balance, 0);
@@ -64,6 +70,12 @@ export default async function AccountsPage() {
         description={
           <>
             Saldo disponible en cuentas, billeteras y efectivo: <Amount value={totalCop} className="font-semibold" />
+            {creditCards.length ? (
+              <>
+                {" "}
+                · Debes <Amount value={cardsDebt} className="font-semibold" /> en tarjetas de crédito
+              </>
+            ) : null}
           </>
         }
         actions={newButton}
@@ -119,6 +131,49 @@ export default async function AccountsPage() {
           })}
         </div>
       )}
+
+      {creditCards.length ? (
+        <section className="mt-8">
+          <h2 className="mb-3 text-sm font-medium text-muted-foreground">Tarjetas de crédito (deudas)</h2>
+          <Card>
+            <CardContent className="divide-y">
+              {creditCards.map((card) => (
+                <Link
+                  key={card.id}
+                  href={`/tarjetas/${card.id}`}
+                  className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0 hover:text-primary"
+                >
+                  <span className="flex min-w-0 items-center gap-3">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-secondary text-secondary-foreground">
+                      <CreditCard className="size-4" aria-hidden />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{card.name}</span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {[card.institution?.name, card.last4 ? `•••• ${card.last4}` : null]
+                          .filter(Boolean)
+                          .join(" · ") || "Tarjeta de crédito"}
+                      </span>
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-2 text-right">
+                    <span>
+                      <span className="block text-xs text-muted-foreground">
+                        {card.credit!.creditInFavor > 0 ? "Saldo a favor" : "Debes"}
+                      </span>
+                      <Amount
+                        value={card.credit!.creditInFavor > 0 ? card.credit!.creditInFavor : card.credit!.debt}
+                        className="font-semibold"
+                      />
+                    </span>
+                    <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+                  </span>
+                </Link>
+              ))}
+            </CardContent>
+          </Card>
+        </section>
+      ) : null}
 
       {archived.length ? (
         <section className="mt-8">

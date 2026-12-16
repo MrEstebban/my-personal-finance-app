@@ -24,7 +24,7 @@ test("login → registrar gasto → aparece en Movimientos y Resumen", async ({ 
     const dialog = page.getByRole("dialog", { name: "Registrar movimiento" });
     await expect(dialog.getByRole("radio", { name: "Gasto" })).toHaveAttribute("aria-checked", "true");
     await dialog.getByLabel(/^Monto/).fill("25000");
-    await expect(dialog.getByLabel("Cuenta")).toContainText("Ahorros E2E"); // la predeterminada
+    await expect(dialog.getByLabel("Pagar con")).toContainText("Ahorros E2E"); // la predeterminada
     await dialog.getByLabel("Categoría").click();
     await page.getByRole("option", { name: "Restaurantes" }).click();
     await dialog.getByLabel("Nota (opcional)").fill(note);

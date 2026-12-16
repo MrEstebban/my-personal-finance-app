@@ -113,6 +113,8 @@ function RuleFields({
 }) {
   const type = v.type ?? "EXPENSE";
   const account = accounts.find((a) => a.id === v.accountId);
+  // A una tarjeta de crédito solo se cargan gastos (suscripciones).
+  const choices = type === "INCOME" ? accounts.filter((a) => a.type !== "CREDIT_CARD") : accounts;
   return (
     <>
       <ToggleGroup
@@ -125,6 +127,7 @@ function RuleFields({
           if (!t || t === type) return;
           set("type", t);
           set("categoryId", null);
+          if (t === "INCOME" && account?.type === "CREDIT_CARD") set("accountId", undefined);
         }}
       >
         <ToggleGroupItem value="EXPENSE" className="flex-1">
@@ -154,10 +157,14 @@ function RuleFields({
         </Field>
       </div>
 
-      <Field label="Cuenta" htmlFor="rec-account" error={errors.accountId}>
+      <Field
+        label={type === "EXPENSE" ? "Cuenta o tarjeta de crédito" : "Cuenta"}
+        htmlFor="rec-account"
+        error={errors.accountId}
+      >
         <AccountSelect
           id="rec-account"
-          accounts={accounts}
+          accounts={choices}
           value={v.accountId}
           invalid={Boolean(errors.accountId)}
           onChange={(id) => set("accountId", id)}

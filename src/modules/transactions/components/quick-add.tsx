@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import type { AccountChoice, CategoryChoice } from "@/components/forms/entity-selects";
+import type { AccountChoice, CardChoice, CategoryChoice } from "@/components/forms/entity-selects";
 import { TransactionForm } from "./transaction-form";
 
 /**
@@ -13,10 +13,12 @@ import { TransactionForm } from "./transaction-form";
  */
 export function QuickAdd({
   accounts,
+  cards,
   categories,
   defaultAccountId,
 }: {
   accounts: AccountChoice[];
+  cards: CardChoice[];
   categories: CategoryChoice[];
   defaultAccountId: string | null;
 }) {
@@ -44,6 +46,7 @@ export function QuickAdd({
           {accounts.length ? (
             <TransactionForm
               accounts={accounts}
+              cards={cards}
               categories={categories}
               defaultAccountId={defaultAccountId}
               onDone={() => setOpen(false)}

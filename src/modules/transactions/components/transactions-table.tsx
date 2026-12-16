@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, Bot, Pencil, Repeat, Trash2 } from "lucide-react";
+import { ArrowRight, Bot, CreditCard, Pencil, Repeat, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Amount } from "@/components/amount";
 import { ConfirmAction } from "@/components/confirm-action";
-import type { AccountChoice, CategoryChoice } from "@/components/forms/entity-selects";
+import type { AccountChoice, CardChoice, CategoryChoice } from "@/components/forms/entity-selects";
 import { formatDate } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { deleteTransactionAction } from "../actions";
@@ -37,6 +37,18 @@ function TypeBadge({ row }: { row: TransactionRow }) {
   );
 }
 
+/** Insignia de la tarjeta usada (una de débito no se ve en el nombre de la cuenta). */
+function CardBadge({ card }: { card: NonNullable<TransactionRow["card"]> }) {
+  const label = card.last4 ? `•••• ${card.last4}` : card.name;
+  return (
+    <Badge variant="outline" className="shrink-0 gap-1 px-1.5 font-normal" title={`Con la tarjeta ${card.name}`}>
+      <CreditCard aria-hidden />
+      <span className="sr-only">Tarjeta </span>
+      {label}
+    </Badge>
+  );
+}
+
 function AccountCell({ row }: { row: TransactionRow }) {
   return (
     <span className="flex min-w-0 items-center gap-1">
@@ -47,6 +59,7 @@ function AccountCell({ row }: { row: TransactionRow }) {
           <span className="truncate">{row.counterpartAccount.name}</span>
         </>
       ) : null}
+      {row.card ? <CardBadge card={row.card} /> : null}
     </span>
   );
 }
@@ -62,10 +75,12 @@ function SourceIcon({ row }: { row: TransactionRow }) {
 export function TransactionsTable({
   rows,
   accounts,
+  cards,
   categories,
 }: {
   rows: TransactionRow[];
   accounts: AccountChoice[];
+  cards: CardChoice[];
   categories: CategoryChoice[];
 }) {
   const [editing, setEditing] = useState<TransactionRow | null>(null);
@@ -190,6 +205,7 @@ export function TransactionsTable({
           {editing ? (
             <TransactionForm
               accounts={accounts}
+              cards={cards}
               categories={categories}
               initial={{
                 id: editing.id,
@@ -198,6 +214,7 @@ export function TransactionsTable({
                 date: editing.date,
                 accountId: editing.account.id,
                 categoryId: editing.category?.id ?? null,
+                cardId: editing.type === "EXPENSE" ? (editing.card?.id ?? null) : null,
                 counterpartAccountId: editing.counterpartAccount?.id,
                 counterpartAmount: editing.counterpartAmount,
                 note: editing.note,
