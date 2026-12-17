@@ -22,11 +22,22 @@ function createClient() {
   });
 }
 
-const globalForPrisma = globalThis as unknown as { prisma?: ReturnType<typeof createClient> };
+const globalForPrisma = globalThis as unknown as {
+  prisma?: ReturnType<typeof createClient>;
+  prismaClass?: typeof PrismaClient;
+};
 
-export const db = globalForPrisma.prisma ?? createClient();
+// Tras `prisma generate` (p. ej. después de una migración) el hot-reload trae una clase nueva: el cliente guardado no
+// conoce las tablas nuevas ("Cannot read properties of undefined (reading 'findMany')"), así que se reemplaza.
+const cached = globalForPrisma.prismaClass === PrismaClient ? globalForPrisma.prisma : undefined;
+if (globalForPrisma.prisma && !cached) void globalForPrisma.prisma.$disconnect();
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = db;
+export const db = cached ?? createClient();
+
+if (process.env.NODE_ENV !== "production") {
+  globalForPrisma.prisma = db;
+  globalForPrisma.prismaClass = PrismaClient;
+}
 
 export type Db = typeof db;
 /** Cliente dentro de una transacción interactiva (`db.$transaction(async (tx) => ...)`). */

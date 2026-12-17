@@ -364,7 +364,8 @@ La estructura de carpetas, las capas, los módulos y sus dependencias, el flujo 
 diagramas están en **[ARCHITECTURE.md](ARCHITECTURE.md)** (se mantiene allí para no tener dos versiones).
 
 **Receta para agregar un módulo/sección nueva:**
-1. Si necesita datos nuevos: cambia `prisma/schema.prisma` → `npm run db:migrate -- --name <cambio>` → `npx prisma generate`.
+1. Si necesita datos nuevos: cambia `prisma/schema.prisma` → `npm run db:migrate -- --name <cambio>` (ya corre
+   `prisma generate`).
 2. Lógica pura en `modules/x/domain/` con pruebas.
 3. `schemas.ts` → `service.ts`/`queries.ts` → `actions.ts` con `authedAction`.
 4. Componentes cliente con `useFormAction` + `Field`/`MoneyInput`/selects.

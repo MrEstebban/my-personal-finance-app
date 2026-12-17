@@ -224,7 +224,7 @@ sesión de más de 90 días. Responde un JSON con lo que hizo en cada tarea. Sin
 |---|---|
 | `npm run db:dev` | Levanta el Postgres local (déjalo abierto en otra terminal) |
 | `npm run dev` | App en <http://localhost:3000> |
-| `npm run db:deploy` | Aplica migraciones pendientes (tras un `git pull` que traiga migraciones nuevas) |
+| `npm run db:deploy` | Aplica migraciones pendientes (tras un `git pull` que traiga migraciones nuevas) y regenera el cliente de Prisma |
 | `npm run db:studio` | Prisma Studio: ver y editar la BD en el navegador |
 | `npm run user:create -- …` | Crear usuario / `--reset-password` / `--disable-2fa` |
 | `npm run typecheck` · `npm run lint` · `npm test` | Calidad (tipos, lint sin advertencias, pruebas unitarias) |
@@ -238,10 +238,14 @@ sesión de más de 90 días. Responde un JSON con lo que hizo en cada tarea. Sin
 | `curl -H "Authorization: Bearer $CRON_SECRET" localhost:3000/api/cron/daily` | Corre el cron diario a mano (sección 4.4) |
 | `npm run icons:favicon` | Regenera `src/app/favicon.ico` si cambia el ícono de la marca |
 
-Después de un `git pull`: `npm install` (si cambió `package.json`) → `npm run db:deploy` → `npm run dev`. Por ejemplo,
-la Fase 18 (tarjetas) trae dos migraciones, `20261215213507_cards` y `20261216202951_card_reminder_days`: sin
-`db:deploy` la app da errores de base de datos porque faltan las tablas y columnas nuevas. Las dos solo agregan (no
-tocan tus datos); el detalle está en [DATA_MODEL.md, sección 13](DATA_MODEL.md#13-migraciones).
+Después de un `git pull`: `npm install` (si cambió `package.json`) → `npm run db:deploy` → `npm run dev` (si ya estaba
+corriendo, reinícialo). Por ejemplo, la Fase 18 (tarjetas) trae tres migraciones, `20261215213507_cards`,
+`20261216202951_card_reminder_days` y `20261216214952_card_installments`: sin `db:deploy` la app da errores de base
+de datos porque faltan las tablas y columnas nuevas. Las tres solo agregan (no tocan tus datos); el detalle está en
+[DATA_MODEL.md, sección 13](DATA_MODEL.md#13-migraciones).
+
+`db:deploy` también corre `prisma generate`: desde Prisma 7, `migrate deploy` y `migrate dev` ya no regeneran el
+cliente (`src/generated/prisma`, que no se versiona), y con el cliente viejo las tablas nuevas no existen para la app.
 
 **CI (GitHub Actions).** Cada `git push` a `main` (y cada pull request) corre `.github/workflows/ci.yml` en GitHub:
 un trabajo con tipos, lint, formato, pruebas unitarias y build, y otro que levanta un Postgres vacío, aplica las migraciones y
@@ -257,6 +261,7 @@ que el primer trabajo.
 | Síntoma | Causa probable | Solución |
 |---|---|---|
 | `Cannot find module '@/generated/prisma/...'` | No se generó el cliente de Prisma | `npx prisma generate` |
+| `Cannot read properties of undefined (reading 'findMany')` (u otro método) en una tabla nueva, después de migrar | El cliente de Prisma es anterior a la migración (`prisma migrate deploy`/`dev` no lo regeneran) | `npx prisma generate` y reinicia `npm run dev` (`npm run db:deploy` ya lo hace) |
 | `npm install` falla en `prisma generate` con *self-signed certificate in certificate chain* | Una red (de empresa) que inspecciona HTTPS no deja descargar el motor de Prisma | Repite con `NODE_OPTIONS=--use-system-ca npm install` (usa los certificados del sistema), o instala desde otra red |
 | `Server has closed the connection` con la app, el bot y un script abiertos a la vez | La base local de `prisma dev` acepta 10 conexiones en total | Cada proceso usa máximo 5 (`DATABASE_POOL_MAX`); cierra lo que no uses o baja ese valor en `.env` |
 | `npm run test:e2e` falla con `EPERM … .next` | OneDrive bloquea archivos de `.next` (repo dentro de OneDrive) | Borra `.next` y repite, o mueve el repo fuera de OneDrive |

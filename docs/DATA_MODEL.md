@@ -1147,13 +1147,14 @@ datos existentes. Se aplican como las demás (ver el final de esta sección y [D
 
 1. Cambia `prisma/schema.prisma`. Todo lo del usuario debe colgar de `User` (directo o vía su cuenta) con
    `onDelete: Cascade`.
-2. `npm run db:migrate -- --name <cambio>` (= `prisma migrate dev`): genera `prisma/migrations/<fecha>_<cambio>/` y
-   la aplica a la base local.
-3. `npx prisma generate` para actualizar el cliente en `src/generated/prisma` (no se versiona).
+2. `npm run db:migrate -- --name <cambio>` (= `prisma migrate dev && prisma generate`): genera
+   `prisma/migrations/<fecha>_<cambio>/`, la aplica a la base local y actualiza el cliente en `src/generated/prisma`
+   (no se versiona; desde Prisma 7 `migrate dev` no lo regenera solo).
+3. Reinicia `npm run dev` si estaba corriendo.
 4. Revisa el SQL generado y versiona la carpeta junto con el cambio del esquema. No edites migraciones ya aplicadas.
 5. Actualiza este documento.
 
-En otras máquinas se aplican con `npm run db:deploy` (`prisma migrate deploy`); en Vercel, el script `vercel-build`
+En otras máquinas se aplican con `npm run db:deploy` (`prisma migrate deploy && prisma generate`); en Vercel, el script `vercel-build`
 las aplica en cada despliegue, y la CI las aplica sobre un Postgres vacío antes de las pruebas de integración y E2E.
 
 ---
