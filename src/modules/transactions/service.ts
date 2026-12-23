@@ -2,10 +2,11 @@ import "server-only";
 import type { TransactionSource } from "@/generated/prisma/enums";
 import { db, type Tx } from "@/lib/db";
 import { UserError } from "@/lib/action-result";
-import { toDbDate } from "@/lib/dates";
+import { fromDbDate, todayIso, toDbDate } from "@/lib/dates";
 import { assertOwnedAccount } from "@/modules/accounts/service";
 import { deleteInstallmentFeesOf, syncInstallmentPurchase } from "@/modules/cards/installments";
 import { syncCardPayment } from "@/modules/cards/statements";
+import { syncLoansAfterMovement } from "@/modules/loans/ledger";
 import type { TransactionData } from "./schemas";
 
 /**
@@ -101,6 +102,8 @@ export async function createTransaction(
     });
     // Una transferencia hacia una tarjeta de crédito es un abono a su extracto.
     await syncCardPayment(tx, userId, created.id);
+    // Un movimiento en un préstamo cambia su capital: se recalculan sus intereses desde esa fecha.
+    await syncLoansAfterMovement(tx, userId, [created.accountId, created.counterpartAccountId], input.date, todayIso());
     return { id: created.id };
   });
 }
@@ -113,32 +116,50 @@ export async function updateTransaction(userId: string, id: string, input: Trans
       throw new UserError("Este movimiento se edita desde su sección (cajitas, CDTs, fondos o inversiones)");
     }
     const validated = await validate(tx, userId, input);
-    await tx.transaction.update({
+    const updated = await tx.transaction.update({
       where: { id },
       data: toData(input, validated),
     });
     await syncCardPayment(tx, userId, id);
     // Una compra diferida a cuotas sigue a la compra (monto, fecha o tarjeta).
     await syncInstallmentPurchase(tx, id, existing);
+    const before = fromDbDate(existing.date);
+    await syncLoansAfterMovement(
+      tx,
+      userId,
+      [existing.accountId, existing.counterpartAccountId, updated.accountId, updated.counterpartAccountId],
+      before < input.date ? before : input.date,
+      todayIso(),
+    );
   });
 }
 
 export async function deleteTransaction(userId: string, id: string) {
   const existing = await db.transaction.findFirst({
     where: { id, userId },
-    select: { trade: { select: { id: true } }, installmentPlan: { select: { id: true } } },
+    select: {
+      date: true,
+      accountId: true,
+      counterpartAccountId: true,
+      trade: { select: { id: true } },
+      installmentPlan: { select: { id: true } },
+    },
   });
   if (!existing) throw new UserError("El movimiento no existe");
   // Una operación de inversión se borra desde Inversiones: allí se valida que ninguna venta
   // posterior quede vendiendo unidades que ya no se tienen.
   if (existing.trade)
     throw new UserError("Este movimiento es una operación de inversión. Elimínala desde Inversiones.");
-  if (existing.installmentPlan) {
-    await db.$transaction(async (tx) => {
-      await deleteInstallmentFeesOf(tx, id);
-      await tx.transaction.delete({ where: { id } });
-    });
-    return;
-  }
-  await db.transaction.delete({ where: { id } });
+  await db.$transaction(async (tx) => {
+    if (existing.installmentPlan) await deleteInstallmentFeesOf(tx, id);
+    await tx.transaction.delete({ where: { id } });
+    // Borrar un abono, un desembolso o un interés de un préstamo recalcula sus intereses (un interés borrado no vuelve).
+    await syncLoansAfterMovement(
+      tx,
+      userId,
+      [existing.accountId, existing.counterpartAccountId],
+      fromDbDate(existing.date),
+      todayIso(),
+    );
+  });
 }

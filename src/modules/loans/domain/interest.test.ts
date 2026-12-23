@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { amortize } from "@/lib/amortization";
-import { accrueInterest, firstInterestDate, interestDates, monthlyInterest } from "./interest";
+import { accrueInterest, firstInterestDate, interestDates, monthlyInterest, projectLoan } from "./interest";
 import type { LoanEvent, LoanTerms } from "./loan";
 
 const TERMS: LoanTerms = {
@@ -150,5 +150,27 @@ describe("accrueInterest: capital al inicio del periodo, sin intereses sobre int
     expect(amounts(accrueInterest({ ...terms, interestBase: "ORIGINAL" }, flatOnTime, "2027-01-05"))).toEqual([
       24_000, 24_000, 24_000,
     ]);
+  });
+});
+
+describe("projectLoan: el estado de hoy con los intereses causados", () => {
+  it("suma los intereses de cada periodo cerrado y cuenta los que falta registrar", () => {
+    const events = [lend("2026-10-05", 1_000_000), pay("2026-11-10", 420_000)];
+    const projection = projectLoan(TERMS, events, new Map([["2026-11-05", 20_000]]), "2026-12-23");
+    expect(amounts(projection.periods)).toEqual([20_000, 20_000]);
+    // 1.000.000 + 40.000 de intereses − 420.000 abonados.
+    expect(projection.state).toMatchObject({ owed: 620_000, principal: 600_000, pendingInterest: 20_000 });
+    expect(projection.unrecordedInterest).toBe(20_000);
+  });
+
+  it("sin interés no hay periodos con monto ni nada por registrar", () => {
+    const projection = projectLoan(
+      { ...TERMS, monthlyRatePct: 0 },
+      [lend("2026-10-05", 500_000)],
+      new Map(),
+      "2026-12-23",
+    );
+    expect(projection.state.owed).toBe(500_000);
+    expect(projection.unrecordedInterest).toBe(0);
   });
 });

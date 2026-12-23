@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   checkLoanPayment,
+  defaultInterestDay,
   loanState,
   loanStatus,
   sortLoanEvents,
@@ -25,40 +26,54 @@ const INSTALLMENTS: LoanTerms = { ...TERMS, repayment: "INSTALLMENTS", installme
 const lend = (date: string, amount: number): LoanEvent => ({ kind: "DISBURSEMENT", date, amount });
 const interest = (date: string, amount: number): LoanEvent => ({ kind: "INTEREST", date, amount });
 const pay = (date: string, amount: number, id?: string): LoanEvent => ({ kind: "PAYMENT", date, amount, id });
+const termsError = (t: LoanTerms) => validateLoanTerms(t)?.message ?? null;
 
 describe("validateLoanTerms", () => {
   it("acepta un préstamo cuando se pueda, con o sin interés, y uno en cuotas fijas", () => {
-    expect(validateLoanTerms(TERMS)).toBeNull();
-    expect(validateLoanTerms({ ...TERMS, monthlyRatePct: 0 })).toBeNull();
-    expect(validateLoanTerms(INSTALLMENTS)).toBeNull();
-    expect(validateLoanTerms({ ...TERMS, expectedPayoffDate: "2027-03-01" })).toBeNull();
+    expect(termsError(TERMS)).toBeNull();
+    expect(termsError({ ...TERMS, monthlyRatePct: 0 })).toBeNull();
+    expect(termsError(INSTALLMENTS)).toBeNull();
+    expect(termsError({ ...TERMS, expectedPayoffDate: "2027-03-01" })).toBeNull();
+  });
+
+  it("señala el campo del error para mostrarlo en el formulario", () => {
+    expect(validateLoanTerms({ ...TERMS, monthlyRatePct: -1 })?.field).toBe("monthlyRatePct");
+    expect(validateLoanTerms({ ...TERMS, interestDay: 0 })?.field).toBe("interestDay");
+    expect(validateLoanTerms({ ...INSTALLMENTS, installments: 0 })?.field).toBe("installments");
+    expect(validateLoanTerms({ ...INSTALLMENTS, firstDueDate: null })?.field).toBe("firstDueDate");
+    expect(validateLoanTerms({ ...TERMS, expectedPayoffDate: "2026-10-01" })?.field).toBe("expectedPayoffDate");
+  });
+
+  it("el día de pago por defecto es el del préstamo o, con cuotas fijas, el de la primera cuota", () => {
+    expect(defaultInterestDay(TERMS)).toBe(5);
+    expect(defaultInterestDay({ ...INSTALLMENTS, firstDueDate: "2026-11-30" })).toBe(30);
   });
 
   it("rechaza tasas negativas o absurdas (una E.A. escrita como mensual)", () => {
-    expect(validateLoanTerms({ ...TERMS, monthlyRatePct: -1 })).toBe("La tasa no puede ser negativa");
-    expect(validateLoanTerms({ ...TERMS, monthlyRatePct: 60 })).toMatch(/Revisa la tasa: es mensual/);
-    expect(validateLoanTerms({ ...TERMS, monthlyRatePct: Number.NaN })).toBe("La tasa no puede ser negativa");
+    expect(termsError({ ...TERMS, monthlyRatePct: -1 })).toBe("La tasa no puede ser negativa");
+    expect(termsError({ ...TERMS, monthlyRatePct: 60 })).toMatch(/Revisa la tasa: es mensual/);
+    expect(termsError({ ...TERMS, monthlyRatePct: Number.NaN })).toBe("La tasa no puede ser negativa");
   });
 
   it("el día de pago va de 1 a 31", () => {
     for (const interestDay of [0, 32, 2.5]) {
-      expect(validateLoanTerms({ ...TERMS, interestDay })).toBe("El día de pago debe estar entre 1 y 31");
+      expect(termsError({ ...TERMS, interestDay })).toBe("El día de pago debe estar entre 1 y 31");
     }
   });
 
   it("cuotas fijas: número de cuotas, primera cuota después del préstamo y en el día de pago", () => {
-    expect(validateLoanTerms({ ...INSTALLMENTS, installments: null })).toMatch(/número de cuotas/);
-    expect(validateLoanTerms({ ...INSTALLMENTS, installments: 0 })).toMatch(/número de cuotas/);
-    expect(validateLoanTerms({ ...INSTALLMENTS, installments: 121 })).toMatch(/entre 1 y 120/);
-    expect(validateLoanTerms({ ...INSTALLMENTS, firstDueDate: null })).toBe("Escribe la fecha de la primera cuota");
-    expect(validateLoanTerms({ ...INSTALLMENTS, firstDueDate: "2026-10-05" })).toMatch(/después de la fecha/);
-    expect(validateLoanTerms({ ...INSTALLMENTS, firstDueDate: "2026-11-10" })).toMatch(/día de pago del mes/);
+    expect(termsError({ ...INSTALLMENTS, installments: null })).toMatch(/número de cuotas/);
+    expect(termsError({ ...INSTALLMENTS, installments: 0 })).toMatch(/número de cuotas/);
+    expect(termsError({ ...INSTALLMENTS, installments: 121 })).toMatch(/entre 1 y 120/);
+    expect(termsError({ ...INSTALLMENTS, firstDueDate: null })).toBe("Escribe la fecha de la primera cuota");
+    expect(termsError({ ...INSTALLMENTS, firstDueDate: "2026-10-05" })).toMatch(/después de la fecha/);
+    expect(termsError({ ...INSTALLMENTS, firstDueDate: "2026-11-10" })).toMatch(/día de pago del mes/);
     // Día de pago 31: en noviembre la cuota cae el 30.
-    expect(validateLoanTerms({ ...INSTALLMENTS, interestDay: 31, firstDueDate: "2026-11-30" })).toBeNull();
+    expect(termsError({ ...INSTALLMENTS, interestDay: 31, firstDueDate: "2026-11-30" })).toBeNull();
   });
 
   it("la fecha esperada de pago debe ser después del préstamo", () => {
-    expect(validateLoanTerms({ ...TERMS, expectedPayoffDate: "2026-10-05" })).toMatch(/fecha esperada/);
+    expect(termsError({ ...TERMS, expectedPayoffDate: "2026-10-05" })).toMatch(/fecha esperada/);
   });
 });
 

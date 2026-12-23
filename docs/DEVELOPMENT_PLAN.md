@@ -1811,7 +1811,7 @@ todas como la recomendación):
 | 19.0 | **Decisiones y ADR**: confirmar con el usuario la tabla de arriba; `docs/adr/0017-prestamos-en-el-libro-contable.md` (contexto, decisión, alternativas: cuenta por préstamo vs. tabla aparte, intereses causados vs. calculados al vuelo, tipo de cuenta único vs. dos tipos); D-31 a D-34 en la sección 6; requisito 14 en la sección 3; índice de `docs/adr/README.md` | ✅ (ver detalle abajo) |
 | 19.1 | **Modelo de datos y migración**: `AccountType.LOAN_RECEIVABLE` y `LOAN_PAYABLE` (el segundo en `LIABILITY_TYPES`); enums `LoanInterestBase` (`OUTSTANDING`, `ORIGINAL`) y `LoanRepayment` (`FLEXIBLE`, `INSTALLMENTS`); tabla `LoanDetails` (accountId PK, counterparty, startDate, monthlyRate `Decimal(9,4)`, interestBase, interestDay 1–31, repayment, installments?, firstDueDate?, expectedPayoffDate?, settledAt?, writtenOffAt?, lastReminderOn?) y `LoanInterestCharge` (accountId, periodEnd, transactionId? `SetNull`, único `(accountId, periodEnd)`); `onDelete: Cascade` desde la cuenta. `ledger.ts`: etiquetas y rutas de los tipos nuevos (no entran en `BASIC_ACCOUNT_TYPES`). Verificación: `npm run db:migrate` (ya corre `prisma generate`), `prisma validate`, tipos y pruebas existentes | ✅ (ver detalle abajo) |
 | 19.2 | **Dominio puro con pruebas** (`modules/loans/domain/`): periodos de interés (día 29–31 en meses cortos → último día), interés del mes según la base (capital pendiente o monto prestado) y la tasa, reparto de cada abono (primero intereses pendientes, luego capital) sobre la línea de tiempo de desembolsos, intereses y abonos, estado del préstamo (capital, intereses pendientes, total pagado, al día / atrasado / saldado), calendario de cuotas fijas (reutilizar `amortizationSchedule` de 18.13, moviéndolo a un lugar compartido; con base "monto prestado", cuota = capital / n + tasa × monto) y estado de cada cuota; validaciones (tasa ≥ 0, abono > 0 y ≤ lo que se debe). Meta: ≥ 30 pruebas con ejemplos calculados a mano | ✅ (ver detalle abajo) |
-| 19.3 | **Servicio de préstamos**: crear (persona, tipo, monto, fecha, cuenta de origen o de destino → `TRANSFER`, o saldo inicial si ya existía; condiciones), editar condiciones, prestar más / recibir más, **registrar abono** (`TRANSFER` con su reparto en la respuesta), causar intereses (`accrueLoanInterest`, idempotente, recupera meses atrasados) y **recalcular** los causados desde la fecha de un abono, desembolso o cambio con fecha anterior (como `clearInstallmentCharges`); una transferencia hecha desde Movimientos hacia o desde un préstamo también recalcula; saldar, dar por perdido / me la perdonaron (según 19.0), archivar y borrar (solo sin movimientos). Queries `listLoans`, `getLoanDetail` y contrato `getLoansOverview(userId)` para Resumen. `schemas.ts` + `actions.ts` con `authedAction`. Pruebas de integración (`loans/loans.int.test.ts`): con y sin interés, las dos bases, abono parcial que no cubre los intereses, abono con fecha pasada, cuotas fijas y atrasos, nada a medias si algo falla, otro usuario | ⬜ |
+| 19.3 | **Servicio de préstamos**: crear (persona, tipo, monto, fecha, cuenta de origen o de destino → `TRANSFER`, o saldo inicial si ya existía; condiciones), editar condiciones, prestar más / recibir más, **registrar abono** (`TRANSFER` con su reparto en la respuesta), causar intereses (`accrueLoanInterest`, idempotente, recupera meses atrasados) y **recalcular** los causados desde la fecha de un abono, desembolso o cambio con fecha anterior (como `clearInstallmentCharges`); una transferencia hecha desde Movimientos hacia o desde un préstamo también recalcula; saldar, dar por perdido / me la perdonaron (según 19.0), archivar y borrar (solo sin movimientos). Queries `listLoans`, `getLoanDetail` y contrato `getLoansOverview(userId)` para Resumen. `schemas.ts` + `actions.ts` con `authedAction`. Pruebas de integración (`loans/loans.int.test.ts`): con y sin interés, las dos bases, abono parcial que no cubre los intereses, abono con fecha pasada, cuotas fijas y atrasos, nada a medias si algo falla, otro usuario | ✅ (ver detalle abajo) |
 | 19.4 | **Pantalla Préstamos** (`/prestamos`, en `NAV_ITEMS` después de Tarjetas): arriba **Me deben**, **Debo** y **Próximo cobro / pago**; dos listas (me deben / debo) con persona, saldo (capital + intereses pendientes), tasa y base, forma de pago, próxima cuota o fecha esperada y estado (texto + ícono, no solo color). Diálogos: *Nuevo préstamo* (presté / me prestaron, con vista previa de la cuota o del interés del primer mes), *Registrar abono* (con el reparto interés/capital antes de guardar), *Prestar más*, *Editar condiciones*, *Saldar / dar por perdido*. Detalle `/prestamos/[id]`: condiciones, saldo y su evolución mes a mes (gráfica con "Ver como tabla"), calendario de cuotas (si aplica), intereses causados y movimientos | ⬜ |
 | 19.5 | **Integración con lo existente**: Cuentas (préstamos que debo junto a las deudas de tarjetas, y lo que me deben como activo, enlazados a su pantalla); Movimientos (los tipos nuevos en filtros, rutas y CSV; prestar o abonar desde una transferencia normal); patrimonio (me deben = activo, debo = pasivo, distribución por tipo y por entidad sin descuadres, historial); Recurrentes (abono mensual fijo a un préstamo como transferencia programada, si el modelo lo permite, o queda anotado en §12) | ⬜ |
 | 19.6 | **Resumen y Tableros**: widget "Préstamos" en Resumen (me deben, debo, próximo cobro y pago, atrasados); Tableros: intereses cobrados vs. pagados por mes, evolución de lo que me deben y de lo que debo, y los préstamos que me deben con interés en "Rendimiento por producto"; flujo de caja sin contar préstamos como ingreso o gasto (verificado con una prueba); tablas alternativas en cada gráfica nueva | ⬜ |
@@ -1887,6 +1887,38 @@ la tabla compartida):
   mismo día, mínimo de 15 días, orden del mismo día, método de las cuotas, saldo a favor, intereses registrados, cierre
   como pago).
 - Verificación: `npm run check` (426 unitarias, build) y `npm run test:integration` (92).
+
+**Resultado de 19.3 (2026-12-23).** Servicio de préstamos en `src/modules/loans/`:
+- `ledger.ts`: `loadLoans` arma cada préstamo con su línea de tiempo a partir de los movimientos de su cuenta
+  (`loanEventsFromLedger`, dominio nuevo con 6 pruebas: lo que sube lo que se debe es desembolso y lo que lo baja es
+  abono, sea transferencia, ajuste o un movimiento hecho desde Movimientos; los intereses de la app se excluyen y el
+  cierre es `WRITE_OFF`); `syncLoanInterest` causa los periodos cerrados no registrados (`YIELD` si me deben, `FEE` si
+  debo, `source = SYSTEM`, "Intereses al dd/mm/aaaa · persona"), con la marca única antes del movimiento como en 18.13;
+  `recalculateLoanInterest` borra y vuelve a causar los periodos que terminan **después** de una fecha (y quita la
+  fecha del cierre si se borró su movimiento); `syncLoansAfterMovement` lo llama `createTransaction`,
+  `updateTransaction` y `deleteTransaction` cuando tocan la cuenta de un préstamo.
+- `service.ts`: `createLoan` (con cuenta → `TRANSFER`; sin cuenta → saldo inicial; nombre por defecto "Préstamo a …" /
+  "Deuda con …"; causa de una vez los meses ya cerrados), `updateLoan` (persona, nombre, notas y condiciones; si
+  cambian, recalcula desde el inicio), `lendMore`, `recordLoanPayment` (no más de lo que se debía ese día; devuelve el
+  reparto), `writeOffLoan` / `undoLoanWriteOff` ("Préstamos incobrables" como gasto o "Deudas perdonadas" como ingreso,
+  creadas si no existen), `setLoanArchived` (solo sin saldo) y `deleteLoan` (solo sin abonos ni más movimientos; se
+  lleva la transferencia inicial y sus intereses). Cuentas de origen/destino: banco, billetera, efectivo o cajita,
+  activas y en pesos; fechas no futuras ni antes del préstamo.
+- `queries.ts`: `listLoans`, `getLoanDetail` (periodos de interés, cuotas con su estado, reparto de cada abono y
+  movimientos) y `getLoansOverview` (me deben, debo, próximo cobro y pago, atrasados). El estado se **proyecta a hoy**
+  (`projectLoan`, dominio): incluye los intereses de periodos cerrados aún no registrados (`unrecordedInterest`).
+- `schemas.ts` (Zod con el campo de cada error de condiciones: `validateLoanTerms` ahora devuelve `{ field, message }`;
+  `defaultInterestDay`: el día del préstamo o el de la primera cuota) y `actions.ts` con `authedAction`.
+- Pruebas: `loans/loans.int.test.ts` (**17** contra la BD): prestar con intereses causados una vez y saldo = lo que se
+  debe; abono con fecha pasada (20.000 a intereses + 400.000 a capital, y el interés del 5/12 baja a 12.000); borrar el
+  abono desde Movimientos recalcula y un interés borrado a mano no vuelve; abono menor que los intereses; base "monto
+  prestado"; sin interés con fecha esperada vencida (atrasado) y prestar más; debo con `FEE`, abono y pasivo en el
+  patrimonio; préstamo que ya existía; cuotas fijas atrasadas y al día; dar por perdido (416.000 con intereses),
+  deshacerlo y borrar su movimiento desde Movimientos; me la perdonaron; editar condiciones; prestar más desde
+  Movimientos; archivar y borrar; validaciones; nada a medias; otro usuario; resumen. Mutaciones: 14 de 14 detectadas
+  (una sobrevivía —borrar el cierre desde Movimientos— y se agregó su prueba; otra mostró que causar antes de cerrar
+  sobraba y se quitó).
+- Verificación: `npm run check` (436 unitarias, build), `npm run test:integration` (109) y `npm run test:e2e` (2).
 
 *Aceptación de la fase:* se puede registrar un préstamo que hice y uno que me hicieron, con y sin interés, con
 interés sobre el saldo o sobre el monto prestado, pagado cuando se pueda o en cuotas fijas; los intereses se causan
@@ -1966,6 +1998,12 @@ adelantarse si quieres publicar antes).
   y `payCard`, al confirmar, con los de la fecha del pago; con una fecha pasada el monto confirmado puede diferir del
   mostrado (o un abono puede fallar al confirmar). Raro en la práctica (se paga con fecha de hoy); está documentado en
   TELEGRAM_BOT.md. Opción: calcular el borrador con la deuda a la fecha del pago.
+- *Préstamos* (19.3): (a) hasta el cron de 19.8, los intereses de un mes cerrado solo se registran cuando hay una
+  operación en el préstamo; las pantallas los muestran igual (proyección) pero el saldo contable —y el patrimonio—
+  los incluye solo al registrarlos. (b) Un movimiento con fecha anterior (o cambiar las condiciones) vuelve a causar
+  los intereses de los periodos siguientes, también los que se habían borrado a mano. (c) Un `YIELD`/`FEE` puesto a
+  mano en la cuenta de un préstamo (no causado por la app) cuenta como desembolso. (d) La tasa no tiene historial:
+  cambiarla recalcula desde el inicio.
 - *Tarjetas: compras a cuotas* (18.13): (a) la cuota 1 se causa por un mes completo y el banco puede cobrarla por
   días desde la compra; se corrige borrando el interés en Movimientos (los `FEE` no se editan) y usando "Cargo del
   banco". (b) La guarda contra dos cierres a la vez (`skipDuplicates` + `if (!count) continue`) no se puede probar en

@@ -50,28 +50,45 @@ export type LoanTerms = {
 };
 
 /** Por qué unas condiciones no son válidas, o null si lo son. */
-export function validateLoanTerms(t: LoanTerms): string | null {
-  if (!Number.isFinite(t.monthlyRatePct) || t.monthlyRatePct < 0) return "La tasa no puede ser negativa";
+export type LoanTermsError = {
+  field: "monthlyRatePct" | "interestDay" | "installments" | "firstDueDate" | "expectedPayoffDate";
+  message: string;
+};
+
+/** Por qué unas condiciones no son válidas (con el campo del formulario), o null si lo son. */
+export function validateLoanTerms(t: LoanTerms): LoanTermsError | null {
+  const fail = (field: LoanTermsError["field"], message: string) => ({ field, message });
+  if (!Number.isFinite(t.monthlyRatePct) || t.monthlyRatePct < 0) {
+    return fail("monthlyRatePct", "La tasa no puede ser negativa");
+  }
   if (t.monthlyRatePct > MAX_MONTHLY_RATE_PCT) {
-    return `Revisa la tasa: es mensual en porcentaje (máximo ${MAX_MONTHLY_RATE_PCT} %)`;
+    return fail("monthlyRatePct", `Revisa la tasa: es mensual en porcentaje (máximo ${MAX_MONTHLY_RATE_PCT} %)`);
   }
   if (!Number.isInteger(t.interestDay) || t.interestDay < 1 || t.interestDay > 31) {
-    return "El día de pago debe estar entre 1 y 31";
+    return fail("interestDay", "El día de pago debe estar entre 1 y 31");
   }
   if (t.repayment === "INSTALLMENTS") {
     if (!Number.isInteger(t.installments) || t.installments! < 1 || t.installments! > MAX_LOAN_INSTALLMENTS) {
-      return `El número de cuotas debe estar entre 1 y ${MAX_LOAN_INSTALLMENTS}`;
+      return fail("installments", `El número de cuotas debe estar entre 1 y ${MAX_LOAN_INSTALLMENTS}`);
     }
-    if (!t.firstDueDate) return "Escribe la fecha de la primera cuota";
-    if (t.firstDueDate <= t.startDate) return "La primera cuota debe ser después de la fecha del préstamo";
+    if (!t.firstDueDate) return fail("firstDueDate", "Escribe la fecha de la primera cuota");
+    if (t.firstDueDate <= t.startDate) {
+      return fail("firstDueDate", "La primera cuota debe ser después de la fecha del préstamo");
+    }
     if (t.firstDueDate !== dayInMonth(monthKey(t.firstDueDate), t.interestDay)) {
-      return "La primera cuota debe caer el día de pago del mes";
+      return fail("firstDueDate", "La primera cuota debe caer el día de pago del mes");
     }
   }
   if (t.expectedPayoffDate && t.expectedPayoffDate <= t.startDate) {
-    return "La fecha esperada de pago debe ser después de la fecha del préstamo";
+    return fail("expectedPayoffDate", "La fecha esperada de pago debe ser después de la fecha del préstamo");
   }
   return null;
+}
+
+/** Día de pago si no se escribe uno: el de la primera cuota (cuotas fijas) o el del préstamo. */
+export function defaultInterestDay(t: Pick<LoanTerms, "startDate" | "repayment" | "firstDueDate">): number {
+  const date = t.repayment === "INSTALLMENTS" && t.firstDueDate ? t.firstDueDate : t.startDate;
+  return Number(date.slice(8, 10));
 }
 
 export type LoanEventKind = "DISBURSEMENT" | "INTEREST" | "PAYMENT" | "WRITE_OFF";

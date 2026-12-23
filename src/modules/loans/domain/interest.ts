@@ -1,6 +1,6 @@
 import { addMonths, dayInMonth, diffDays, monthKey, type IsoDate } from "@/lib/dates";
 import { round2 } from "@/lib/money";
-import { loanState, type LoanEvent, type LoanTerms } from "./loan";
+import { loanState, type LoanEvent, type LoanState, type LoanTerms } from "./loan";
 
 /**
  * Intereses de un préstamo (D-32). Puro: sin BD.
@@ -93,4 +93,33 @@ export function accrueInterest(
     periodStart = periodEnd;
   }
   return periods;
+}
+
+/** Los intereses de cada periodo como eventos de la línea de tiempo (los de monto 0 no cuentan). */
+export function interestEvents(periods: readonly InterestPeriod[]): LoanEvent[] {
+  return periods.filter((p) => p.amount > 0).map((p) => ({ kind: "INTEREST", date: p.periodEnd, amount: p.amount }));
+}
+
+export type LoanProjection = {
+  periods: InterestPeriod[];
+  /** Estado con todos los intereses causados hasta `today` (registrados o no). */
+  state: LoanState;
+  /** Intereses ya causados que la app aún no registró (los registra al causar: operaciones o cron diario). */
+  unrecordedInterest: number;
+};
+
+/** Estado de un préstamo hoy: los eventos del libro más los intereses de cada periodo cerrado hasta `today`. */
+export function projectLoan(
+  t: InterestTerms,
+  events: readonly LoanEvent[],
+  recorded: ReadonlyMap<IsoDate, number>,
+  today: IsoDate,
+): LoanProjection {
+  const periods = accrueInterest(t, events, today, recorded);
+  const base = events.filter((e) => e.kind !== "INTEREST");
+  return {
+    periods,
+    state: loanState([...base, ...interestEvents(periods)]),
+    unrecordedInterest: round2(periods.filter((p) => !p.recorded).reduce((sum, p) => sum + p.amount, 0)),
+  };
 }
