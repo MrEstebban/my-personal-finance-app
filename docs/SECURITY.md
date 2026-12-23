@@ -2,9 +2,9 @@
 
 > Qué protege la app, de quién, cómo, y qué hacer cuando algo sale mal (perder el celular, olvidar la contraseña, una
 > filtración). Complementa la [arquitectura](ARCHITECTURE.md) (sección 9 y diagramas 6.3 a 6.5), la
-> [guía de despliegue](DEPLOYMENT.md) y las decisiones D-3, D-12, D-24, D-25, D-26 y D-27 del
+> [guía de despliegue](DEPLOYMENT.md) y las decisiones D-3, D-12, D-24, D-25, D-26, D-27, D-31 y D-34 del
 > [plan de desarrollo](DEVELOPMENT_PLAN.md). La fuente de verdad es el código: cada sección dice dónde mirar.
-> Última revisión: 2026-12-16.
+> Última revisión: 2026-12-23.
 
 ## Índice
 
@@ -26,9 +26,10 @@
 
 ### 1.1 Qué se protege
 
-- **Tus datos financieros**: cuentas, saldos, movimientos, notas, CDTs, fondos, inversiones, recurrentes y tarjetas
-  (deuda, cupo, extractos y pagos). De una tarjeta **nunca** se guarda el número completo, el vencimiento, el CVV ni
-  el PIN (sección 9.2).
+- **Tus datos financieros**: cuentas, saldos, movimientos, notas, CDTs, fondos, inversiones, recurrentes, tarjetas
+  (deuda, cupo, extractos y pagos) y préstamos entre personas (con quién, cuánto, a qué tasa y los abonos). De una
+  tarjeta **nunca** se guarda el número completo, el vencimiento, el CVV ni el PIN, y de la otra persona de un préstamo
+  solo el nombre que escribas (sección 9.2).
 - **El acceso**: que solo tú puedas entrar a la app web y usar el bot de Telegram.
 - **La integridad**: que nadie pueda crear, cambiar o borrar movimientos en tu nombre.
 
@@ -50,8 +51,10 @@ tampoco verían los datos de los otros (sección 6).
 | XSS (inyectar scripts) | React escapa todo (no hay `dangerouslySetInnerHTML`); CSP de respaldo (ver 1.4) | `next.config.ts` |
 | Clickjacking (la app dentro de un iframe) | `frame-ancestors 'none'` y `X-Frame-Options: DENY` | `next.config.ts` |
 | Filtración de datos de tus tarjetas | No existen campos para el número completo, el vencimiento, el CVV ni el PIN; solo últimos 4 dígitos opcionales | `prisma/schema.prisma` (`Card`), `modules/cards/schemas.ts` |
+| Filtración de datos de las personas a quienes prestas o que te prestan | De la otra persona solo se guarda un nombre en texto libre (sin documento, teléfono ni dirección) | `prisma/schema.prisma` (`LoanDetails`), `modules/loans/schemas.ts` |
 | Alguien le escribe a tu bot | Solo chats privados **vinculados** con un código de un solo uso de 10 minutos | `modules/telegram/bot.ts`, `service.ts` |
 | Un pago de tarjeta desde el chat sin querer | Siempre un **borrador** con "✅ Pagar" / "❌ Cancelar" y después "↩️ Deshacer" | `modules/telegram/service.ts`, `bot.ts` |
+| Un préstamo o un abono desde el chat sin querer (o a la persona equivocada) | Siempre un **borrador** con "✅ Registrar" / "❌ Cancelar" que muestra la persona, la cuenta y el reparto; si dos préstamos coinciden, el bot pide el nombre completo; después "↩️ Deshacer" | `modules/telegram/service.ts`, `matching.ts`, `bot.ts` |
 | Alguien llama al webhook de Telegram | Secreto en `X-Telegram-Bot-Api-Secret-Token`, comparado en tiempo constante | `app/api/telegram/webhook/route.ts` |
 | Alguien llama al cron | `Bearer CRON_SECRET` (503 sin secreto, 401 si no coincide); tareas idempotentes | `app/api/cron/daily/route.ts` |
 | Instrucciones maliciosas a la IA | Texto delimitado, salida validada y **nunca se guarda sin confirmar** | `modules/telegram/ai.ts` |
@@ -78,8 +81,8 @@ Son decisiones o huecos conocidos, aceptados para una app personal:
 - **La CSP permite scripts en línea** (`'unsafe-inline'`), así que es una segunda línea de defensa débil contra XSS;
   la primera es que React escapa todo lo que se muestra (sección 8).
 - **Bloqueo por usuario**: quien conozca tu usuario puede fallar 5 veces y dejarte sin entrar durante 15 minutos.
-- **Telegram no cifra de extremo a extremo los chats con bots**: lo que el bot responde (saldos, resúmenes, deudas y
-  recordatorios de tarjetas) pasa por los servidores de Telegram (secciones 7.2 y 7.5).
+- **Telegram no cifra de extremo a extremo los chats con bots**: lo que el bot responde (saldos, resúmenes, deudas,
+  préstamos y recordatorios de tarjetas y de préstamos) pasa por los servidores de Telegram (secciones 7.2, 7.5 y 7.6).
 
 ---
 
@@ -452,6 +455,14 @@ movimiento con tarjeta, `resolveCard` (`src/modules/transactions/service.ts`) va
 activa y de esa cuenta** ("La tarjeta no existe", "La tarjeta está archivada", "La tarjeta no corresponde a esa
 cuenta"), y el pago sale solo de una cuenta propia (`assertOwnedAccount`).
 
+**Préstamos**: toda operación sobre un préstamo (editar, prestar más, abonar, dar por perdido, deshacer el cierre,
+archivar, borrar) empieza con `assertLoan` (`src/modules/loans/service.ts`), que lo carga con `{ id, userId }` y
+responde "El préstamo no existe" si es ajeno; la cuenta de donde sale o a donde llega el dinero pasa por
+`assertMoneyAccount` (propia —vía `assertOwnedAccount`—, de banco, billetera, efectivo o cajita, activa y en pesos). Las
+consultas (`listLoans`, `getLoanDetail`, `getLoansOverview`) filtran por `userId`, y `LoanInterestCharge`, que no
+tiene `userId`, solo se lee y se escribe a través del préstamo ya validado. Un movimiento de Movimientos que toca un
+préstamo solo recalcula préstamos del mismo usuario (`syncLoansAfterMovement` filtra por `userId`).
+
 ---
 
 ## 7. Entradas externas: Telegram, cron e IA
@@ -479,9 +490,9 @@ Dentro del bot (`src/modules/telegram/bot.ts`):
   chats privados".
 - **Sin vincular** solo funcionan `/start`, `/ayuda` (`/help`) y `/vincular`; todo lo demás, incluidos los botones,
   responde que el chat no está vinculado.
-- Los botones (deshacer, cambiar categoría, guardar un borrador o un pago) revalidan que el movimiento o borrador sea
-  del usuario del chat. "Deshacer" y `/deshacer` solo borran movimientos y pagos de tarjeta **creados por el bot**
-  (`source = TELEGRAM`).
+- Los botones (deshacer, cambiar categoría, guardar un borrador, un pago o un préstamo) revalidan que el movimiento o
+  borrador sea del usuario del chat. "Deshacer" y `/deshacer` solo borran movimientos, pagos de tarjeta y movimientos
+  de préstamos **creados por el bot** (`source = TELEGRAM`).
 - Los textos del usuario se escapan antes de mandarlos en HTML (`escapeHtml` en `messages.ts`), y los errores nunca
   muestran detalles técnicos en el chat.
 
@@ -500,11 +511,11 @@ Cuidados:
 - Quien vea el código en esos 10 minutos puede vincular **su** chat a tu cuenta: no lo compartas ni le tomes captura.
   Revisa de vez en cuando la lista "Chats vinculados".
 - Quien tenga acceso a tu cuenta de Telegram (celular desbloqueado, Telegram Desktop abierto) puede usar el bot:
-  consultar saldos y deudas (`/saldo`, `/resumen`, `/ultimos`, `/tarjetas`), registrar o deshacer movimientos y
-  preparar y confirmar pagos de tarjeta.
+  consultar saldos, deudas y préstamos (`/saldo`, `/resumen`, `/ultimos`, `/tarjetas`, `/prestamos`), registrar o
+  deshacer movimientos y preparar y confirmar pagos de tarjeta, préstamos y abonos.
 - Los chats con bots no tienen cifrado de extremo a extremo: las respuestas (saldos, resúmenes, deudas de tarjetas,
-  recordatorios de CDT y de tarjetas) quedan en los servidores de Telegram. También pueden verse en las notificaciones
-  del celular bloqueado.
+  préstamos, recordatorios de CDT, de tarjetas y de préstamos) quedan en los servidores de Telegram. También pueden
+  verse en las notificaciones del celular bloqueado.
 
 ### 7.3 Cron diario
 
@@ -517,8 +528,8 @@ Cuidados:
 | Autorizado | 200 con el resultado de cada tarea, o 500 si alguna falló (las demás corren igual) |
 
 Vercel envía el encabezado por su cuenta. Todas las tareas son idempotentes (recurrentes, cierre de extractos de
-tarjetas, recordatorios de CDT y de tarjetas, limpieza de códigos, borradores, sesiones vencidas e intentos de más de
-90 días): si alguien con el secreto lo llama de más, no se duplica nada.
+tarjetas, intereses de préstamos, recordatorios de CDT, de tarjetas y de préstamos, limpieza de códigos, borradores,
+sesiones vencidas e intentos de más de 90 días): si alguien con el secreto lo llama de más, no se duplica nada.
 
 ### 7.4 Bot con IA (opcional)
 
@@ -533,18 +544,23 @@ Lo que se envía a la API de Anthropic en cada consulta:
 - Los **nombres** de tus cuentas activas de tipo banco, billetera, efectivo y cajita.
 - Los **nombres** de tus tarjetas activas, con su tipo (crédito o débito), su franquicia y, si los registraste, sus
   últimos 4 dígitos (para entender "pagué con la visa" o "con la 4321").
+- Los **nombres de las personas** con las que tienes préstamos no archivados (`loanPeople` en
+  `src/modules/telegram/ai.ts`, sin repetir), para que reconozca que "le presté a Juan" o "le pagué a mamá" no es un
+  gasto ni un ingreso. Solo el nombre: ni montos, ni tasas, ni si te deben o les debes.
 - **Tu mensaje**, recortado a 500 caracteres y con `<` y `>` cambiados por espacios (así no puede cerrar la etiqueta
   `<message>` que lo delimita ni inyectar instrucciones fuera de ella).
 
-No se envían saldos, deudas, cupos, extractos, movimientos, montos guardados, ids, tu usuario ni el id del chat. Qué
-conserva Anthropic de esas consultas depende de sus políticas para tu cuenta, no de la app.
+No se envían saldos, deudas, cupos, extractos, préstamos (montos, tasas, cuotas), movimientos, montos guardados, ids,
+tu usuario ni el id del chat. Qué conserva Anthropic de esas consultas depende de sus políticas para tu cuenta, no de
+la app.
 
 La respuesta se pide como salida estructurada y se valida otra vez con Zod (monto positivo, fecha ISO, nota de máximo
 300 caracteres); una categoría, cuenta o tarjeta que no esté en tus listas se descarta. Y **nunca se guarda directo**:
 se crea un borrador (`TelegramDraft`) que vence en 30 minutos y el bot pregunta con los botones "Guardar" y
 "Cancelar". Al confirmar, el borrador se borra primero, así que un doble toque no duplica el movimiento. La IA **no
-paga tarjetas**: sus instrucciones le dicen que un pago de tarjeta no es un movimiento, y los pagos solo se entienden
-con la sintaxis de la sección 7.5.
+paga tarjetas ni registra préstamos**: sus instrucciones le dicen que un pago de tarjeta, prestar, recibir prestado o
+abonar a un préstamo personal no es un movimiento, y esos solo se entienden con la sintaxis de las secciones 7.5 y 7.6
+(el parser los revisa antes de que el mensaje llegue a la IA).
 
 ### 7.5 Tarjetas en el chat y recordatorios de pago
 
@@ -579,6 +595,47 @@ en `cardReminderText` de `messages.ts`):
 - Sin duplicados: cada extracto se marca (`CardStatement.lastReminderOn`) **antes** de enviar, con una actualización
   condicional (dos corridas del cron a la vez no repiten el aviso); si ningún chat lo recibió, la marca se libera para
   reintentar al día siguiente.
+
+### 7.6 Préstamos en el chat y recordatorios de cobro y pago
+
+**Qué datos de préstamos maneja el chat.** Solo los que existen en la app (9.2): la persona se reconoce por el nombre
+que escribiste (`matchLoan` en `src/modules/telegram/matching.ts`: coincidencia difusa solo sobre la persona y dentro
+del lado que corresponde, me deben o debo; los préstamos cerrados no cuentan). Sí muestra **montos**: `/prestamos`
+lista "Te deben" y "Debes" con el total, y por persona el saldo (intereses incluidos), la tasa, el próximo cobro o pago
+y "⚠️ Atrasado".
+
+**Registrar desde el chat** (`draftLoanFromText` en `src/modules/telegram/service.ts`; `juan me pagó 200k @nequi`,
+`le pagué a mamá 300k @nomina`, `le presté 500k a juan @nequi`, `mamá me prestó 1M al 2%`):
+
+- **Nunca registra directo**: crea un borrador (`TelegramDraft` con `action: "LOAN"`, vence en 30 minutos) y responde
+  "🤝 ¿Lo registro?" con la persona, el monto, la cuenta, el reparto intereses / capital del abono y lo que quedaría
+  debiendo, y los botones "✅ Registrar" y "❌ Cancelar".
+- Al confirmar (`confirmDraft`), el borrador se borra primero (un doble toque no registra dos veces), se revalida con
+  `loanDraftSchema` y el servicio de préstamos (`createLoan`, `lendMore` o `recordLoanPayment`, con
+  `source = TELEGRAM`) vuelve a validar el préstamo, la cuenta, la fecha y que el abono no supere lo que se debía. La
+  respuesta trae "↩️ Deshacer"; `/deshacer` también deshace movimientos de préstamos. Deshacer un préstamo nuevo lo
+  borra completo, y solo si aún no tiene más movimientos.
+- Si el nombre coincide con dos préstamos, el bot los lista y pide el nombre completo en vez de adivinar; cada palabra
+  escrita debe estar en el nombre de la persona (una palabra en común no basta). Un abono que haces a alguien sin
+  préstamo se trata como un gasto normal; el dinero que recibes de alguien sin préstamo no se registra (el bot avisa).
+- La cuenta solo puede ser una cuenta propia en pesos de tipo banco, billetera, efectivo o cajita. Se rechazan fechas
+  futuras, fechas anteriores al préstamo y abonos mayores que lo que se debe.
+
+**Recordatorios de cobro y de pago** (`sendLoanReminders` en `src/modules/telegram/notifications.ts`, paso del cron
+diario; texto en `loanReminderText` de `messages.ts`):
+
+- Van a **todos los chats vinculados del usuario** (que solo pueden ser chats privados, 7.1) y a nadie más; nunca a la
+  otra persona del préstamo. Si el bot no está configurado, no se envía nada.
+- Incluyen **montos y nombres**: por préstamo, "Cobrar a …" (me deben) o "Pagar a …" (debo), el monto de la cuota o de
+  lo que falta, la fecha y, si hay atraso, cuánto está atrasado; al final, un ejemplo para registrar el abono desde el
+  chat y el enlace a Préstamos.
+- Solo de préstamos activos con saldo y con una fecha (cuota fija o fecha acordada): N días antes (por defecto 3), el
+  mismo día y uno por cada fecha vencida nueva (`loanReminderKind` en `loans/domain/reminders.ts`). Los saldados,
+  cerrados o archivados no avisan.
+- **Se pueden apagar** en Configuración → Preferencias → "Recordatorios de préstamos" → "No enviar recordatorios"
+  (`User.loanReminderDays` = null); son independientes de los de tarjetas.
+- Sin duplicados: cada préstamo se marca (`LoanDetails.lastReminderOn`) **antes** de enviar, con una actualización
+  condicional; si ningún chat recibió el mensaje, la marca se libera para reintentar en la siguiente corrida.
 
 ---
 
@@ -645,10 +702,12 @@ Next.js y `next-themes`, estilos en línea de Recharts y Radix). Pasar a una CSP
 | Movimientos, cuentas, saldos, notas, CDTs, fondos, inversiones | **En claro** (sin cifrado de la app) |
 | Tarjetas: nombre, franquicia, entidad, últimos 4 dígitos (opcional), cupo, fechas de corte, extractos y pagos | **En claro**, como el resto de los datos financieros |
 | Número completo de la tarjeta, vencimiento del plástico, CVV, PIN | **Nunca**: no hay campos para ellos |
+| Préstamos: nombre de la otra persona (texto libre), montos, tasa mensual, condiciones, abonos e intereses | **En claro**, como el resto de los datos financieros |
+| Documento de identidad, teléfono, dirección o cuenta bancaria de la otra persona de un préstamo | **Nunca**: no hay campos para ellos |
 | IP y navegador de sesiones e intentos de login | En claro; sesiones hasta vencer, intentos 90 días |
 | Chats vinculados (id del chat y @usuario de Telegram) | En claro |
 | Códigos de vinculación de Telegram | En claro; se borran al usarse o al vencer (cron) |
-| Borradores de la IA y de pagos de tarjeta | En claro (JSON); vencen a los 30 minutos y el cron los borra |
+| Borradores de la IA, de pagos de tarjeta y de préstamos | En claro (JSON); vencen a los 30 minutos y el cron los borra |
 
 **Datos de tarjetas (D-27).** De una tarjeta solo se guardan el nombre, la franquicia (`CardNetwork`: Visa,
 Mastercard, American Express u Otra), la entidad, los **últimos 4 dígitos opcionales** (`Card.last4`, exactamente 4
@@ -665,12 +724,23 @@ datos no sirven para nada aquí y, si la base se filtrara, no habría con qué c
 solo ayudan a reconocer la tarjeta ("•••• 4321" en Movimientos, el CSV y el chat) y a escribir `@4321` en Telegram.
 Las notas de los movimientos son texto libre en claro: no escribas ahí datos de la tarjeta.
 
+**Datos de préstamos (D-31).** De un préstamo se guardan el nombre de la otra persona tal como lo escribas
+(`LoanDetails.counterparty`, hasta 60 caracteres: "Juan", "Mamá"), el nombre y las notas del préstamo, la tasa mensual,
+la base del interés, el día de pago, la forma de pago (cuotas o fecha esperada) y, en el libro, los desembolsos, abonos
+e intereses como movimientos normales. **No** se guarda ningún dato de identificación ni de contacto de esa persona
+(documento, teléfono, correo, dirección, cuenta bancaria): el modelo no tiene esos campos, la app no le escribe ni la
+contacta, y los recordatorios solo te llegan a ti (7.6). Por eso basta un nombre corto o un apodo; no hace falta el
+nombre completo. Las notas del préstamo y de sus movimientos son texto libre en claro: no escribas ahí documentos ni
+datos de la otra persona.
+
 ### 9.3 Exportar
 
 Movimientos → botón **"CSV"** descarga exactamente lo que muestra el filtro actual (separador `;`, BOM UTF-8 para Excel,
-protección contra fórmulas; la columna "Tarjeta" lleva el nombre y, si los hay, los últimos 4 dígitos). Sirve como
+protección contra fórmulas; la columna "Tarjeta" lleva el nombre y, si los hay, los últimos 4 dígitos; un préstamo
+aparece por el nombre de su cuenta en "Cuenta" o "Cuenta destino", sin la persona ni las condiciones). Sirve como
 copia legible de tus movimientos, pero **no es un respaldo completo**: no incluye la configuración de cuentas, CDTs,
-fondos, inversiones, recurrentes, categorías ni tarjetas (fechas de corte, extractos).
+fondos, inversiones, recurrentes, categorías, tarjetas (fechas de corte, extractos) ni préstamos (persona, tasa,
+cuotas).
 
 ### 9.4 Respaldos y restauración
 
@@ -714,10 +784,13 @@ Siempre:
 - [ ] Cerrar sesión en equipos que no son tuyos.
 - [ ] No compartir capturas del QR, la clave manual, los códigos de recuperación ni el código de vinculación.
 - [ ] No escribir en la app ni en el chat el número completo, el CVV ni el PIN de una tarjeta (ni en las notas).
+- [ ] En los préstamos, identificar a la otra persona solo con un nombre o apodo: sin documento, teléfono ni cuenta
+      bancaria (tampoco en las notas).
 - [ ] No pegar secretos ni la `DATABASE_URL` en issues, chats o capturas; si pasa, rotarlos (5.2).
 - [ ] Antes de cambiar `ENCRYPTION_KEY`, desactivar la 2FA (5.2).
 - [ ] Bloqueo de pantalla en el celular y, si quieres, ocultar el contenido de las notificaciones de Telegram (los
-      recordatorios de tarjetas traen montos; también puedes apagarlos en Configuración → Preferencias).
+      recordatorios de tarjetas y de préstamos traen montos y nombres; también puedes apagarlos en Configuración →
+      Preferencias).
 
 ---
 

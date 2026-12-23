@@ -26,6 +26,14 @@ describe("matchLoan", () => {
     expect(matchLoan(onlyJuan, "prestamo")).toEqual({ loan: null, ambiguous: [] });
   });
 
+  it("cada palabra de la pista debe estar en el nombre: compartir solo una palabra es otra persona", () => {
+    expect(matchLoan(loans, "juan carlos")).toEqual({ loan: null, ambiguous: [] });
+    expect(matchLoan([loans[1]], "juan deuda")).toEqual({ loan: null, ambiguous: [] });
+    expect(matchLoan([loans[1]], "juan").loan?.id).toBe("juanp");
+    expect(matchLoan([loans[1]], "pablo").loan?.id).toBe("juanp");
+    expect(matchLoan(loans, "juan_pablo").loan?.id).toBe("juanp");
+  });
+
   it("un tipeo suelto o una persona desconocida no coinciden", () => {
     expect(matchLoan(loans, "pedro")).toEqual({ loan: null, ambiguous: [] });
     expect(matchLoan(loans, "taxista")).toEqual({ loan: null, ambiguous: [] });

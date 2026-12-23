@@ -268,15 +268,23 @@ export type MatchableLoan = { id: string; name: string; counterparty: string };
 /** Puntaje mínimo para que una persona coincida: la palabra exacta (o mejor), no un tipeo suelto. */
 export const MIN_LOAN_SCORE = 50;
 
+/** Cada palabra de la pista está en el nombre (exacta, plural, con un error de tipeo o como inicio de una palabra). */
+function allWordsIn(hint: string, name: string): boolean {
+  const nameWords = words(name);
+  return words(hint).every((hw) =>
+    nameWords.some((nw) => similarWord(hw, nw) > 0 || (hw.length >= 3 && nw.startsWith(hw))),
+  );
+}
+
 /**
- * El préstamo cuya persona mejor coincide con la pista. Una pista con más palabras que el nombre de la persona es
- * otra persona ("Juan Pablo" no es "Juan"). `ambiguous` trae los empatados si hay más de uno (p. ej. dos préstamos
- * con "Juan"); sin coincidencia suficiente, `loan` es null.
+ * El préstamo cuya persona mejor coincide con la pista. Cada palabra de la pista debe estar en el nombre: una pista con
+ * otra palabra es otra persona ("Juan Pablo" y "Juan Carlos" no son "Juan", ni "Juan Carlos" es "Juan Pablo").
+ * `ambiguous` trae los empatados si hay más de uno (p. ej. dos préstamos con "Juan"); sin coincidencia suficiente,
+ * `loan` es null.
  */
 export function matchLoan<L extends MatchableLoan>(loans: L[], hint: string): { loan: L | null; ambiguous: L[] } {
-  const hintWords = words(hint).length;
   const scored = loans
-    .filter((loan) => hintWords <= words(loan.counterparty).length)
+    .filter((loan) => allWordsIn(hint, loan.counterparty))
     .map((loan) => ({ loan, score: scoreText(hint, loan.counterparty) }))
     .filter((s) => s.score >= MIN_LOAN_SCORE)
     .sort((a, b) => b.score - a.score);

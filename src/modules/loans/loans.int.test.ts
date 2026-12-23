@@ -6,6 +6,7 @@ import { balanceOf, createBankAccount, setupTestUser } from "@/test/integration/
 import { getNetWorth } from "@/modules/dashboard/queries";
 import { createTransaction, deleteTransaction } from "@/modules/transactions/service";
 import { transactionInput } from "@/modules/transactions/schemas";
+import { loadLoan, syncLoanInterest } from "./ledger";
 import { getLoanDetail, getLoansOverview, listLoans } from "./queries";
 import { createLoanInput, loanMovementInput, updateLoanInput, writeOffLoanInput } from "./schemas";
 import {
@@ -207,6 +208,11 @@ describe("Préstamos: servicio", () => {
     expect(loss.category?.name).toBe("Préstamos incobrables");
     expect(await detail(id)).toMatchObject({ owed: 0, status: "WRITTEN_OFF", writtenOffAt: "2026-12-10" });
     expect((await interests(id)).every((i) => i.date <= "2026-12-10")).toBe(true);
+    // Los meses siguientes no reabren el préstamo: el periodo en curso al cerrarlo ya no se causa.
+    const later = await db.$transaction(async (tx) =>
+      syncLoanInterest(tx, (await loadLoan(tx, ctx.userId, id))!, "2027-03-01"),
+    );
+    expect(later).toBe(0);
     await expect(writeOffLoan(ctx.userId, writeOffLoanInput.parse({ id, date: "2026-12-11" }))).rejects.toThrow(
       "ya está cerrado",
     );

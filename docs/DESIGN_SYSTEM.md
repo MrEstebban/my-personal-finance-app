@@ -2,8 +2,8 @@
 
 > Cómo se ve la app y por qué: paleta, tokens, tipografía, formatos, componentes y, sobre todo, las reglas de las
 > gráficas. Resume las decisiones D-17 (sistema visual) y D-18 (navegación) del
-> [plan de desarrollo](DEVELOPMENT_PLAN.md) y los resultados de los pasos 14.2 (íconos), 14.4 (accesibilidad) y 18.5 a
-> 18.7 (tarjetas). Para la estructura del código ver [ARCHITECTURE.md](ARCHITECTURE.md).
+> [plan de desarrollo](DEVELOPMENT_PLAN.md) y los resultados de los pasos 14.2 (íconos), 14.4 (accesibilidad), 18.5 a
+> 18.7 (tarjetas) y 19.4 a 19.6 (préstamos). Para la estructura del código ver [ARCHITECTURE.md](ARCHITECTURE.md).
 >
 > Fuente de verdad: `src/app/globals.css` (tokens), `src/components/charts/*` (gráficas), `src/components/ui/*`
 > (shadcn/ui), `src/lib/money.ts` y `src/lib/dates.ts` (formatos). Si este documento y el código no coinciden, manda el
@@ -306,7 +306,7 @@ Píldoras `text-xs`. Variantes: `default` (primary, para lo que pide atención: 
 "Programada", perfil de riesgo) y `destructive`. Tipos de movimiento: `outline` con `bg-income/10 text-income`
 (ingreso, rendimiento), `bg-expense/10 text-expense` (gasto, impuesto, comisión) o `secondary` (traslados). Regla:
 **el estado se lee en el texto** y, cuando es un estado de tiempo o riesgo, también con ícono (`CdtStatusBadge`,
-`RiskBadge`, `StatementStatusBadge`), nunca solo con el color.
+`RiskBadge`, `StatementStatusBadge`, `LoanStatusBadge`, `InstallmentStatusBadge`), nunca solo con el color.
 
 **Estado de pago de un extracto** (`StatementStatusBadge` en `modules/cards/components/card-status.tsx`; textos en
 `STATEMENT_STATUS_LABELS`): siempre ícono lucide + palabra, en las tarjetas de Tarjetas, el detalle y la tabla de
@@ -326,6 +326,31 @@ Un extracto que aún no se ha cerrado lleva además la insignia **"Estimado"** (
 usada va como insignia `outline` junto a la cuenta (`CardBadge` en `transactions-table.tsx`): ícono `CreditCard`
 (`aria-hidden`), "Tarjeta " solo para lectores de pantalla (`sr-only`) y "•••• 4321" (o el nombre, si no tiene
 últimos 4 dígitos), con `title` "Con la tarjeta …".
+
+**Estado de un préstamo** (`LoanStatusBadge` en `modules/loans/components/loan-status.tsx`; textos en
+`loanStatusLabel` de `modules/loans/domain/labels.ts`): ícono lucide + palabra, en las tablas de Préstamos y en el
+encabezado del detalle. El cierre sin pagar se nombra según quién debía.
+
+| Estado | Texto | Ícono | Variante |
+|---|---|---|---|
+| `CURRENT` | "Al día" | `Clock` | `outline` |
+| `OVERDUE` | "Atrasado" | `AlertTriangle` | `destructive` |
+| `SETTLED` | "Saldado" | `CheckCircle2` | `secondary` |
+| `WRITTEN_OFF` | "Dado por perdido" (me deben) / "Perdonada" (debo) | `Ban` | `secondary` |
+
+**Estado de una cuota** de un préstamo en cuotas fijas (`InstallmentStatusBadge`, mismo archivo; textos en
+`INSTALLMENT_STATUS_LABELS`), en la tabla "Cuotas" del detalle:
+
+| Estado | Texto | Ícono | Variante |
+|---|---|---|---|
+| `PAID` | "Pagada" | `CheckCircle2` | `secondary` |
+| `PARTIAL` | "Parcial" | `CircleDashed` | `outline` |
+| `PENDING` | "Pendiente" | `Clock` | `outline` |
+| `OVERDUE` | "Vencida" | `AlertTriangle` | `destructive` |
+
+Los íconos repiten el significado de los del extracto (`Clock` pendiente, `CircleDashed` parcial, `CheckCircle2`
+pagado, `AlertTriangle` vencido). Un periodo de intereses causado que aún no tiene su movimiento lleva la insignia
+`outline` **"Por registrar"** en la tabla "Intereses causados".
 
 ### 5.4 Estados vacíos, carga, error y 404
 
@@ -357,6 +382,23 @@ usada va como insignia `outline` junto a la cuenta (`CardBadge` en `transactions
 - **Aviso en vivo antes de confirmar**: si lo escrito tiene una consecuencia (un abono por debajo del mínimo), aparece
   debajo de los campos el mismo aviso que daría el servidor (`checkPayment`), en un bloque `bg-accent` con ícono
   `TriangleAlert` y `role="status"`. Avisa, no bloquea.
+- **Elegir entre dos lados** ("Nuevo préstamo", `modules/loans/components/loan-form-dialog.tsx`): el mismo patrón de
+  filas con borde en un `RadioGroup` (`aria-label="Tipo de préstamo"`), en dos columnas: "Presté" / "Me deben" y "Me
+  prestaron" / "Debo" (título + pista). Al cambiar de lado cambian las etiquetas de los campos ("¿A quién?" /
+  "¿Quién te prestó?", "Sale de la cuenta" / "Llega a la cuenta").
+- **Reparto antes de guardar** (`LoanPaymentDialog` en `modules/loans/components/loan-dialogs.tsx`): la descripción
+  dice cuánto se debe ("Te debe **$ X** (incluye $ Y de intereses). Cada abono paga primero los intereses pendientes y
+  luego el capital."); un botón `outline` `sm` **"Saldar todo ($ X)"** llena el monto; y, mientras se escribe, un
+  bloque `bg-muted/50 p-3 text-sm` con `aria-live="polite"` muestra **"A intereses: $ X · a capital: $ Y"**
+  (`splitPayment`, montos en `font-medium`), "Supera lo que se debe en $ Z." en `text-destructive` si se pasa, y la
+  nota `text-xs text-muted-foreground` "Con lo que se debe hoy; con una fecha pasada puede variar.". El toast de
+  éxito repite el reparto **real** que calculó el servidor ("Abono registrado: $ X a intereses y $ Y a capital") con
+  "Deshacer". La vista previa de las condiciones de un préstamo (interés del primer mes o las cuotas y los intereses
+  en total) usa el mismo bloque.
+- **Cerrar sin pagar** ("Dar por perdido" / "Me la perdonaron"): diálogo con la consecuencia en la descripción (en qué
+  categoría queda el gasto o el ingreso y que "Se puede deshacer"), fecha y nota, y el botón de enviar en variante
+  `destructive` ("Dar por perdido" / "Cerrar la deuda"). Como se puede deshacer desde el menú ("Deshacer cierre"), no
+  pasa por `ConfirmAction`; eliminar el préstamo sí.
 
 ### 5.6 Formularios
 
@@ -370,16 +412,25 @@ usada va como insignia `outline` junto a la cuenta (`CardBadge` en `transactions
   calculadas (interés de un CDT, liquidación, operación): `aria-live="polite"`.
 - Últimos 4 dígitos de una tarjeta: `Input` con `inputMode="numeric"`, `maxLength={4}`, `autoComplete="off"` y solo
   dígitos; el diálogo dice qué se guarda y qué nunca (número completo, vencimiento, código de seguridad).
+- Grupos de campos relacionados: `<fieldset>` con borde y `<legend>` (las **Condiciones** de un préstamo). Los campos
+  que dependen de otro aparecen solo cuando aplican ("Interés" con tasa > 0; "Número de cuotas" y "Primera cuota" con
+  cuotas fijas; si no, "Fecha esperada de pago (opcional)"), y la ayuda dice el valor por defecto ("0 si es sin
+  interés", "Por defecto, el día del préstamo"). La tasa mensual usa `DecimalInput` con sufijo "% mensual".
+- Opción que cambia el formulario: `Switch` con `Label` y una línea de ayuda que dice la consecuencia ("Ya existía (no
+  mover dinero)": "El monto entra como saldo inicial…"); al activarla desaparece el campo de cuenta.
 
 ### 5.7 Avisos (toasts)
 
 `sonner` (`ui/sonner.tsx`), arriba al centro, `richColors`, colores de `popover`, íconos lucide por tipo. Se usan
 `toast.success` (acción completada) y `toast.error` (mensaje del servidor en español); `toast.info` solo para efectos
 secundarios (recurrentes pausados) y `toast.warning` para un aviso del servidor después de guardar (abono por debajo
-del mínimo). Una acción que se puede revertir lleva el botón **"Deshacer"** en el toast (`action`; hoy, el pago de una
-tarjeta: "Pago de $ X registrado" → "Pago deshecho"). Avisos persistentes dentro de la página: bloque
+del mínimo). Una acción que se puede revertir lleva el botón **"Deshacer"** en el toast (`action`): el pago de una
+tarjeta ("Pago de $ X registrado" → "Pago deshecho"), el abono a un préstamo ("Abono registrado: $ X a intereses y $ Y
+a capital") y prestar o recibir más ("Préstamo actualizado"), que se deshacen borrando el movimiento ("Movimiento
+deshecho"). Avisos persistentes dentro de la página: bloque
 `bg-accent text-accent-foreground` con ícono y `role="status"` (ej. `MissingRateNote`, TRM faltante); si es una
-alerta, `bg-destructive/10 text-destructive` (extractos vencidos en el widget "Tarjetas").
+alerta, `bg-destructive/10 text-destructive` (extractos vencidos en el widget "Tarjetas", préstamos atrasados en el
+widget "Préstamos").
 
 ### 5.8 Íconos
 
@@ -390,7 +441,7 @@ alerta, `bg-destructive/10 text-destructive` (extractos vencidos en el widget "T
   `CategoryIcon` los pinta en un cuadro de 28 px con el color de la categoría al ~13 % de fondo; `tag` si no hay
   ícono. Para agregar uno: súmalo a ambos mapas.
 
-### 5.9 Deudas (tarjetas de crédito)
+### 5.9 Deudas y préstamos
 
 Una deuda se muestra como **etiqueta en texto + monto sin signo**, no como un saldo negativo en rojo:
 
@@ -406,13 +457,38 @@ Una deuda se muestra como **etiqueta en texto + monto sin signo**, no como un sa
 - **Cuentas**: las tarjetas de crédito no se suman al disponible; van aparte en la sección **"Tarjetas de crédito
   (deudas)"**, con ícono `CreditCard`, entidad y "•••• 4321", "Debes"/"Saldo a favor" y enlace a su pantalla.
 - **Resumen**: "Patrimonio hoy" lleva la pista **"Activos $ X − deudas $ Y"**; la dona de distribución reparte solo
-  los **activos** (centro "Activos") y debajo una línea aparte: "Deudas de tarjetas de crédito: −$ Y · Patrimonio:
-  $ Z" (aquí la deuda sí va con `<Amount signed>` porque resta).
+  los **activos** (centro "Activos") y debajo una línea aparte, "Deudas de …: −$ Y · Patrimonio: $ Z", que nombra
+  las deudas que hay: "de tarjetas de crédito", "de préstamos" o "de tarjetas de crédito y préstamos" (aquí la deuda
+  sí va con `<Amount signed>` porque resta).
 - **Widget "Tarjetas"** del Resumen (`CardsWidget` en `modules/dashboard/components/summary-widgets.tsx`, solo si hay
   tarjetas de crédito): "Debes en N tarjetas" (o "No debes nada en tus tarjetas") con el total; los extractos vencidos
   como aviso `bg-destructive/10 text-destructive` con ícono `TriangleAlert`, `role="status"` y texto ("1 extracto
   vencido sin cubrir el mínimo"); y el próximo pago con la tarjeta, el monto, "Pago mínimo" o "Total del extracto" y
   "antes del …" o "vencido el …".
+
+**Préstamos.** Lo que te deben y lo que debes usan la misma regla (etiqueta + monto sin signo), con el lado dicho en
+texto:
+
+- **Pantalla Préstamos**: `StatCard` **"Me deben"** (tono `income`, ícono `HandCoins`, pista "N préstamos con
+  saldo"), **"Debo"** (tono `expense`, ícono `Wallet`, "N deudas con saldo") y **"Próximo cobro / pago"** (ícono
+  `CalendarClock`; tono `expense` si hay atrasados, si no `neutral`; la pista dice "Cobrar" o "Pagar", el préstamo y la
+  fecha). Los atrasados, además, en texto ("2 préstamos atrasados.", `role="status"`). Las tablas "Me deben" y "Debo"
+  muestran el saldo sin signo, con "incluye $ X de intereses" debajo en `text-xs`, y el estado con su insignia (5.3).
+- **Detalle**: `StatCard` **"Juan te debe"** (tono `income`) o **"Le debes a Mamá"** (tono `expense`) con "Capital … ·
+  intereses …"; **"Prestado"** (`neutral`, ícono `Landmark`) y **"Condiciones"** (ícono `Percent`). El tono es
+  redundante con la etiqueta.
+- **Cuentas**: no suman al disponible. El encabezado agrega "· Debes $ X en préstamos" y "· Te deben $ Y", y hay dos
+  secciones, **"Préstamos que debo (deudas)"** y **"Préstamos que me deben"**: cada fila con ícono `HandCoins` en un
+  cuadro `bg-secondary`, nombre y persona, "Debes" o "Te debe" encima del monto y enlace al detalle.
+- **Patrimonio**: lo que me deben es un activo; en la distribución **Por tipo** aparece como "Préstamo que me deben" y
+  en **Por entidad** en su propio grupo **"Préstamos que me deben"** (no en "Sin entidad"). Lo que debo es pasivo: no
+  aparece en la dona y entra en la línea de deudas de abajo.
+- **Widget "Préstamos"** del Resumen (`LoansWidget`, mismo archivo, solo si hay préstamos con saldo): "Te deben" y
+  "Debes" en dos columnas (`text-xl`, sin signo); los atrasados como aviso `bg-destructive/10 text-destructive` con
+  `TriangleAlert` y `role="status"` ("1 préstamo atrasado"); y "Próximo cobro" / "Próximo pago" en recuadros con borde:
+  el préstamo (enlace), el monto y "Cuota N el …" o "Fecha esperada el …" ("vencida el …" si pasó). Los widgets del
+  Resumen son 3, 4 o 5 según haya tarjetas y préstamos, y la rejilla se adapta: `lg:grid-cols-3` con 3,
+  `md:grid-cols-2 xl:grid-cols-4` con 4 y `md:grid-cols-2 xl:grid-cols-3` con 5.
 
 ## 6. Gráficas
 
@@ -420,10 +496,10 @@ Recharts 3 a través de componentes propios. **No uses Recharts directamente en 
 
 | Componente | Tipo | Dónde |
 |---|---|---|
-| `components/charts/time-series-chart.tsx` | Área, línea o barras en el tiempo | Resumen, Cajitas, Fondos, Tarjetas, Tableros |
+| `components/charts/time-series-chart.tsx` | Área, línea o barras en el tiempo | Resumen, Cajitas, Fondos, Tarjetas, Préstamos, Tableros |
 | `components/charts/donut-chart.tsx` | Dona + lista de valores | Resumen, Inversiones |
 | `components/charts/chart-tooltip.tsx` | `ChartTooltip` y `ChartLegend` | Todas |
-| `components/charts/monthly-table.tsx` | Tabla alternativa "Ver como tabla" | Resumen, Cajitas, Fondos, Tarjetas, Tableros |
+| `components/charts/monthly-table.tsx` | Tabla alternativa "Ver como tabla" | Resumen, Cajitas, Fondos, Tarjetas, Préstamos, Tableros |
 | `components/charts/palette.ts` | `CHART_COLORS`, `CHART_OTHER`, `CHART_GRID`, `topWithOther` | Todas |
 | `modules/dashboard/components/dashboard-charts.tsx` | Ingresos vs gastos (barras), patrimonio (área) | Resumen |
 | `modules/dashboard/components/net-flow-chart.tsx` | Ahorro neto (barras sobre/bajo cero) | Tableros |
@@ -431,6 +507,8 @@ Recharts 3 a través de componentes propios. **No uses Recharts directamente en 
 | `modules/dashboard/components/product-rates-chart.tsx` | Barras horizontales de E.A. por tipo | Tableros |
 | `modules/cards/components/card-debt-chart.tsx` | Deuda al cierre de cada mes (área, una serie) | Detalle de una tarjeta |
 | `modules/dashboard/components/card-report-charts.tsx` | Gasto por tarjeta (barras agrupadas), intereses y cuotas de manejo (barras), deuda por tarjeta (líneas; área si es una) | Tableros → "Tarjetas" (`cards-report.tsx`) |
+| `modules/loans/components/loan-owed-chart.tsx` | Lo que se debía al cierre de cada mes (área, una serie: "Me debe" o "Debo") | Detalle de un préstamo |
+| `modules/dashboard/components/loan-report-charts.tsx` | Intereses por mes, a favor y a cargo (barras agrupadas, 220 px); saldo al cierre de cada mes, te deben y debes (líneas; área si solo hay un lado) | Tableros → "Préstamos" (`loans-report.tsx`) |
 
 ### 6.1 Paleta categórica
 
@@ -461,7 +539,8 @@ otra variante (no el mismo color) para mantener ≥ 3:1 sobre las tarjetas oscur
 en **"Otros"** con `--chart-other`. Úsalo siempre antes de una dona o cualquier gráfica por categoría. El color
 corresponde al **puesto** (la más grande es morada), no a la categoría: el nombre se lee en la lista. Excepción con
 color por significado: `ProductRatesChart` colorea por tipo de producto en orden fijo (Cajitas = 1, CDTs = 2,
-Fondos = 3), nunca por rango.
+Fondos = 3, Préstamos = 4: `CHART_COLORS[3]`, azul), nunca por rango. El tipo "Préstamos" (los que me deben con
+interés, con su tasa mensual llevada a E.A.) solo aparece si hay alguno, y la leyenda solo lista los tipos presentes.
 
 **Tarjetas: color fijo por tarjeta, 5 + "Otras".** En Tableros → "Tarjetas" el color sigue a la **tarjeta**, no a su
 puesto: `cardSeries` (`modules/dashboard/domain/card-report.ts`) les da un lugar por **orden de creación** (incluidas
@@ -481,10 +560,15 @@ color que tienen en la de gasto.
 | "Otros" | `--chart-other` | `topWithOther` |
 | Cada tarjeta | `--chart-1` … `--chart-5` según su orden de creación | `CardSpendChart`, `CardDebtByMonthChart` |
 | "Otras" tarjetas (6.ª en adelante) | `--chart-other` | `cardSeries` |
-| Una sola serie | `--chart-1` (por defecto) | Patrimonio, saldo y tasa de cajitas y fondos; deuda de una tarjeta (detalle); intereses y cuotas de manejo |
+| Tipo de producto: Cajitas, CDTs, Fondos, Préstamos | `--chart-1`, `--chart-2`, `--chart-3`, `--chart-4` | `ProductRatesChart` |
+| Préstamos: a tu favor / te deben | `--chart-1` (morado) | `LoanInterestChart`, `LoanOwedByMonthChart` |
+| Préstamos: a tu cargo / debes | `--chart-3` (naranja) | `LoanInterestChart`, `LoanOwedByMonthChart` |
+| Una sola serie | `--chart-1` (por defecto) | Patrimonio, saldo y tasa de cajitas y fondos; deuda de una tarjeta y saldo de un préstamo (detalle); intereses y cuotas de manejo |
 
 **Ingreso vs gasto en gráficas es morado vs naranja, nunca verde vs rojo** (indistinguibles para deuteranopía y
-protanopía). El verde/rojo de `--income`/`--expense` es solo para texto con signo.
+protanopía). El verde/rojo de `--income`/`--expense` es solo para texto con signo. En las gráficas de préstamos el
+color sigue al **lado** (te deben / a tu favor = `--chart-1` morado, debes / a tu cargo = `--chart-3` naranja, como ingreso y gasto), el mismo en las dos
+gráficas, y la leyenda lo nombra ("A tu favor (te deben)", "A tu cargo (debes)", "Te deben", "Debes").
 
 ### 6.4 Reglas de forma
 
@@ -503,7 +587,8 @@ protanopía). El verde/rojo de `--income`/`--expense` es solo para texto con sig
 - **Cursor del tooltip**: en barras, banda `--muted` al 60 %; en líneas y áreas, línea de 1 px `--muted-foreground`.
 - **Dona**: agujero del 64 %, 1,5° entre segmentos, borde de 2 px color `--card`, total compacto al centro, sin
   animación.
-- **Alturas**: series de tiempo 260 px (tasa de cajita 200, intereses y cuotas de manejo 200), ahorro neto 240, dona
+- **Alturas**: series de tiempo 260 px (tasa de cajita 200, intereses y cuotas de manejo 200, intereses de préstamos
+  220), ahorro neto 240, dona
   220; barras horizontales según las filas (`filas × 44 + 32` en la comparación, `filas × 32 + 32` en tasas).
 
 ### 6.5 Tooltip, leyenda y texto
@@ -531,6 +616,8 @@ Toda gráfica tiene sus cifras en texto:
 | E.A. por producto | Tabla de productos debajo |
 | Deuda al cierre de cada mes (detalle de una tarjeta) | `MonthlyTable` "Ver como tabla" (columna "Deuda") |
 | Tarjetas en Tableros: gasto por tarjeta, intereses y cuotas, deuda por tarjeta | `MonthlyTable` en cada una (una columna por tarjeta + "Total"; "Cargos" en la de intereses) |
+| Lo que te debía / debías al cierre de cada mes (detalle de un préstamo) | `MonthlyTable` "Ver como tabla" (columna "Saldo") |
+| Préstamos en Tableros: intereses por mes, saldo al cierre de cada mes | `MonthlyTable` en cada una ("A tu favor" y "A tu cargo"; "Te deben" y "Debes", solo los lados que hay) |
 
 `MonthlyTable` es un `<details>` cerrado ("Ver como tabla") con `<caption class="sr-only">`, `th scope="col"` y
 `th scope="row"` por mes, cifras `tabular` alineadas a la derecha y `—` para valores vacíos.
@@ -544,6 +631,8 @@ Toda gráfica tiene sus cifras en texto:
 | ¿Cuánto por período (ingresos, gastos)? | **Barras verticales** | `TimeSeriesChart kind="bar"` |
 | ¿Cuánto por período con cada tarjeta? | **Barras verticales agrupadas** (una serie por tarjeta) | `CardSpendChart` |
 | ¿Cómo evoluciona la deuda de cada tarjeta? | **Líneas** (área si es una sola tarjeta) | `CardDebtByMonthChart` |
+| ¿Cuánto interés de préstamos a favor y a cargo cada mes? | **Barras verticales agrupadas** (dos series) | `LoanInterestChart` |
+| ¿Cómo evoluciona lo que me deben y lo que debo? | **Líneas** (área si solo hay un lado) | `LoanOwedByMonthChart`; en el detalle, `LoanOwedChart` (área) |
 | ¿Sobra o falta cada mes? | Barras sobre/bajo cero | `NetFlowChart` |
 | ¿Cada categoría vs el período anterior? | **Barras horizontales** agrupadas | `CategoryComparisonChart` |
 | Ranking con nombres largos | Barras horizontales | `ProductRatesChart` |

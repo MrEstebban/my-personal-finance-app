@@ -776,6 +776,14 @@ export async function draftLoanFromText(
   const candidates = loans.filter((l) => l.direction === direction && l.writtenOffAt === null);
   const { loan, ambiguous } = matchLoan(candidates, msg.personHint);
   if (ambiguous.length) return { kind: "choose_loan", loans: ambiguous.map((l) => l.name) };
+  // "le pagué a la señora 20k" sin préstamo es un gasto normal; pero "juan me pagó 200k" es dinero que llega: sin un
+  // préstamo con esa persona no se adivina (no es un gasto), se pregunta.
+  if (msg.kind === "PAYMENT_IN" && !loan) {
+    return {
+      kind: "error",
+      message: `No encontré un préstamo de “${msg.personHint}” que te deba. Revisa el nombre en /prestamos o, si es un ingreso, empieza con "i" (i ${text.trim()}).`,
+    };
+  }
   if (payment && !loan) return null;
   if (msg.date > today) return { kind: "error", message: "La fecha no puede ser futura." };
 
@@ -849,7 +857,8 @@ export async function draftLoanFromText(
   if (monthlyRatePct > MAX_MONTHLY_RATE_PCT) {
     return { kind: "error", message: `Revisa la tasa: es mensual en porcentaje (máximo ${MAX_MONTHLY_RATE_PCT} %).` };
   }
-  const counterparty = capitalize(msg.personHint).slice(0, 60);
+  // El alias del chat lleva "_" en lugar de espacios ("juan_pablo" → "Juan pablo").
+  const counterparty = capitalize(msg.personHint.replace(/_/g, " ")).slice(0, 60);
   const draft = await createDraft(userId, chatId, {
     action: "LOAN",
     op: "NEW",

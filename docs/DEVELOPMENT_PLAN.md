@@ -102,8 +102,11 @@ Requisitos funcionales (solicitados por el usuario):
     (`@tarjeta`, `/tarjetas`, pagar con confirmación) y recordatorios de pago.
 14. **Préstamos entre personas** (pedido el 2026-12-23): llevar lo que le presto a otras personas y lo que me
     prestan, con o sin **interés mensual** (sobre el saldo que queda —por defecto— o sobre el monto inicial),
-    pagados **cuando se pueda** (por defecto) o en **cuotas fijas**. Por construir en la **Fase 19**; decisiones
-    confirmadas en 19.0 (D-31 a D-34 y [ADR 0017](adr/0017-prestamos-en-el-libro-contable.md)).
+    pagados **cuando se pueda** (por defecto) o en **cuotas fijas**. Construido en la **Fase 19** (19.1–19.10):
+    pantalla Préstamos con su detalle, abonos con el reparto entre intereses y capital, cuotas fijas, "dar por
+    perdido" / "me la perdonaron"; Cuentas, Movimientos, patrimonio, Resumen y Tableros; Telegram (`/prestamos`,
+    registrar con confirmación) y recordatorios de cobro y de pago. Decisiones en 19.0 (D-31 a D-34 y
+    [ADR 0017](adr/0017-prestamos-en-el-libro-contable.md)).
 
 Referencia visual: app con pestañas Resumen / Registrar / Historial / Configuración, KPIs en tarjetas,
 dona de gastos por categoría, barras ingresos vs gastos, línea de saldo y metas de ahorro con barra de
@@ -365,14 +368,24 @@ no achican la entidad en la distribución); el reporte de Tableros suma interese
 `LOAN_RECEIVABLE` (*me deben*: activo) o `LOAN_PAYABLE` (*debo*: pasivo, saldo **negativo**, en `LIABILITY_TYPES` como
 las tarjetas), con una ficha `LoanDetails` (persona y condiciones). Prestar, recibir dinero prestado y abonar son
 `TRANSFER` (no son gasto ni ingreso); un préstamo que ya existía entra con su saldo inicial. Solo en pesos (dólares al
-backlog).
+backlog). *Al implementar (19.1–19.5):* el nombre por defecto es "Préstamo a …" / "Deuda con …"; el dinero sale o llega
+a una cuenta de banco, billetera, efectivo o cajita, activa y en pesos; los selectores solo ofrecen préstamos en
+Movimientos y Registrar (como origen o destino de una transferencia, que cuenta como prestar o abonar) y un ingreso o
+gasto sobre un préstamo se rechaza; en el patrimonio, lo que me deben tiene su propio grupo ("Préstamos que me deben")
+en la distribución por entidad y lo que debo es pasivo (como las tarjetas).
 
 **D-32. Intereses de los préstamos.** Tasa **mensual** en % (0 = sin interés), causada **sola** cada mes en el día
 pactado, **sobre el capital pendiente** (por defecto) o **sobre el monto prestado**, con el capital **al inicio del
 periodo** (un abono o desembolso cuenta desde el mes siguiente) y **nunca sobre intereses atrasados**. Me deben →
 `YIELD`; debo → `FEE`: los dos aparte de "Ingresos/Gastos del mes" (D-9, D-30), `source = SYSTEM`. Un registro por
 préstamo y periodo (`LoanInterestCharge`, como `CardInstallmentCharge`) evita duplicarlos; un movimiento o cambio con
-fecha anterior recalcula los causados desde esa fecha.
+fecha anterior recalcula los causados desde esa fecha. *Al implementar (19.2, 19.3 y 19.8):* el día de los intereses
+es, por defecto, el del préstamo (o el de la primera cuota) y el primer periodo dura al menos 15 días
+(`firstInterestDate`); los periodos cerrados se causan al crear el préstamo, con cada operación sobre él y con el cron
+diario (`accrueDueLoanInterest`, que recupera los días en que no corrió); mientras tanto, las pantallas los proyectan
+("Por registrar"). Cambiar las condiciones recalcula desde el inicio (la tasa no tiene historial). *Corregido en
+19.10:* si el préstamo queda en 0 antes del día de causación (saldado, dado por perdido o perdonado a mitad del
+periodo), ese periodo ya no causa intereses; antes los causaba y el préstamo volvía a "Al día" con saldo.
 
 **D-33. Abonos y forma de pago.** Cada abono paga **primero los intereses pendientes** y luego el capital (art. 1653
 del Código Civil); el reparto, el capital pendiente y el estado (al día, atrasado, saldado) se derivan de los
@@ -380,11 +393,23 @@ movimientos. Forma de pago **cuando se pueda** (por defecto, con fecha esperada 
 saldo: cuota fija por el sistema francés, la tabla de 18.13; base monto prestado: capital / n + tasa × monto), con el
 estado de cada cuota derivado. Si no se va a pagar: **"Dar por perdido"** (me deben) = `EXPENSE` en "Préstamos
 incobrables"; **"Me la perdonaron"** (debo) = `INCOME` en "Deudas perdonadas"; en los dos el saldo queda en 0.
+*Al implementar (19.2–19.4):* un abono no puede superar lo que se debía en su fecha; el cierre usa lo que se debía ese
+día (con los intereses causados hasta entonces) y se puede deshacer ("Deshacer cierre"); lo abonado cubre las cuotas
+en orden (Pagada, Parcial, Pendiente, Vencida desde el día siguiente); archivar exige saldo 0 y eliminar, que no haya
+abonos ni más movimientos.
 
 **D-34. Préstamos en Telegram y recordatorios.** `/prestamos` para consultar, y abonos y préstamos nuevos desde el chat
 **siempre con borrador y confirmación** (como los pagos de tarjeta, D-29), con "↩️ Deshacer". Recordatorios de
 **cobro** (me deben) y de **pago** (debo) antes de una cuota o fecha esperada y al atrasarse, configurables o apagados
-en Preferencias, con el esquema idempotente de D-25 (marca por préstamo antes de enviar).
+en Preferencias, con el esquema idempotente de D-25 (marca por préstamo antes de enviar). *Al implementar (19.7–19.8):*
+frases `juan me pagó 200k @nequi`, `le pagué a mamá 300k`, `le presté 500k a juan` y `mamá me prestó 1M al 2%`; la
+persona se busca solo entre los préstamos de ese lado (una pista con más palabras es otra persona: "Juan Pablo" no es
+"Juan"; desde 19.10 cada palabra escrita debe estar en el nombre); un abono que hago a alguien sin préstamo sigue
+el camino normal de gastos, pero el dinero que llega de alguien sin préstamo responde con un error (no se adivina);
+prestar más por el chat no
+cambia la tasa; `/deshacer` borra el préstamo entero si era nuevo. La IA solo recibe los nombres de las personas.
+Recordatorios: N días antes de la próxima cuota o fecha acordada (por defecto 3, `User.loanReminderDays`), el mismo
+día y uno por cada fecha vencida nueva, en un solo mensaje por usuario (`LoanDetails.lastReminderOn`).
 
 ---
 
@@ -415,7 +440,7 @@ Fuente de verdad: `prisma/schema.prisma` (está comentado). Resumen:
 
 | Grupo | Tablas |
 |---|---|
-| Autenticación | `User` (username, passwordHash, totpSecretEnc, totpEnabled, totpLastStep, defaultAccountId, cardReminderDays), `Session`, `RecoveryCode`, `LoginAttempt` |
+| Autenticación | `User` (username, passwordHash, totpSecretEnc, totpEnabled, totpLastStep, defaultAccountId, cardReminderDays, loanReminderDays), `Session`, `RecoveryCode`, `LoginAttempt` |
 | Núcleo contable | `Institution`, `Account` (type, currency, openingBalance, openingDate, parentAccountId, archived), `Category` (kind, icon, color, keywords[]), `Transaction` (date, type, amount, accountId, counterpartAccountId, counterpartAmount, categoryId, cardId, note, source, recurringRuleId) |
 | Cajitas | `PocketDetails` (goalAmount, goalDate), `PocketRate` (effectiveFrom, rateEa) |
 | CDTs | `CdtDetails` (principal, startDate, termDays, maturityDate, rateEa, interestPayment, withholdingPct, certificateNumber, autoRenew, status, liquidatedAt, renewedToId) |
@@ -423,11 +448,13 @@ Fuente de verdad: `prisma/schema.prisma` (está comentado). Resumen:
 | Inversiones | `Instrument` (ticker, kind, currency), `Trade` (type, qty, price, fees, transactionId), `PriceQuote`, `ExchangeRate` |
 | Recurrentes | `RecurringRule` (type, amount, accountId, categoryId, frequency, nextDate, endDate, active) |
 | Telegram | `TelegramLink` (chatId), `TelegramLinkCode` (código temporal), `TelegramDraft` (borrador IA) |
-| Tarjetas (Fase 18) | `Card` (kind, name, network, last4, accountId, creditLimit), `CardCycle` (effectiveFrom, closingDay, dueDay o dueDaysAfterClosing), `CardStatement` (periodStart, closingDate, dueDate, statementBalance, minimumPayment, source, lastReminderOn), `CardPayment` (transactionId, statementId, kind); `Transaction.cardId`; `AccountType.CREDIT_CARD`; `User.cardReminderDays` |
+| Tarjetas (Fase 18) | `Card` (kind, name, network, last4, accountId, creditLimit), `CardCycle` (effectiveFrom, closingDay, dueDay o dueDaysAfterClosing), `CardStatement` (periodStart, closingDate, dueDate, statementBalance, minimumPayment, source, lastReminderOn), `CardPayment` (transactionId, statementId, kind), `CardInstallmentPlan` y `CardInstallmentCharge` (compras a cuotas, 18.13); `Transaction.cardId`; `AccountType.CREDIT_CARD`; `User.cardReminderDays` |
+| Préstamos (Fase 19) | `LoanDetails` (accountId, counterparty, startDate, monthlyRate, interestBase, interestDay, repayment, installments, firstDueDate, expectedPayoffDate, writtenOffAt, writeOffTransactionId, lastReminderOn), `LoanInterestCharge` (accountId, periodEnd, transactionId; único por préstamo y periodo); `AccountType.LOAN_RECEIVABLE` (activo) y `LOAN_PAYABLE` (pasivo); `User.loanReminderDays` |
 
 Migraciones existentes: `20261213043549_init`, `20261213044520_user_totp_last_step`,
-`20261215163834_telegram_cdt_reminder_day`, `20261215213507_cards`, `20261216202951_card_reminder_days` (Fase 18). Detalle de cada tabla en
-[DATA_MODEL.md](DATA_MODEL.md), incluidas las de tarjetas.
+`20261215163834_telegram_cdt_reminder_day`, `20261215213507_cards`, `20261216202951_card_reminder_days`,
+`20261216214952_card_installments` (Fase 18) y `20261223201904_loans` (Fase 19). Detalle de cada tabla en
+[DATA_MODEL.md](DATA_MODEL.md), incluidas las de tarjetas y préstamos.
 Datos por defecto al crear usuario (`src/modules/onboarding/defaults.ts`): 10 entidades colombianas y 24
 categorías (16 de gasto, 8 de ingreso) con palabras clave para el bot.
 
@@ -450,9 +477,14 @@ categorías (16 de gasto, 8 de ingreso) con palabras clave para el bot.
 | Extracto y pagos | saldo facturado = deuda al corte; mínimo del banco; montos de mínimo / total del extracto / total de la deuda (nunca más que la deuda); estado derivado de los pagos | `modules/cards/domain/statement.ts`, `modules/cards/statements.ts` |
 | Recordatorios de tarjeta | N días antes, el mismo día y al vencer sin cubrir el mínimo (una vez cada uno) | `modules/cards/domain/reminders.ts` |
 | Patrimonio con tarjetas | las de crédito son pasivo: restan del total, fuera de la distribución por entidad | `modules/dashboard/domain/net-worth.ts` |
+| Interés de un préstamo | cada mes, el día pactado: tasa mensual × capital al inicio del periodo (sobre el saldo) o × monto prestado; nunca sobre intereses; primer periodo ≥ 15 días | `modules/loans/domain/interest.ts` |
+| Abono a un préstamo | primero a los intereses pendientes y luego al capital; no más de lo que se debía en esa fecha | `modules/loans/domain/loan.ts` |
+| Cuotas de un préstamo | sobre el saldo: cuota fija (sistema francés); sobre el monto prestado: capital / n + tasa × monto; estado de cada cuota según lo abonado | `modules/loans/domain/installments.ts`, `lib/amortization.ts` |
+| Recordatorios de préstamo | N días antes de la próxima cuota o fecha acordada, el mismo día y una vez por cada fecha vencida nueva | `modules/loans/domain/reminders.ts` |
+| Patrimonio con préstamos | me deben = activo (grupo "Préstamos que me deben"); debo = pasivo; E.A. de un préstamo con interés = `(1 + tasa mensual)^12 − 1` | `modules/dashboard/domain/net-worth.ts`, `lib/finance.ts` |
 
 Ejemplo verificado en pruebas: CDT de $10.000.000 a 90 días al 12 % E.A. → interés bruto ≈ $283.381,57. Fórmulas y
-ejemplos de tarjetas en [FINANCIAL_CALCULATIONS.md](FINANCIAL_CALCULATIONS.md).
+ejemplos de tarjetas y préstamos en [FINANCIAL_CALCULATIONS.md](FINANCIAL_CALCULATIONS.md).
 
 ---
 
@@ -462,7 +494,7 @@ Funciones que otros módulos (sobre todo Resumen/Tableros) deben consumir. **Man
 
 | Módulo | Función | Estado |
 |---|---|---|
-| accounts | `listAccounts(userId, {types?, includeArchived?, asOf?})`, `ledgerDeltas(userId, asOf)`, `monthlyLedgerDeltas(userId)`, `accountBalanceAsOf(client, accountId, asOf)` (dentro de una transacción de BD), `listAccountOptions(userId)`, `getAccount` | ✅ |
+| accounts | `listAccounts(userId, {types?, includeArchived?, asOf?})`, `ledgerDeltas(userId, asOf)`, `monthlyLedgerDeltas(userId)`, `accountBalanceAsOf(client, accountId, asOf)` (dentro de una transacción de BD), `listAccountOptions(userId, {includeLoans?})` (sin préstamos salvo en Movimientos y Registrar), `getAccount` | ✅ |
 | accounts/service | `assertOwnedAccount(client, userId, accountId, allowedTypes?)`, `assertOwnedInstitution` | ✅ |
 | transactions | `createTransaction(userId, input, {source?, recurringRuleId?})` (ingreso/gasto con `cardId` opcional, validado o deducido de la cuenta de una tarjeta de crédito), `updateTransaction`, `deleteTransaction`, `listTransactions(userId, filters)`, `exportTransactions`, `listRecentTransactions`, `listAccountTransactions`, `getTransaction` | ✅ |
 | categories | `listCategories`, `listCategoryOptions` | ✅ |
@@ -472,10 +504,11 @@ Funciones que otros módulos (sobre todo Resumen/Tableros) deben consumir. **Man
 | funds | `getFundsOverview(userId)` → `{ funds[{id,name,institution,balance,rateEa,lastSnapshotDate,yieldLast30d}], totalBalance }`, `listFunds`, `getFundDetail` | ✅ |
 | investments | `listInstruments(userId)` → `[{id,ticker,name,kind,currency,exchange,lastQuote,tradeCount}]`; `getPositionsValueByAccount(userId, asOf?)` → `Map<accountId, valor>`; `getPositionsValueSeries(userId, monthEnds[])` → `Map<fecha, Map<accountId, valor>>`; `getPortfolio(userId)` → `{accounts[{id,name,currency,cash,open[],closed[],totals,totalValue,totalValueCop}], totalsCop, usdRate, missingRate, recentTrades[]}`. Valores en la moneda de la cuenta (sin efectivo en ByAccount/Series) | ✅ |
 | fx | `getRateAsOf(userId, currency, date?)`, `listRates`, `listRecentRates` | ✅ |
-| telegram | `listTelegramLinks`, `isTelegramBotConfigured`, `getTelegramBotUsername`, `sendCdtReminders`, `sendCardReminders`, `handleWebhookUpdate`; para el bot: `recordFromText`, `draftCardPaymentFromText`, `confirmDraft`, `getChatCards` | ✅ |
-| dashboard | `getMonthlyCashflow(userId, {end?, count?})` → `{months[{month,income,expense,net,savingsRate}], missingRate}`; `getMonthSummary(userId, month?)` → `{current, previous, missingRate}`; `getExpensesByCategory(userId, month?)` → `{items[{categoryId,name,color,icon,total,pct}], total, missingRate}`; `getNetWorth(userId)` → `{total, assets, liabilities, byType[], byInstitution[], missingRate, usdRate, cdtAccruedInterest}` (tarjetas de crédito como pasivo, fuera de `byInstitution`); `getNetWorthHistory(userId, {end?, count?})` → `{points[{month,date,total,byType,missingRate}], missingRate}`; `getCardsReport(userId, {from, to})` → `{hasCards, hasCreditCards, series[{key,name,colorIndex}], creditSeries, spend[], fees[], debt[], totals{spend,fees,debtNow}, missingRate}` | ✅ |
+| telegram | `listTelegramLinks`, `isTelegramBotConfigured`, `getTelegramBotUsername`, `sendCdtReminders`, `sendCardReminders`, `sendLoanReminders`, `handleWebhookUpdate`; para el bot: `recordFromText`, `draftCardPaymentFromText`, `draftLoanFromText`, `confirmDraft`, `undoLastTelegramTransaction`, `undoTelegramLoanMovement`, `getChatCards`, `getChatLoans` | ✅ |
+| dashboard | `getMonthlyCashflow(userId, {end?, count?})` → `{months[{month,income,expense,net,savingsRate}], missingRate}`; `getMonthSummary(userId, month?)` → `{current, previous, missingRate}`; `getExpensesByCategory(userId, month?)` → `{items[{categoryId,name,color,icon,total,pct}], total, missingRate}`; `getNetWorth(userId)` → `{total, assets, liabilities, byType[], byInstitution[], missingRate, usdRate, cdtAccruedInterest}` (tarjetas de crédito como pasivo, fuera de `byInstitution`); `getNetWorthHistory(userId, {end?, count?})` → `{points[{month,date,total,byType,missingRate}], missingRate}`; `getCardsReport(userId, {from, to})` → `{hasCards, hasCreditCards, series[{key,name,colorIndex}], creditSeries, spend[], fees[], debt[], totals{spend,fees,debtNow}, missingRate}`; `getLoansReport(userId, {from, to})` → `{hasLoans, hasReceivable, hasPayable, interest[], owed[], totals{earned,paid,receivableNow,payableNow}}`; `getNetWorth` también trae los préstamos (me deben como activo con su grupo, debo como pasivo) | ✅ |
 | recurring | `nextOccurrence`, `dueOccurrences`, `upcomingDates`, `planRun` (dominio); `listRecurringRules(userId)`, `runDueRecurring({userId?, today?})` → `{rules, created, skipped, paused, finished, errors}` | ✅ |
 | cards | `listCards(userId, {includeArchived?})`, `getCardDetail(userId, cardId)`; `getCardsOverview(userId)` → `{cards[{id,name,last4,network,institution,debt,creditLimit,available,usedPct,currentPeriod,pendingStatement (cerrado o estimado)}], totalDebt, totalLimit, nextPayment{cardId,name,dueDate,amount,isMinimum,status}, overdueCount}`; `paymentPreview`, `nextCardPayment` (`cards/preview.ts`); `closeStatement(userId, cardId, closingDate)` (idempotente), `recordStatement(userId, input)` (datos del banco), `payCard(userId, input, {source?})` → `{id, amount, statementId, warning}`, `undoCardPayment(userId, transactionId)`, `syncCardPayment(tx, userId, transactionId)` (lo llama `transactions/service`); `listCardOptions(userId, {includeArchived?})` (selectores), `adjustCardDebt`; `closeDueStatements({userId?, today?})` → `{cards, created, recalculated, errors}` (cron); `getCardReminderDays`, `setCardReminderDays`; dominio: `suggestedPaymentAmount`, `checkPayment`, `statementState`, `cardReminderKind` | ✅ (18.4–18.9) |
+| loans | `listLoans(userId, {includeArchived?})` → `LoanSummary[]` (`owed`, `principal`, `pendingInterest`, `status`, `nextDue`, `overdueInstallments`…), `getLoanDetail(userId, loanId)` (periodos de interés, cuotas, reparto de abonos, saldo por mes, movimientos), `getLoansOverview(userId)` / `summarizeLoans(loans)` → `{receivable{total,count}, payable{total,count}, nextCollection, nextPayment, overdueCount}`; `createLoan(userId, input, {source?})` → `{id, transactionId}`, `updateLoan`, `lendMore(…, {source?})`, `recordLoanPayment(…, {source?})` → `{id, toInterest, toPrincipal}`, `writeOffLoan` → `{id, amount}`, `undoLoanWriteOff`, `setLoanArchived`, `deleteLoan`; `syncLoansAfterMovement(tx, userId, accountIds, from, today)` (lo llama `transactions/service`); `accrueDueLoanInterest({userId?, today?})` → `{loans, created, errors}` (cron); `listLoanReminderCandidates`, `getLoanReminderDays`, `setLoanReminderDays`; dominio: `splitPayment`, `checkLoanPayment`, `projectLoan`, `loanInstallmentSchedule`, `loanDueDates`, `loanReminderKind` | ✅ (19.2–19.8) |
 
 ---
 
@@ -1756,7 +1789,7 @@ en Cuentas, Tarjetas y el patrimonio, sin contar dos veces el gasto; llegan los 
 *Verificación por paso:* `npm run check` + `npm run test:integration` (desde 18.3) + `npm run test:e2e` (desde 18.10)
 + prueba en el navegador; documentos actualizados en 18.10–18.12.
 
-### Fase 19 — Préstamos entre personas ⬜
+### Fase 19 — Préstamos entre personas ✅
 
 **Objetivo:** llevar el dinero que **le presto a otras personas** (me deben) y el que **me prestan** (debo), con o
 sin **interés mensual**, pagado **cuando se pueda** o en **cuotas fijas**: cuánto se debe hoy (capital e intereses),
@@ -1818,7 +1851,7 @@ todas como la recomendación):
 | 19.7 | **Telegram**: persona del préstamo en la coincidencia difusa (como `@tarjeta`); `/prestamos` (me deben / debo, saldos, próximo cobro o pago); registrar con **borrador y confirmación**: `juan me pagó 200k @nequi`, `le pagué a mamá 300k @nomina`, `le presté 500k a juan @nequi`; "↩️ Deshacer"; préstamos en el contexto de la IA; `BOT_COMMANDS`, `HELP_TEXT` y pruebas del parser y los mensajes | ✅ |
 | 19.8 | **Cron y recordatorios**: en `runDailyJobs`, causar los intereses del día (idempotente, recupera días perdidos); recordatorio por Telegram N días antes de una cuota o fecha esperada (de cobro y de pago, configurable en Preferencias) y aviso de atraso, marcado antes de enviar (`LoanDetails.lastReminderOn`) para no duplicar; pruebas (incluida la de corridas repetidas) | ✅ |
 | 19.9 | **Pruebas E2E y plan de pruebas**: prueba de humo (prestar con interés → ver el saldo en Préstamos y el patrimonio sin cambiar → registrar un abono y ver el reparto); `docs/PLAN_DE_PRUEBAS.md`: sección "Fase 19 — Préstamos" (PRE-01…: crear los dos tipos, las dos bases, las dos formas de pago, abonos, intereses causados, atrasos, saldar y dar por perdido, Telegram, recordatorios, Resumen/Tableros, celular y modo oscuro) y tabla resumen recalculada | ✅ |
-| 19.10 | **Documentación**: `DATA_MODEL.md`, `ARCHITECTURE.md` (módulo `loans`, ER, cron), `FINANCIAL_CALCULATIONS.md` (interés mensual con las dos bases, reparto de abonos, cuotas fijas, ejemplos calculados con las funciones reales), `USER_GUIDE.md` (pantalla Préstamos, glosario, preguntas frecuentes como "¿por qué prestar no es un gasto?"), `TELEGRAM_BOT.md`, `DESIGN_SYSTEM.md`, `README.md` y este plan (secciones 3, 6, 8, 9 y 10). Comprobar enlaces y anclas | ⬜ |
+| 19.10 | **Documentación**: `DATA_MODEL.md`, `ARCHITECTURE.md` (módulo `loans`, ER, cron), `FINANCIAL_CALCULATIONS.md` (interés mensual con las dos bases, reparto de abonos, cuotas fijas, ejemplos calculados con las funciones reales), `USER_GUIDE.md` (pantalla Préstamos, glosario, preguntas frecuentes como "¿por qué prestar no es un gasto?"), `TELEGRAM_BOT.md`, `DESIGN_SYSTEM.md`, `README.md` y este plan (secciones 3, 6, 8, 9 y 10). Comprobar enlaces y anclas | ✅ |
 
 **Resultado de 19.0 (2026-12-23).** El usuario respondió las 10 preguntas (tabla de arriba; las dos primeras al pedir
 la fase y las demás como la recomendación):
@@ -2071,6 +2104,64 @@ la tabla compartida):
   (`loan-form-dialog.tsx`). Comprobado en el navegador (usuario temporal, sin capturas).
 - Verificación: `npm run check` (469 unitarias, build), `npm run test:integration` (127) y `npm run test:e2e` (3).
 
+**Resultado de 19.10 (2026-12-23).** Documentación de préstamos, verificada contra el código:
+- `DATA_MODEL.md`: sección nueva **12. Préstamos** (cómo se registra cada operación, `LoanDetails` y
+  `LoanInterestCharge` con todos sus campos, estados derivados, restricciones y quién escribe cada uno); tipos de cuenta,
+  `User.loanReminderDays`, relaciones, cascadas, borradores del bot, regla de integridad 15, migración
+  `20261223201904_loans` y mapa con 29 tablas y 18 enums. Se renumeraron 13–16 y se corrigieron restos de la Fase 18
+  (la migración `card_installments`, los conteos de tablas, `FEE` de las cuotas y `CardInstallmentPlan` al borrar).
+- `ARCHITECTURE.md`: módulo `loans` en la tabla y el grafo (con el enlace controlado `transactions → syncLoansAfterMovement`),
+  `prestamos/`, la rama de préstamos del bot (§6.4), el cron en el orden real (§6.5: intereses y recordatorios), tipos de
+  cuenta en el ER (§7.1–7.2) y Seguridad; conteos de pruebas al día.
+- `FINANCIAL_CALCULATIONS.md`: sección nueva **9. Préstamos entre personas** (registro de cada operación; reglas de
+  condiciones, intereses —con las dos bases—, abonos, cuotas fijas, cierre y recordatorios) con ejemplos **calculados
+  ejecutando las funciones reales**: Juan, Ana con las dos bases, fechas de causación, cuotas francés / monto prestado
+  y meses cortos, dar por perdido, línea de tiempo de recordatorios, Resumen/Tableros y patrimonio. Se renumeraron
+  10–12.
+- `USER_GUIDE.md`: sección nueva **7. Préstamos** (7.1–7.11) y préstamos en el orden de configuración, menú, Resumen,
+  Movimientos, Cuentas, Tableros (12.5), Recurrentes, Telegram y Preferencias; glosario (12 términos nuevos) y preguntas
+  frecuentes ("¿Por qué prestar no es un gasto?", abono casi todo a intereses, intereses "Por registrar", abono
+  mensual fijo, gasto o ingreso en un préstamo, "Atrasado"). Se renumeraron 8–15 con sus anclas.
+- `TELEGRAM_BOT.md`: sección nueva **6. Préstamos** (sintaxis, ejemplos y rechazos **pasados por el parser real**, a
+  qué préstamo va, cuenta, errores, borrador y deshacer, `/prestamos`, trampas), la IA con `loanPeople`, **10.
+  Recordatorios (CDTs, tarjetas y préstamos)**, 9 filas de solución de problemas y la sección técnica. Se renumeraron
+  7–12.
+- `DESIGN_SYSTEM.md` (estados del préstamo y de las cuotas, "Por registrar", el diálogo del abono con su reparto, el
+  formulario de condiciones, §5.9 "Deudas y préstamos", gráficas y colores), `SECURITY.md` (qué datos se guardan, la
+  IA solo recibe los nombres, §7.6 préstamos en Telegram y recordatorios), `DEPLOYMENT.md` (cron, migración de la Fase
+  19 tras `git pull` y al desplegar, el aviso de `migrate dev` con enums) y `README.md`.
+- Este plan: requisito 14 construido (§3); lo que se precisó al implementar D-31 a D-34 (§6); `User`, tablas y
+  migraciones (§8, que además no listaba `card_installments` de la Fase 18); reglas de préstamos (§9); contratos de
+  `accounts`, `telegram`, `dashboard` y `loans` (§10); riesgos (§12).
+- Lo escribieron cuatro sub-agentes en paralelo (modelo de datos, arquitectura, despliegue y seguridad; cálculos; guía
+  de usuario, README y diseño; bot) y se revisó. **Errores encontrados al documentar y corregidos** (con pruebas):
+  - Un préstamo **saldado o dado por perdido a mitad de un periodo** volvía a causar el interés de ese periodo al
+    cerrarlo (la base es el capital al inicio): quedaba otra vez "Al día" con $ 20.000, contra lo que promete el
+    diálogo ("Desde esa fecha no se cobran más intereses"), y una prueba de integración con fechas fijas iba a fallar
+    desde el 01/01/2027. Ahora `accrueInterest` no causa un periodo si el capital quedó en 0 antes del día de
+    causación (saldar ese mismo día sí paga el interés del día). 2 pruebas unitarias nuevas, la del cierre ajustada y
+    una de integración que causa con una fecha futura.
+  - En el chat, una sola palabra en común bastaba para emparejar a la persona (`juan carlos me pagó 50k` abonaba al
+    préstamo de **Juan Pablo**) y las palabras sueltas se sumaban al nombre (`juan me pagó 200k de la deuda` → "juan
+    deuda"; `le presté 500k a juan para el arriendo` creaba "Juan para arriendo"). Ahora la persona es el primer grupo
+    de palabras (lo cierran el verbo, el monto, la cuenta, la fecha, la tasa o `para`/`por`/`porque`/`que`/`pues`) y
+    cada palabra escrita debe estar en el nombre.
+  - `juan me pagó 200k` sin un préstamo con Juan se guardaba como **gasto** (el tipo por defecto). Ahora responde
+    "😕 No encontré un préstamo de “juan” que te deba…" y sugiere `i …` si era un ingreso; un tipo explícito al inicio
+    (`i`, `g`, `ingreso`, `gasto`, `/i`, `/g`) hace que no se lea como préstamo. Los préstamos nuevos con el alias
+    `juan_pablo` se llaman "Juan pablo" (sin `_`).
+  - Menores: la gráfica de préstamos de Tableros usaba verde para "a tu cargo / debes" (ahora naranja, la regla de
+    ingreso vs gasto del sistema de diseño); la pista de "Patrimonio hoy" sin deudas ahora nombra los préstamos; dos
+    comentarios desactualizados (`net-worth.ts` y el de borrar intereses en `transactions/service.ts`).
+  - Pruebas nuevas: 3 del dominio de intereses, 2 del parser, 1 del emparejamiento y 2 casos de integración (bot y
+    servicio). Mutaciones: 6 de 6 detectadas (persona sin cortar, sin tipo explícito, sin `para`, una palabra basta,
+    dinero recibido sin préstamo como gasto, cierre a mitad de periodo que causa).
+  - Quedan en la §12 (f a k) los que no se corrigieron.
+- También se cerró un `npm run db:migrate` de 19.1 que seguía colgado en segundo plano esperando una respuesta (la
+  migración ya estaba aplicada con `--create-only` + `db:deploy`).
+- Verificación: `npm run check` limpio (lint, tipos, 474 pruebas unitarias en 52 archivos y build), 127 pruebas de
+  integración en 19 archivos, 3 E2E (tarjetas, préstamos y smoke) y 325 enlaces y anclas sin rotos.
+
 *Aceptación de la fase:* se puede registrar un préstamo que hice y uno que me hicieron, con y sin interés, con
 interés sobre el saldo o sobre el monto prestado, pagado cuando se pueda o en cuotas fijas; los intereses se causan
 solos cada mes sin duplicarse; cada abono muestra cuánto fue a intereses y cuánto a capital; "me deben" y "debo"
@@ -2149,13 +2240,22 @@ adelantarse si quieres publicar antes).
   y `payCard`, al confirmar, con los de la fecha del pago; con una fecha pasada el monto confirmado puede diferir del
   mostrado (o un abono puede fallar al confirmar). Raro en la práctica (se paga con fecha de hoy); está documentado en
   TELEGRAM_BOT.md. Opción: calcular el borrador con la deuda a la fecha del pago.
-- *Préstamos* (19.3): (a) hasta el cron de 19.8, los intereses de un mes cerrado solo se registran cuando hay una
-  operación en el préstamo; las pantallas los muestran igual (proyección) pero el saldo contable —y el patrimonio—
-  los incluye solo al registrarlos. (b) Un movimiento con fecha anterior (o cambiar las condiciones) vuelve a causar
+- *Préstamos* (19.3): (a) los intereses de un mes cerrado se registran con la siguiente operación del préstamo o con
+  el cron diario (19.8); entre el cierre del periodo y la corrida del cron, las pantallas los muestran ("Por
+  registrar") pero el saldo contable —y el patrimonio— todavía no. (b) Un movimiento con fecha anterior (o cambiar las condiciones) vuelve a causar
   los intereses de los periodos siguientes, también los que se habían borrado a mano. (c) Un `YIELD`/`FEE` puesto a
   mano en la cuenta de un préstamo (no causado por la app) cuenta como desembolso. (d) La tasa no tiene historial:
   cambiarla recalcula desde el inicio. (e) Recurrentes no programa transferencias: un abono mensual fijo a un préstamo
-  se registra a mano (o con el bot, 19.7); opción futura: reglas recurrentes de tipo transferencia.
+  se registra a mano (o con el bot, 19.7); opción futura: reglas recurrentes de tipo transferencia. Encontrados al
+  documentar (19.10), sin corregir: (f) en el chat, un préstamo **saldado** que no se ha archivado sigue contando:
+  `le presté …` a esa persona le presta más (lo reabre) en vez de crear uno nuevo. (g) "↩️ Deshacer" sobre la
+  confirmación de un préstamo **nuevo** después de que ya tiene otro movimiento borra solo la transferencia inicial (como
+  borrarla en Movimientos), no el préstamo; el saldo puede quedar raro hasta corregirlo en la app. (h) Los préstamos
+  creados desde el chat quedan "cuando se pueda" sin fecha esperada: no envían recordatorios hasta ponerla en la app.
+  (i) `writeOffLoan` busca la categoría por nombre exacto: reutiliza una "Préstamos incobrables" archivada y puede
+  crear una casi duplicada si la del usuario difiere en mayúsculas. (j) `adjustBalance` (Cuentas → "Cuadrar saldo") no
+  llama a `syncLoansAfterMovement`; hoy la UI no lo ofrece para préstamos. (k) El ejemplo al final del recordatorio
+  usa el primer préstamo por nombre y, si además tiene atraso, el monto de la próxima cuota.
 - *Tarjetas: compras a cuotas* (18.13): (a) la cuota 1 se causa por un mes completo y el banco puede cobrarla por
   días desde la compra; se corrige borrando el interés en Movimientos (los `FEE` no se editan) y usando "Cargo del
   banco". (b) La guarda contra dos cierres a la vez (`skipDuplicates` + `if (!count) continue`) no se puede probar en

@@ -3,12 +3,13 @@ import { amortize } from "@/lib/amortization";
 import {
   accrueInterest,
   firstInterestDate,
+  interestEvents,
   interestDates,
   monthlyInterest,
   owedByMonth,
   projectLoan,
 } from "./interest";
-import type { LoanEvent, LoanTerms } from "./loan";
+import { loanState, type LoanEvent, type LoanTerms } from "./loan";
 
 const TERMS: LoanTerms = {
   startDate: "2026-10-05",
@@ -118,11 +119,24 @@ describe("accrueInterest: capital al inicio del periodo, sin intereses sobre int
     expect(amounts(periods)).toEqual([2_000, 0, 0]);
   });
 
-  it("dar por perdido detiene los intereses desde el periodo siguiente (el periodo en curso empezó con capital)", () => {
+  it("dar por perdido a mitad del periodo detiene los intereses: el periodo en curso ya no se causa", () => {
     const writeOff: LoanEvent = { kind: "WRITE_OFF", date: "2026-11-20", amount: 1_020_000 };
     expect(amounts(accrueInterest(TERMS, [lend("2026-10-05", 1_000_000), writeOff], "2027-01-05"))).toEqual([
-      20_000, 20_000, 0,
+      20_000, 0, 0,
     ]);
+  });
+
+  it("saldado a mitad del periodo no se reabre; un abono parcial sí deja causar el periodo en curso", () => {
+    const settle = [lend("2026-10-05", 1_000_000), pay("2026-11-20", 1_020_000)];
+    expect(amounts(accrueInterest(TERMS, settle, "2027-01-05"))).toEqual([20_000, 0, 0]);
+    expect(loanState([...settle, ...interestEvents(accrueInterest(TERMS, settle, "2027-01-05"))]).owed).toBe(0);
+    const partial = [lend("2026-10-05", 1_000_000), pay("2026-11-20", 1_019_000)];
+    expect(amounts(accrueInterest(TERMS, partial, "2026-12-05"))).toEqual([20_000, 20_000]);
+  });
+
+  it("saldar el mismo día de la causación paga ese interés y no causa más", () => {
+    const settle = [lend("2026-10-05", 1_000_000), pay("2026-11-05", 1_020_000)];
+    expect(amounts(accrueInterest(TERMS, settle, "2027-01-05"))).toEqual([20_000, 0, 0]);
   });
 
   it("respeta los ya registrados (un interés borrado cuenta como 0) y con eso reparte los abonos", () => {

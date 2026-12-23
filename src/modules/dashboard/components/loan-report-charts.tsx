@@ -5,7 +5,7 @@ import { CHART_COLORS } from "@/components/charts/palette";
 import { formatMonthShort } from "@/lib/dates";
 import type { LoanInterestPoint, LoanOwedPoint } from "../domain/loan-report";
 
-/** Intereses causados por mes: a mi favor (me deben) y a mi cargo (debo), en colores fijos. */
+/** Intereses causados por mes: a mi favor (me deben) y a mi cargo (debo), en morado y naranja (como ingreso y gasto). */
 export function LoanInterestChart({ points }: { points: LoanInterestPoint[] }) {
   return (
     <TimeSeriesChart
@@ -14,7 +14,7 @@ export function LoanInterestChart({ points }: { points: LoanInterestPoint[] }) {
       data={points.map((p) => ({ label: p.month, earned: p.earned, paid: p.paid }))}
       series={[
         { key: "earned", name: "A tu favor (te deben)", color: CHART_COLORS[0] },
-        { key: "paid", name: "A tu cargo (debes)", color: CHART_COLORS[1] },
+        { key: "paid", name: "A tu cargo (debes)", color: CHART_COLORS[2] },
       ]}
       formatLabel={formatMonthShort}
     />
@@ -33,7 +33,7 @@ export function LoanOwedByMonthChart({
 }) {
   const series = [
     ...(receivable ? [{ key: "receivable", name: "Te deben", color: CHART_COLORS[0] }] : []),
-    ...(payable ? [{ key: "payable", name: "Debes", color: CHART_COLORS[1] }] : []),
+    ...(payable ? [{ key: "payable", name: "Debes", color: CHART_COLORS[2] }] : []),
   ];
   return (
     <TimeSeriesChart

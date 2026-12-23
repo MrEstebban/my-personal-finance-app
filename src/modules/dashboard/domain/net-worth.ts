@@ -40,7 +40,7 @@ export type NetWorth = {
   assets: number;
   byType: (NetWorthSlice & { type: AccountType })[];
   byInstitution: NetWorthSlice[];
-  /** Lo que se debe (en COP, positivo): saldo negativo de las tarjetas de crédito; un saldo a favor lo reduce. */
+  /** Lo que se debe (en COP, positivo): saldo negativo de las tarjetas de crédito y de los préstamos que debo; un saldo a favor lo reduce. */
   liabilities: number;
   missingRate: boolean;
 };

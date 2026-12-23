@@ -139,7 +139,7 @@ export default async function SummaryPage({ searchParams }: PageProps<"/resumen"
               ? `Activos ${formatMoneyCompact(netWorth.assets)} − deudas ${formatMoneyCompact(netWorth.liabilities)}`
               : netWorth.cdtAccruedInterest > 0
                 ? `Sin contar ${formatMoneyCompact(netWorth.cdtAccruedInterest)} causados en CDTs`
-                : "Cuentas, cajitas, CDTs, fondos e inversiones"
+                : "Cuentas, cajitas, CDTs, fondos, inversiones y préstamos"
           }
         />
       </div>

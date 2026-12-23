@@ -161,7 +161,8 @@ export async function deleteTransaction(userId: string, id: string) {
   await db.$transaction(async (tx) => {
     if (existing.installmentPlan) await deleteInstallmentFeesOf(tx, id);
     await tx.transaction.delete({ where: { id } });
-    // Borrar un abono, un desembolso o un interés de un préstamo recalcula sus intereses (un interés borrado no vuelve).
+    // Borrar un abono, un desembolso o un interés de un préstamo recalcula sus intereses. Un interés borrado queda en 0
+    // y no vuelve, salvo que un movimiento con fecha anterior lo recalcule (§12 del plan).
     await syncLoansAfterMovement(
       tx,
       userId,

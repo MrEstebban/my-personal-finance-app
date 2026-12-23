@@ -1,7 +1,7 @@
 # Guía de instalación y despliegue — Mis Finanzas
 
 > Cómo ejecutar la app en tu computador (escrita para **macOS**) y, más adelante, publicarla en Vercel + Neon.
-> Última revisión: 2026-12-16. Ver también la [arquitectura](ARCHITECTURE.md), el [plan de desarrollo](DEVELOPMENT_PLAN.md) y el [plan de pruebas](PLAN_DE_PRUEBAS.md).
+> Última revisión: 2026-12-23. Ver también la [arquitectura](ARCHITECTURE.md), el [plan de desarrollo](DEVELOPMENT_PLAN.md) y el [plan de pruebas](PLAN_DE_PRUEBAS.md).
 
 ## Índice
 
@@ -209,12 +209,16 @@ curl -s -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/d
 
 Hace, en orden: genera los movimientos **recurrentes** vencidos (repetirlo no duplica); **cierra los extractos de las
 tarjetas de crédito** cuyo corte ya pasó (desde el día siguiente al corte, recupera los de hasta 93 días atrás y no toca
-los que copiaste del banco); envía por Telegram los **recordatorios de CDTs** que vencen hoy, en 3 días o ya vencieron y
-los **recordatorios de pago de tarjetas** (unos días antes de la fecha límite —por defecto 3, se cambia en
-*Configuración → Preferencias*—, el mismo día y uno al vencer, si falta cubrir el mínimo), en ambos casos si hay bot y
-chat vinculado; y **limpia** códigos de vinculación, borradores del bot y sesiones vencidas, y los intentos de inicio de
-sesión de más de 90 días. Responde un JSON con lo que hizo en cada tarea. Sin el encabezado correcto responde 401; sin
-`CRON_SECRET` configurado, 503.
+los que copiaste del banco); **causa los intereses de los préstamos** de los periodos ya cerrados (uno por préstamo y
+periodo: repetirlo no duplica, y recupera los días en que no corrió); envía por Telegram los **recordatorios de CDTs**
+que vencen hoy, en 3 días o ya vencieron, los **recordatorios de pago de tarjetas** (unos días antes de la fecha límite
+—por defecto 3, se cambia en *Configuración → Preferencias*—, el mismo día y uno al vencer, si falta cubrir el mínimo) y
+los **recordatorios de cobro y de pago de préstamos** (unos días antes de cada cuota o de la fecha acordada —por
+defecto 3, también en *Preferencias*—, el mismo día y uno por cada fecha vencida sin cubrir), en todos los casos si hay
+bot y chat vinculado; y **limpia** códigos de vinculación, borradores del bot y sesiones vencidas, y los intentos de
+inicio de sesión de más de 90 días. Responde un JSON con lo que hizo en cada tarea (`recurring`, `statements`,
+`loanInterest`, `cdtReminders`, `cardReminders`, `loanReminders`, `cleanup`). Sin el encabezado correcto responde 401;
+sin `CRON_SECRET` configurado, 503.
 
 ---
 
@@ -228,8 +232,8 @@ sesión de más de 90 días. Responde un JSON con lo que hizo en cada tarea. Sin
 | `npm run db:studio` | Prisma Studio: ver y editar la BD en el navegador |
 | `npm run user:create -- …` | Crear usuario / `--reset-password` / `--disable-2fa` |
 | `npm run typecheck` · `npm run lint` · `npm test` | Calidad (tipos, lint sin advertencias, pruebas unitarias) |
-| `npm run test:integration` | Pruebas de integración contra la base local (necesita `npm run db:dev`): CDTs, fondos, inversiones y tarjetas (extractos, pagos, cron, tableros y el bot con tarjetas). Crean un usuario temporal y lo borran; se niegan a correr contra una base que no sea local |
-| `npm run test:e2e` | Prueba de humo en el navegador (Playwright): compila, levanta la app en el puerto 3210, inicia sesión con un usuario temporal, registra un gasto y revisa Movimientos, Resumen y Cuentas; y crea una tarjeta de crédito, compra con ella, registra el extracto y paga el mínimo (`e2e/cards.spec.ts`). La primera vez: `npx playwright install chromium`. Necesita `npm run db:dev` |
+| `npm run test:integration` | Pruebas de integración contra la base local (necesita `npm run db:dev`): CDTs, fondos, inversiones, tarjetas (extractos, pagos, cron, tableros y el bot con tarjetas) y préstamos (intereses, abonos, Movimientos, tableros, el bot y el cron con sus recordatorios). Crean un usuario temporal y lo borran; se niegan a correr contra una base que no sea local |
+| `npm run test:e2e` | Prueba de humo en el navegador (Playwright): compila, levanta la app en el puerto 3210, inicia sesión con un usuario temporal, registra un gasto y revisa Movimientos, Resumen y Cuentas; crea una tarjeta de crédito, compra con ella, registra el extracto y paga el mínimo (`e2e/cards.spec.ts`); y presta dinero con interés, revisa el saldo y el patrimonio y registra un abono con su reparto (`e2e/loans.spec.ts`). La primera vez: `npx playwright install chromium`. Necesita `npm run db:dev` |
 | `npm run format` · `npm run format:check` | Formatea todo el código con Prettier / solo revisa que esté formateado. Recomendado: extensión *Prettier* en VS Code con *Format on Save* (usa `.prettierrc.json`) |
 | `npm run check` | Tipos, lint, formato, pruebas y `npm run build`, en orden (lo mismo que revisa la CI). Antes de hacer push |
 | `npm run build` | Build de producción (lo mismo que hará Vercel) |
@@ -240,9 +244,9 @@ sesión de más de 90 días. Responde un JSON con lo que hizo en cada tarea. Sin
 
 Después de un `git pull`: `npm install` (si cambió `package.json`) → `npm run db:deploy` → `npm run dev` (si ya estaba
 corriendo, reinícialo). Por ejemplo, la Fase 18 (tarjetas) trae tres migraciones, `20261215213507_cards`,
-`20261216202951_card_reminder_days` y `20261216214952_card_installments`: sin `db:deploy` la app da errores de base
-de datos porque faltan las tablas y columnas nuevas. Las tres solo agregan (no tocan tus datos); el detalle está en
-[DATA_MODEL.md, sección 13](DATA_MODEL.md#13-migraciones).
+`20261216202951_card_reminder_days` y `20261216214952_card_installments`, y la Fase 19 (préstamos) una,
+`20261223201904_loans`: sin `db:deploy` la app da errores de base de datos porque faltan las tablas y columnas nuevas.
+Todas solo agregan (no tocan tus datos); el detalle está en [DATA_MODEL.md, sección 14](DATA_MODEL.md#14-migraciones).
 
 `db:deploy` también corre `prisma generate`: desde Prisma 7, `migrate deploy` y `migrate dev` ya no regeneran el
 cliente (`src/generated/prisma`, que no se versiona), y con el cliente viejo las tablas nuevas no existen para la app.
@@ -262,6 +266,7 @@ que el primer trabajo.
 |---|---|---|
 | `Cannot find module '@/generated/prisma/...'` | No se generó el cliente de Prisma | `npx prisma generate` |
 | `Cannot read properties of undefined (reading 'findMany')` (u otro método) en una tabla nueva, después de migrar | El cliente de Prisma es anterior a la migración (`prisma migrate deploy`/`dev` no lo regeneran) | `npx prisma generate` y reinicia `npm run dev` (`npm run db:deploy` ya lo hace) |
+| Al **crear** una migración, `npm run db:migrate` se queda esperando una confirmación (advierte que la migración agrega más de un valor a un enum) | Prisma pide confirmar porque eso falla en PostgreSQL 11 o anterior (pasó con la de préstamos, paso 19.1) | Créala sin aplicarla con `npx prisma migrate dev --create-only --name <cambio>`, revisa el SQL y aplícala con `npm run db:deploy` |
 | `npm install` falla en `prisma generate` con *self-signed certificate in certificate chain* | Una red (de empresa) que inspecciona HTTPS no deja descargar el motor de Prisma | Repite con `NODE_OPTIONS=--use-system-ca npm install` (usa los certificados del sistema), o instala desde otra red |
 | `Server has closed the connection` con la app, el bot y un script abiertos a la vez | La base local de `prisma dev` acepta 10 conexiones en total | Cada proceso usa máximo 5 (`DATABASE_POOL_MAX`); cierra lo que no uses o baja ese valor en `.env` |
 | `npm run test:e2e` falla con `EPERM … .next` | OneDrive bloquea archivos de `.next` (repo dentro de OneDrive) | Borra `.next` y repite, o mueve el repo fuera de OneDrive |
@@ -290,9 +295,11 @@ que el primer trabajo.
    opcionalmente `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `ANTHROPIC_API_KEY`.
 5. **Build:** Vercel ejecuta solo el script `vercel-build` de `package.json` (= `prisma generate && prisma migrate deploy && next build`;
    aplica las migraciones en cada despliegue).
-   - **Al desplegar la Fase 18 (tarjetas)** se aplican dos migraciones nuevas, `20261215213507_cards` y
-     `20261216202951_card_reminder_days` (solo agregan tablas, enums y columnas; no tocan datos). Después del despliegue,
-     confírmalo desde tu Mac apuntando a Neon:
+   - **Al desplegar la Fase 18 (tarjetas)** se aplican tres migraciones nuevas, `20261215213507_cards`,
+     `20261216202951_card_reminder_days` y `20261216214952_card_installments` (solo agregan tablas, enums y columnas;
+     no tocan datos). **Al desplegar la Fase 19 (préstamos)** se aplica `20261223201904_loans` (dos valores nuevos de
+     `AccountType`, dos enums, la columna `User.loanReminderDays` y las tablas `LoanDetails` y `LoanInterestCharge`;
+     tampoco toca datos). Después del despliegue, confírmalo desde tu Mac apuntando a Neon:
      ```bash
      DATABASE_URL="<url de Neon>" npm run db:deploy
      ```
@@ -318,8 +325,8 @@ que el primer trabajo.
    - Para verlo: proyecto → *Observability* → *Schedules* → *Cron Jobs* → **View Logs** (cada corrida responde un JSON;
      un 401 es secreto distinto, un 500 es que alguna tarea falló y el log dice cuál). Ahí también se puede desactivar.
    - Para probarlo sin esperar: `curl -H "Authorization: Bearer <CRON_SECRET de Vercel>" https://<tu-proyecto>.vercel.app/api/cron/daily`.
-     Repetirlo no duplica nada (ni movimientos recurrentes, ni extractos de tarjetas, ni recordatorios de CDTs o de
-     pago de tarjetas). Las tareas son las mismas de la sección 4.4.
+     Repetirlo no duplica nada (ni movimientos recurrentes, ni extractos de tarjetas, ni intereses de préstamos, ni
+     recordatorios de CDTs, de pago de tarjetas o de préstamos). Las tareas son las mismas de la sección 4.4.
 10. **Instalar en el celular** (PWA): abre la URL de producción y, en **iPhone** (Safari): *Compartir → Agregar a
     inicio*; en **Android** (Chrome): menú ⋮ → *Instalar app*. Se abre como app, sin la barra del navegador, en
     Resumen. Necesita HTTPS, por eso no se puede instalar desde `http://<ip-de-tu-mac>:3000`.

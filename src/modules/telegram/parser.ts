@@ -451,6 +451,10 @@ const LOAN_VERBS_LE: Record<string, LoanMessageKind> = {
   preste: "LEND",
 };
 const LOAN_FILLERS = new Set(["a", "al", "de", "del", "la", "el", "mi", "desde", "en", "con", "interes", "mensual"]);
+/** Después de la persona: lo que sigue es una nota ("… a juan para el arriendo"), no parte del nombre. */
+const LOAN_PERSON_STOPS = new Set(["para", "por", "porque", "que", "pues"]);
+/** Un tipo explícito al inicio ("i juan me pagó 200k", "/g …") manda: es un movimiento, no un préstamo. */
+const EXPLICIT_TYPE = new Set(["i", "g", "ingreso", "gasto"]);
 
 /** Encuentra el verbo de préstamo (y dónde está) o null si el mensaje no habla de un préstamo. */
 function findLoanVerb(words: string[]): { kind: LoanMessageKind; start: number; length: number } | null {
@@ -469,6 +473,9 @@ function findLoanVerb(words: string[]): { kind: LoanMessageKind; start: number; 
 export function parseLoanMessage(input: string, today: IsoDate): LoanMessageParse {
   const tokens = input.replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
   const words = tokens.map((t) => stripAccents(t.toLowerCase()).replace(/[.,;:!?]+$/, ""));
+  if (words.length && EXPLICIT_TYPE.has(words[0].replace(/^\//, "").replace(/@.*$/, ""))) {
+    return { ok: false, reason: "not_loan" };
+  }
   const verb = findLoanVerb(words);
   if (!verb) return { ok: false, reason: "not_loan" };
 
@@ -477,14 +484,24 @@ export function parseLoanMessage(input: string, today: IsoDate): LoanMessagePars
   let date: IsoDate | null = null;
   let invalidDate = false;
   let monthlyRatePct: number | null = null;
+  // La persona es el primer grupo seguido de palabras libres (antes o después del verbo): el verbo, el monto, la
+  // cuenta, la fecha, la tasa o "para…" lo cierran y lo que sobre después no cuenta ("juan me pagó 200k de la deuda").
   const person: string[] = [];
+  let personClosed = false;
+  const closePerson = () => {
+    if (person.length) personClosed = true;
+  };
 
   for (let i = 0; i < tokens.length; i++) {
-    if (i >= verb.start && i < verb.start + verb.length) continue;
+    if (i >= verb.start && i < verb.start + verb.length) {
+      closePerson();
+      continue;
+    }
     const token = tokens[i];
     const word = words[i];
     if (token.length > 1 && token.startsWith("@")) {
       accountHint ??= cleanHint(token);
+      closePerson();
       continue;
     }
     // Tasa: "2%", "1,5%" o "2 %".
@@ -493,14 +510,20 @@ export function parseLoanMessage(input: string, today: IsoDate): LoanMessagePars
     if (rate) {
       monthlyRatePct ??= Number(rate[1].replace(",", "."));
       if (words[i + 1] === "%") i++;
+      closePerson();
       continue;
     }
     if (LOAN_FILLERS.has(word)) continue;
+    if (LOAN_PERSON_STOPS.has(word)) {
+      closePerson();
+      continue;
+    }
     if (amount === null) {
       const read = readAmount(tokens, i);
       if (read) {
         amount = read.value;
         if (read.consumedNext) i++;
+        closePerson();
         continue;
       }
     }
@@ -512,10 +535,11 @@ export function parseLoanMessage(input: string, today: IsoDate): LoanMessagePars
       }
       if (parsed !== undefined) {
         date = parsed;
+        closePerson();
         continue;
       }
     }
-    person.push(token.replace(/[.,;:!?]+$/, ""));
+    if (!personClosed) person.push(token.replace(/[.,;:!?]+$/, ""));
   }
 
   const personHint = person.join(" ").trim();

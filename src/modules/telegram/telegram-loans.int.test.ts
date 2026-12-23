@@ -113,6 +113,15 @@ describe("Telegram: préstamos", () => {
 
   it("un abono a alguien sin préstamo es un movimiento normal; errores claros", async () => {
     expect(await draftLoanFromText(ctx.userId, CHAT, "le pagué a la señora 20k", today)).toBeNull();
+    // Dinero que llega de alguien sin préstamo: no se adivina (antes quedaba como gasto).
+    expect(await draftLoanFromText(ctx.userId, CHAT, "pedro me pagó 50k", today)).toEqual({
+      kind: "error",
+      message:
+        'No encontré un préstamo de “pedro” que te deba. Revisa el nombre en /prestamos o, si es un ingreso, empieza con "i" (i pedro me pagó 50k).',
+    });
+    expect(await draftLoanFromText(ctx.userId, CHAT, "juan carlos me pagó 50k", today)).toMatchObject({
+      kind: "error",
+    });
     expect(await draftLoanFromText(ctx.userId, CHAT, "25000 almuerzo", today)).toBeNull();
     expect(await draftLoanFromText(ctx.userId, CHAT, "le presté 500k", today)).toEqual({ kind: "help" });
     expect(await draftLoanFromText(ctx.userId, CHAT, "juan me pagó 9M", today)).toMatchObject({

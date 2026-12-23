@@ -60,4 +60,30 @@ describe("parseLoanMessage", () => {
       expect(loan(text)).toEqual({ ok: false, reason: "not_loan" });
     }
   });
+
+  it("la persona es un solo grupo de palabras: lo que sigue es una nota, no parte del nombre", () => {
+    expect(loan("juan me pagó 200k de la deuda")).toMatchObject({ loan: { personHint: "juan", amount: 200_000 } });
+    expect(loan("le presté 500k a juan pablo para el arriendo")).toMatchObject({
+      loan: { kind: "LEND", personHint: "juan pablo" },
+    });
+    expect(loan("le pagué a mamá 300k por el mercado @nomina")).toMatchObject({
+      loan: { personHint: "mamá", accountHint: "nomina" },
+    });
+    expect(loan("juan_pablo me pagó 300000")).toMatchObject({ loan: { personHint: "juan_pablo", amount: 300_000 } });
+  });
+
+  it("un tipo explícito al inicio manda: es un movimiento, no un préstamo", () => {
+    for (const text of [
+      "i juan me pagó 200k",
+      "/g juan me pagó 200k",
+      "gasto le pagué a mamá 300k",
+      "/i@MiBot juan me pagó 1k",
+    ]) {
+      expect(loan(text)).toEqual({ ok: false, reason: "not_loan" });
+    }
+    expect(parseEntry("i juan me pagó 200k", TODAY)).toMatchObject({
+      ok: true,
+      entry: { type: "INCOME", amount: 200_000 },
+    });
+  });
 });

@@ -3,33 +3,41 @@
 [![CI](https://github.com/MrEstebban/my-personal-finance-app/actions/workflows/ci.yml/badge.svg)](https://github.com/MrEstebban/my-personal-finance-app/actions/workflows/ci.yml)
 
 App web personal para llevar las finanzas en Colombia: ingresos y gastos, cuentas, tarjetas de crédito y débito,
-cajitas, CDTs, fondos de inversión colectiva e inversiones en bolsa, con tableros, un bot de Telegram y acceso protegido con verificación en dos pasos.
+préstamos entre personas, cajitas, CDTs, fondos de inversión colectiva e inversiones en bolsa, con tableros, un bot de
+Telegram y acceso protegido con verificación en dos pasos.
 Pesos (COP) y dólares (USD), en español.
 
 ## Qué hace
 
-- **Resumen del mes**: ingresos, gastos, ahorro, tasa de ahorro, patrimonio (con las deudas de tarjetas restadas),
-  gastos por categoría, evolución del patrimonio, deuda y próximo pago de las tarjetas, próximos vencimientos de CDT,
-  metas de las cajitas y últimos movimientos.
+- **Resumen del mes**: ingresos, gastos, ahorro, tasa de ahorro, patrimonio (con lo que te deben sumado y las deudas
+  de tarjetas y préstamos restadas), gastos por categoría, evolución del patrimonio, deuda y próximo pago de las
+  tarjetas, lo que te deben y lo que debes en préstamos con el próximo cobro y pago, próximos vencimientos de CDT, metas
+  de las cajitas y últimos movimientos.
 - **Movimientos**: registrar ingresos, gastos (pagando con una cuenta o una tarjeta) y transferencias (también entre
-  monedas) desde cualquier pantalla; historial con filtros (fechas, tipo, cuenta, tarjeta, entidad, categoría, origen,
-  monto, texto) y exportación a CSV.
-- **Cuentas** de ahorros, billeteras y efectivo, con "cuadrar saldo" contra el banco.
+  monedas, y hacia o desde un préstamo para prestar o abonar) desde cualquier pantalla; historial con filtros (fechas,
+  tipo, cuenta, tarjeta, entidad, categoría, origen, monto, texto) y exportación a CSV.
+- **Cuentas** de ahorros, billeteras y efectivo, con "cuadrar saldo" contra el banco, y aparte las deudas de tarjetas
+  y préstamos y lo que te deben.
 - **Tarjetas de crédito** con deuda, cupo, fechas de corte con historial, extractos (cerrados solos y con el mínimo del
   banco) y pagos con **mínimo, total o abono**; intereses y cuota de manejo como gasto financiero aparte. **Tarjetas
   de débito** para saber con cuál pagaste. Nunca se guarda el número completo de la tarjeta.
+- **Préstamos** entre personas (lo que te deben y lo que debes), con o sin interés mensual sobre el saldo o sobre el
+  monto prestado, pagados cuando se pueda o en cuotas fijas: intereses que se registran solos cada mes, abonos con su
+  reparto entre intereses y capital, estado (al día, atrasado, saldado) y "dar por perdido" o "me la perdonaron".
+  Prestar y abonar son transferencias, no gasto ni ingreso.
 - **Cajitas** con historial de tasas, saldo estimado con el interés diario y metas de ahorro.
 - **CDTs** con proyección de intereses y retención, liquidación hacia la cuenta que elijas, reversión y renovación.
 - **Fondos (FIC)** cuadrados contra el extracto mensual, con rentabilidad por periodo.
 - **Inversiones** (ETFs, acciones…): compras, ventas, dividendos, costo promedio, ganancia realizada y no realizada,
   precios y TRM manuales.
-- **Tableros**: comparativos por categoría, rentabilidad de cajitas, CDTs y fondos, flujo de caja y tarjetas (gasto
-  por tarjeta, intereses y cuotas, evolución de la deuda).
+- **Tableros**: comparativos por categoría, rentabilidad de cajitas, CDTs, fondos y préstamos con interés, flujo de
+  caja, tarjetas (gasto por tarjeta, intereses y cuotas, evolución de la deuda) y préstamos (intereses a favor y a
+  cargo por mes, evolución de lo que te deben y lo que debes).
 - **Recurrentes** (salario, arriendo, suscripciones, también cargadas a una tarjeta) que se generan solos cada día.
 - **Bot de Telegram**: `g 25k almuerzo @nequi` registra un gasto (`@visa` o `@4321` para pagar con una tarjeta);
-  consultas de saldo, del mes y de las tarjetas; pagar una tarjeta (`pago tarjeta visa minimo`) siempre con
-  confirmación; recordatorios de CDT y de pago de tarjetas; interpretación con IA (Claude) opcional, siempre con
-  confirmación.
+  consultas de saldo, del mes, de las tarjetas y de los préstamos; pagar una tarjeta (`pago tarjeta visa minimo`) y
+  registrar préstamos y abonos (`juan me pagó 200k @nequi`) siempre con confirmación; recordatorios de CDT, de pago de
+  tarjetas y de cobro y pago de préstamos; interpretación con IA (Claude) opcional, siempre con confirmación.
 - **Seguridad**: sin registro público, contraseña + 2FA (Google Authenticator) con códigos de recuperación, sesiones
   revocables.
 - Modo oscuro, diseño para celular y escritorio, e instalable como app (PWA).

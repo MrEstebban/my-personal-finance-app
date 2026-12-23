@@ -3,7 +3,7 @@
 > Qué fórmula usa la app para cada número que muestra, dónde está en el código y qué supone. Cada ejemplo se calculó
 > **ejecutando las funciones reales** del dominio (no a mano). Para la estructura general ver
 > [ARCHITECTURE.md](ARCHITECTURE.md); para las tablas y columnas, [DATA_MODEL.md](DATA_MODEL.md); para las decisiones
-> (D-6, D-8, D-20 a D-23, D-27 a D-30), la sección 6 del [plan de desarrollo](DEVELOPMENT_PLAN.md), y para la tabla
+> (D-6, D-8, D-20 a D-23, D-27 a D-34), la sección 6 del [plan de desarrollo](DEVELOPMENT_PLAN.md), y para la tabla
 > resumen de reglas, su sección 9.
 >
 > Si este documento y el código no coinciden, **manda el código**; corrige el documento.
@@ -19,9 +19,10 @@
 6. [Inversiones (ETFs y acciones)](#6-inversiones-etfs-y-acciones)
 7. [TRM y dólares](#7-trm-y-dólares)
 8. [Tarjetas de crédito](#8-tarjetas-de-crédito)
-9. [Resumen y tableros](#9-resumen-y-tableros)
-10. [Recurrentes: próximas fechas](#10-recurrentes-próximas-fechas)
-11. [Mapa rápido: fórmula → archivo](#11-mapa-rápido-fórmula--archivo)
+9. [Préstamos entre personas](#9-préstamos-entre-personas)
+10. [Resumen y tableros](#10-resumen-y-tableros)
+11. [Recurrentes: próximas fechas](#11-recurrentes-próximas-fechas)
+12. [Mapa rápido: fórmula → archivo](#12-mapa-rápido-fórmula--archivo)
 
 ---
 
@@ -41,7 +42,7 @@
 En pantalla, `formatMoney` muestra los pesos **sin decimales** ($ 283.382) y los dólares con dos (US$ 1.787,62); los
 cálculos internos sí conservan centavos. En este documento los montos van con dos decimales para poder verificarlos.
 
-**Fecha de "hoy" en los ejemplos: 15/12/2026.**
+**Fecha de "hoy" en los ejemplos: 15/12/2026** (en la sección 9, préstamos, **23/12/2026**).
 
 ---
 
@@ -177,7 +178,7 @@ Supuestos de la convención "noche":
 - **Saldo registrado** = saldo inicial + movimientos con fecha ≤ hoy.
 - **Línea base** = fecha del último `YIELD` registrado (≤ hoy) o, si no hay, la fecha de apertura.
 - **Causado** = `estimateAccruedYield` desde la línea base hasta hoy, partiendo del saldo a la línea base.
-- **Saldo estimado** = saldo registrado + causado. Es el valor que entra al patrimonio (sección 9).
+- **Saldo estimado** = saldo registrado + causado. Es el valor que entra al patrimonio (sección 10).
 
 **Registrar rendimientos** (`registerPocketYield` en `src/modules/pockets/service.ts`): crea un `YIELD` con el valor
 real que pagó la entidad (origen `WEB`). El diálogo se pre-llena con el causado redondeado a pesos enteros
@@ -307,7 +308,7 @@ $ 10.000.000 desde una cuenta de ahorros):
 | 14/12/2026 | `TRANSFER` "Liquidación de …" a la cuenta destino | − 10.272.047,00 | 0,00 |
 
 La cuenta destino recibe **$ 10.272.047,00**. En los tableros, el rendimiento registrado de ese CDT queda en
-`283.382 − 11.335 = $ 272.047` (sección 9).
+`283.382 − 11.335 = $ 272.047` (sección 10).
 
 ### Ejemplo: pago mensual, $ 10.000.000 a 180 días al 12 % E.A.
 
@@ -818,7 +819,7 @@ extracto pagado, tampoco.
 
 ### Tarjetas en Resumen y Tableros
 
-Detalle de cada cálculo en la sección 9; lo propio de las tarjetas:
+Detalle de cada cálculo en la sección 10; lo propio de las tarjetas:
 
 - **Patrimonio** (`buildNetWorth` en `src/modules/dashboard/domain/net-worth.ts`): las cuentas de tipo
   `LIABILITY_TYPES` (`CREDIT_CARD`) **restan** del total (el saldo es negativo) y se reportan aparte en `liabilities`
@@ -855,17 +856,383 @@ $ 6.091.594,06) y la Visa Oro de Bancolombia (saldo − $ 90.000):
 
 ---
 
-## 9. Resumen y tableros
+## 9. Préstamos entre personas
+
+Los préstamos también viven **dentro del libro contable** (D-31,
+[ADR 0017](adr/0017-prestamos-en-el-libro-contable.md)): cada préstamo es una cuenta en pesos de tipo
+`LOAN_RECEIVABLE` (*me deben*: activo, saldo **positivo**) o `LOAN_PAYABLE` (*debo*: pasivo, saldo **negativo**), con
+una ficha `LoanDetails` (persona y condiciones). **Lo que se debe** sale del saldo contable de esa cuenta (sección 2)
+con el signo de cada lado (`owedFromBalance` en `src/modules/loans/domain/ledger-events.ts`): me deben = saldo; debo =
+− saldo. Cada operación es un movimiento normal (`src/modules/loans/service.ts`):
+
+| Operación | Movimiento | Efecto en lo que se debe |
+|---|---|---|
+| Presto (o *Prestar más*) | `TRANSFER` desde banco, billetera, efectivo o cajita (activa y en pesos) hacia el préstamo | + monto |
+| Me prestan (o *Recibir más*) | `TRANSFER` desde el préstamo hacia mi cuenta | + monto |
+| Préstamo que ya existía ("Ya existía (no mover dinero)") | **Saldo inicial** de la cuenta en la fecha del préstamo (+ me deben, − debo), sin transferencia | + monto |
+| Me abonan / abono | `TRANSFER` en sentido contrario | − monto |
+| Intereses del mes | `YIELD` (me deben) o `FEE` (debo) sin categoría, `source = SYSTEM`, "Intereses al dd/mm/aaaa · persona", el día de causación | + intereses |
+| *Dar por perdido* (me deben) | `EXPENSE` en la categoría "Préstamos incobrables" por todo lo que se debía ese día | queda en 0 |
+| *Me la perdonaron* (debo) | `INCOME` en la categoría "Deudas perdonadas" por todo lo que se debía ese día | queda en 0 |
+
+**Por qué prestar no es un gasto** (ni recibir prestado un ingreso): el dinero solo cambia de lugar. Al prestar
+$ 1.000.000, el banco baja $ 1.000.000 y "me deben" sube lo mismo: el patrimonio no cambia y el flujo de caja tampoco
+(solo `INCOME` y `EXPENSE` cuentan, D-9). El abono es el movimiento inverso; aunque una parte pague intereses, esos
+intereses ya se reconocieron como `YIELD` o `FEE` el día en que se causaron, así que no se cuentan dos veces. Solo
+cambian el resultado los **intereses** (rendimiento o gasto financiero, aparte de "Ingresos/Gastos del mes", D-32) y el
+**cierre sin pago** (una pérdida o una ganancia real). Movimientos no deja registrar ingresos ni gastos sobre un
+préstamo ("Un préstamo no lleva ingresos ni gastos: usa una transferencia para prestar o abonar, o hazlo desde
+Préstamos").
+
+**Línea de tiempo** (`loanEventsFromLedger`): los cálculos no leen el libro directamente, sino una lista de eventos en
+positivo. Todo movimiento que **sube** lo que se debe es un desembolso (`DISBURSEMENT`: el saldo inicial, prestar más)
+y todo el que lo **baja** es un abono (`PAYMENT`), sea cual sea su tipo (transferencias de Préstamos, de Movimientos o
+del bot, ajustes), salvo los intereses que causó la app (se calculan aparte, ver abajo) y el movimiento del cierre
+(`WRITE_OFF`). El mismo día van primero los desembolsos, luego los intereses, luego los abonos y al final el cierre
+(`sortLoanEvents`). Por ejemplo, una deuda que ya existía de $ 500.000 (saldo inicial − 500.000), una transferencia de
+$ 200.000 desde el banco, un `FEE` de intereses de la app y el `INCOME` de "Me la perdonaron" por $ 310.000 dan
+`DISBURSEMENT 500.000`, `PAYMENT 200.000` y `WRITE_OFF 310.000`.
+
+### Reglas: condiciones del préstamo
+
+`validateLoanTerms` (`src/modules/loans/domain/loan.ts`); los textos de error son los del formulario:
+
+| Condición | Regla | Error |
+|---|---|---|
+| Tasa | **Mensual** en %, de 0 (sin interés) a 50 (`MAX_MONTHLY_RATE_PCT`: protege de escribir una E.A. por error) | "La tasa no puede ser negativa"; "Revisa la tasa: es mensual en porcentaje (máximo 50 %)" |
+| Base del interés | "Sobre el saldo" (`OUTSTANDING`, por defecto) o "Sobre el monto prestado" (`ORIGINAL`) | — |
+| Día de pago | 1–31; si no se escribe, el día del préstamo o, con cuotas fijas, el de la primera cuota (`defaultInterestDay`) | "El día de pago debe estar entre 1 y 31" |
+| Forma de pago | "Cuando se pueda" (`FLEXIBLE`, por defecto, con fecha esperada opcional) o "Cuotas fijas" (`INSTALLMENTS`) | — |
+| Cuotas | 1 a 120 (`MAX_LOAN_INSTALLMENTS`) | "El número de cuotas debe estar entre 1 y 120" |
+| Primera cuota | Obligatoria con cuotas fijas, **después** de la fecha del préstamo y en el día de pago de su mes | "Escribe la fecha de la primera cuota"; "La primera cuota debe ser después de la fecha del préstamo"; "La primera cuota debe caer el día de pago del mes" |
+| Fecha esperada | Opcional (solo "Cuando se pueda"), después de la fecha del préstamo | "La fecha esperada de pago debe ser después de la fecha del préstamo" |
+
+Los abonos, *Prestar más* y el cierre no pueden tener fecha futura ni anterior al préstamo ("El préstamo empezó el
+dd/mm/aaaa: usa esa fecha o una posterior").
+
+### Reglas: intereses mensuales (D-32)
+
+Fórmulas puras en `src/modules/loans/domain/interest.ts`; en la BD, `src/modules/loans/ledger.ts`:
+
+| Concepto | Regla | Función |
+|---|---|---|
+| Días de causación | Cada mes el **día de pago**; en meses cortos, el **último día** (día 31 → 28/02, 30/04) y vuelve al 31 cuando el mes lo tiene | `interestDates`, `dayInMonth` |
+| Primer día de causación | Cuotas fijas: la fecha de la primera cuota. Si no, el primer día de pago **después** del préstamo que esté **al menos 15 días** después (`MIN_FIRST_PERIOD_DAYS`): prestar el 5 con día de pago 6 no cobra un mes entero al día siguiente | `firstInterestDate` |
+| Periodo | Del día de causación anterior (o de la fecha del préstamo) al día de causación. Se cobra como **un mes completo**, aunque el primero dure entre 15 y 45 días | `accrueInterest` |
+| Interés del periodo | `round2(base × tasa mensual / 100)`; 0 sin tasa o sin capital pendiente | `monthlyInterest` |
+| Base "Sobre el saldo" | El **capital pendiente** al cierre del día en que **empieza** el periodo | `accrueInterest` |
+| Base "Sobre el monto prestado" | **Todo lo prestado** (incluye *Prestar más*) mientras quede capital; con el capital pagado, 0 | `monthlyInterest` |
+| Sin intereses sobre intereses | La base nunca incluye los intereses pendientes | `monthlyInterest` |
+
+- **La base se toma al inicio del periodo** (al cierre de ese día, así que un movimiento del mismo día de causación ya
+  cuenta): un abono o un *Prestar más* a mitad de periodo cambia el interés **del periodo siguiente**, no el del
+  periodo en curso.
+- **Saldado o cerrado a mitad de periodo**: si el capital queda en **0 antes del día de causación** (se pagó todo, o
+  se dio por perdido o perdonada), ese periodo **no** causa intereses y el préstamo no se reabre (`accrueInterest`
+  mira el capital al cierre del día anterior a la causación). Un abono parcial sí deja causar el periodo en curso; y
+  saldar **el mismo día** de la causación paga el interés de ese día, que ya estaba incluido en lo que se debía.
+- **Causar** (`syncLoanInterest`): por cada periodo cerrado hasta hoy que aún no esté registrado y tenga monto, crea el
+  `YIELD` o `FEE` del día de causación. La marca única `LoanInterestCharge` (préstamo, periodo) va antes del
+  movimiento, así dos causaciones a la vez no duplican. Se causa al final de cada operación (crear, abonar, prestar
+  más, cerrar) y en el **cron diario** (`accrueDueLoanInterest`, préstamos no archivados; recupera los días en que no
+  corrió; cada préstamo en su propia transacción, uno con error no frena a los demás). Un préstamo con fecha pasada
+  causa de una vez los periodos ya cerrados.
+- **Proyección a hoy** (`projectLoan`): la pantalla, el Resumen y el bot muestran lo que se debe con **todos** los
+  periodos cerrados hasta hoy, aunque el cron aún no los haya registrado; la diferencia es `unrecordedInterest` ("Por
+  registrar" en el detalle).
+- **Intereses ya registrados** (`recorded`): se respeta su monto; uno borrado a mano cuenta como 0 y no se vuelve a
+  crear, salvo que un recálculo cubra su periodo.
+- **Recalcular** (`recalculateLoanInterest`): un abono, *Prestar más*, el cierre o deshacerlo, o un movimiento creado,
+  editado o borrado en Movimientos que toque el préstamo (`syncLoansAfterMovement`, desde la fecha más antigua de las
+  dos en una edición), con fecha D, borra las marcas y los movimientos de los periodos que terminan **después** de D y
+  los vuelve a causar con la línea de tiempo nueva. **Editar las condiciones** recalcula desde la fecha del préstamo
+  (la tasa no tiene historial). El reparto de los abonos se deriva siempre de la línea de tiempo, así que también
+  puede cambiar.
+
+### Reglas: abonos y lo que se debe (D-33)
+
+`loanState` (`src/modules/loans/domain/loan.ts`) recorre la línea de tiempo y lleva el **capital pendiente**, los
+**intereses pendientes** (causados y sin pagar) y **lo que se debe = capital + intereses pendientes**, más lo
+prestado, lo abonado y su reparto:
+
+- **Reparto** (`splitPayment`, art. 1653 del Código Civil): `a intereses = min(abono, intereses pendientes)`;
+  `a capital = min(abono − a intereses, capital)`; lo que sobre es pagado de más (`overpaid`). Un abono menor que los
+  intereses pendientes no baja el capital ($ 5.000 sobre $ 10.000 de intereses: $ 5.000 a intereses, $ 0 a capital).
+- **Tope** (`checkLoanPayment`, `recordLoanPayment`): el abono debe ser > 0 y **no mayor que lo que se debía en la
+  fecha del abono**, con los intereses causados hasta ese día, registrados o no (`owedOn`). No se pueden pagar por
+  adelantado intereses que aún no se causan. Errores: "El abono debe ser mayor a 0", "El abono supera lo que se debe
+  ($ X)" y, sin saldo, "El préstamo no tiene saldo pendiente".
+- El reparto **no se guarda**: la vista previa del diálogo y del bot usa lo que se debe hoy; el aviso después de
+  guardar muestra el reparto real (con una fecha pasada puede variar).
+- Si por algún movimiento se pagó de más, un desembolso posterior primero se cruza con ese saldo a favor: prestar
+  $ 100.000, recibir $ 150.000 y prestar $ 200.000 deja $ 150.000 por cobrar y $ 250.000 prestados.
+
+### Reglas: cuotas fijas
+
+Fórmulas puras en `src/modules/loans/domain/installments.ts`, con la tabla compartida de `src/lib/amortization.ts`
+(`amortize`, la misma de las compras diferidas de la sección 8), `P` = todo lo prestado (incluye *Prestar más*), `n` =
+cuotas e `i` = tasa mensual:
+
+- **"Sobre el saldo"** → **cuota fija** (sistema francés, `FIXED_PAYMENT`): cuota = `P × i / (1 − (1 + i)^−n)` (o
+  `P / n` sin intereses); los intereses de la cuota k son `round2(saldo de capital antes de la cuota × i)` y el capital,
+  la cuota menos sus intereses.
+- **"Sobre el monto prestado"** → **interés plano** (`FLAT`): capital = `round2(P / n)` e intereses = `round2(P × i)` en
+  todas las cuotas.
+- La **última cuota** salda el capital que quede (absorbe el redondeo a centavos).
+- **Fechas** (`loanInstallmentSchedule`): la cuota k vence `k − 1` meses después de la primera, el día de pago; en
+  meses cortos, el último día.
+- Con los abonos a tiempo, los intereses que causa `accrueInterest` cada mes **coinciden con los de la tabla**.
+
+**Estado de cada cuota** (`installmentStates`): lo abonado en total (`paid` de `loanState`, intereses incluidos, sin
+importar la fecha) va cubriendo las cuotas **en orden**:
+
+| Estado | Etiqueta (`labels.ts`) | Condición |
+|---|---|---|
+| `PAID` | Pagada | Cubierta completa |
+| `OVERDUE` | Vencida | Hoy **>** fecha de la cuota sin cubrirla completa (vence desde el día siguiente) |
+| `PARTIAL` | Parcial | Tiene algo abonado y todavía no vence |
+| `PENDING` | Pendiente | Sin abonos y todavía no vence |
+
+**Estado del préstamo** (`loanStatus`, derivado; no se guarda), en este orden:
+
+| # | Condición | Estado | Etiqueta |
+|---|---|---|---|
+| 1 | No se debe nada y hubo un cierre sin pago | `WRITTEN_OFF` | "Dado por perdido" (me deben) / "Perdonada" (debo) |
+| 2 | No se debe nada | `SETTLED` | Saldado |
+| 3 | Cuotas fijas con alguna cuota vencida, o "Cuando se pueda" con hoy **>** fecha esperada | `OVERDUE` | Atrasado |
+| 4 | En otro caso | `CURRENT` | Al día |
+
+**Próximo cobro o pago** (`nextDue` en `src/modules/loans/queries.ts`): con cuotas fijas, la cuota sin cubrir más
+antigua (`nextInstallment`, puede estar vencida) por lo que le falta; "Cuando se pueda", la fecha esperada por todo lo
+que se debe; sin saldo, ninguno.
+
+### Reglas: *Dar por perdido* y *Me la perdonaron*
+
+`writeOffLoan` (`src/modules/loans/service.ts`):
+
+- **Monto** = lo que se debía **en la fecha del cierre**, con los intereses causados hasta ese día (registrados o no).
+  Se registra como `EXPENSE` en "Préstamos incobrables" (me deben) o `INCOME` en "Deudas perdonadas" (debo); la
+  categoría se crea si no existe. En la línea de tiempo es un `WRITE_OFF`: cierra intereses y capital en el mismo
+  orden que un abono, pero **no cuenta como pagado** (`writtenOff`).
+- Errores: "El préstamo no tiene saldo pendiente en esa fecha"; "El préstamo ya está cerrado". Con el préstamo cerrado
+  no se puede *Prestar más*.
+- *Deshacer cierre* (o borrar su movimiento en Movimientos) lo reabre y recalcula los intereses desde esa fecha.
+- Desde la fecha del cierre **no se causan más intereses**, tampoco los del periodo en curso (regla "Saldado o cerrado
+  a mitad de periodo"): el préstamo sigue cerrado (ver el ejemplo E).
+
+### Reglas: recordatorios de cobro y de pago (D-34)
+
+`loanDueDates` y `loanReminderKind` (`src/modules/loans/domain/reminders.ts`) deciden el aviso de cada préstamo; los
+usa `sendLoanReminders` (`src/modules/telegram/notifications.ts`) en el cron diario, después de los de tarjetas:
+
+- **Fechas** (`loanDueDates`), solo con saldo: con cuotas fijas, la **próxima** es la primera cuota con algo por cubrir
+  y fecha ≥ hoy (la cuota de hoy todavía es próxima), por lo que le falta; lo **vencido** son las cuotas vencidas (la
+  fecha más reciente, cuánto suman y cuántas son). "Cuando se pueda", la fecha esperada por todo lo que se debe:
+  próxima hasta ese día, vencida desde el siguiente; sin fecha esperada no hay avisos.
+- **SOON**: desde `fecha − N días` (N = 1, 2, 3 —por defecto—, 5 o 7 en Preferencias, `User.loanReminderDays`) si no
+  se ha avisado desde ese día. **TODAY**: el mismo día. **OVERDUE**: una vez por **cada fecha vencida nueva**, si no se
+  ha avisado desde el día siguiente a esa fecha. La próxima fecha manda; si además hay atraso, el mensaje lo menciona.
+- `lastReminderOn` (uno por préstamo: el último día en que se avisó) evita repetir y **recupera** el aviso si el cron
+  no corrió: cada aviso sale si `lastReminderOn` es anterior al inicio de su ventana. Se marca **antes** de enviar con
+  una actualización condicional y se libera si ningún chat recibió el mensaje.
+- Los préstamos saldados, cerrados o archivados no avisan; con "no enviar" (`loanReminderDays = null`) no sale ninguno.
+
+### Ejemplo A: Juan, "Cuando se pueda", 2 % sobre el saldo
+
+Presté **$ 1.000.000** a Juan el **01/10/2026** desde Nómina, al 2 % mensual sobre el saldo, sin fecha esperada. Día
+de pago **1** (el del préstamo, `defaultInterestDay`). Hoy **23/12/2026**.
+
+Días de causación (`interestDates`): el 01/10 es el mismo día del préstamo, así que el primero es el **01/11/2026**
+(31 días); luego el 01/12/2026. Intereses (`accrueInterest`, `projectLoan`):
+
+| Periodo | Base (capital al inicio) | Interés | Se debe al causar |
+|---|---|---|---|
+| 01/10/2026–01/11/2026 | $ 1.000.000 | $ 20.000 | $ 1.020.000 |
+| 01/11/2026–01/12/2026 | $ 1.000.000 | $ 20.000 | $ 1.040.000 |
+
+- Hoy se deben **$ 1.040.000**: capital $ 1.000.000 + $ 40.000 de intereses pendientes ("Al día"). Si el cron aún no
+  los registró, `unrecordedInterest` = $ 40.000.
+- **Abono de $ 100.000 hoy** (`splitPayment`): **$ 40.000 a intereses y $ 60.000 a capital**; queda **$ 940.000** (todo
+  capital). Un abono de $ 1.100.000 da "El abono supera lo que se debe ($ 1.040.000)".
+- El abono del 23/12 cae a mitad del periodo 01/12/2026–01/01/2027: ese periodo sigue con base $ 1.000.000
+  (**$ 20.000** el 01/01/2027) y el siguiente baja a $ 940.000 (**$ 18.800** el 01/02/2027). Al 01/02/2027 se deben
+  `940.000 + 20.000 + 18.800 =` **$ 978.800**.
+- Lo que se debía al cierre de cada mes (`owedByMonth`, la gráfica del detalle): oct $ 1.000.000, nov $ 1.020.000, dic
+  (a hoy) $ 940.000.
+- En el libro: `TRANSFER` de $ 1.000.000 el 01/10 (el patrimonio no cambia), `YIELD` de $ 20.000 el 01/11 y el 01/12
+  (rendimientos: el patrimonio sube $ 40.000) y `TRANSFER` de $ 100.000 hoy (el patrimonio no cambia).
+
+### Ejemplo B: Ana, las dos bases con un abono pasado
+
+$ 1.000.000 al 2 % desde el **01/09/2026** (día 1) y un abono de **$ 520.000 el 10/10/2026**. Ese día había $ 20.000
+de intereses pendientes (el del 01/10): el abono va **$ 20.000 a intereses y $ 500.000 a capital** con las dos bases.
+
+| Periodo | Sobre el saldo: base | Interés | Sobre el monto prestado: base | Interés |
+|---|---|---|---|---|
+| 01/09/2026–01/10/2026 | $ 1.000.000 | $ 20.000 | $ 1.000.000 | $ 20.000 |
+| 01/10/2026–01/11/2026 | $ 1.000.000 (el abono es a mitad de periodo) | $ 20.000 | $ 1.000.000 | $ 20.000 |
+| 01/11/2026–01/12/2026 | $ 500.000 | $ 10.000 | $ 1.000.000 | $ 20.000 |
+| **Hoy (23/12/2026)** | capital $ 500.000 | **se deben $ 530.000** | capital $ 500.000 | **se deben $ 540.000** |
+
+- Intereses causados: $ 50.000 sobre el saldo y $ 60.000 sobre el monto prestado; abonado $ 520.000 en los dos.
+- Al cierre de cada mes: sep $ 1.000.000, oct $ 500.000, nov $ 520.000, dic $ 530.000 (sobre el saldo) o $ 540.000
+  (sobre el monto prestado).
+- Si el abono hubiera sido el **01/10** (el día en que empieza el periodo), ya contaría para ese periodo: sobre el
+  saldo, el del 01/11 sería $ 10.000.
+- *Prestar más*: con $ 500.000 más el 20/10/2026 sobre un préstamo de $ 1.000.000 del 01/10, el 01/11 se causan
+  $ 20.000 (base $ 1.000.000) y el 01/12, $ 30.000 (base $ 1.500.000), con cualquiera de las dos bases.
+
+### Ejemplo C: primer día de causación y meses cortos
+
+Préstamo del 05/10/2026, "Cuando se pueda" (`firstInterestDate`):
+
+| Día de pago | Primera causación | Por qué |
+|---|---|---|
+| 5 | 05/11/2026 | El 05/10 es el día del préstamo |
+| 6 | 06/11/2026 | El 06/10 es 1 día después: menos de 15 |
+| 19 | 19/11/2026 | El 19/10 es 14 días después: el primer periodo dura 45 días y se cobra como un mes |
+| 20 | 20/10/2026 | 15 días exactos: alcanza (periodo corto, cobrado como un mes) |
+| 31 | 31/10/2026 | 26 días |
+
+Día de pago 31 desde el 15/01/2027: 31/01, **28/02**, 31/03, **30/04** y 31/05/2027 (`interestDates`). Desde el
+20/01/2027, la primera es el 28/02/2027 (el 31/01 queda a 11 días).
+
+### Ejemplo D: 4 cuotas fijas de $ 1.000.000 al 2 %
+
+Préstamo del 01/10/2026, primera cuota el 01/11/2026, día 1 (`loanInstallmentSchedule`).
+
+**Sobre el saldo** (cuota fija, sistema francés):
+
+| # | Fecha | Capital | Intereses | Cuota | Capital pendiente |
+|---|---|---|---|---|---|
+| 1 | 01/11/2026 | $ 242.623,75 | $ 20.000,00 | $ 262.623,75 | $ 757.376,25 |
+| 2 | 01/12/2026 | $ 247.476,22 | $ 15.147,53 | $ 262.623,75 | $ 509.900,03 |
+| 3 | 01/01/2027 | $ 252.425,75 | $ 10.198,00 | $ 262.623,75 | $ 257.474,28 |
+| 4 | 01/02/2027 | $ 257.474,28 | $ 5.149,49 | **$ 262.623,77** | $ 0,00 |
+
+Intereses en total **$ 50.495,02**; se pagan $ 1.050.495,02. La última cuota absorbe los centavos (en pantalla, 4
+cuotas de $ 262.624).
+
+**Sobre el monto prestado** (plano): 4 cuotas de **$ 270.000** ($ 250.000 de capital + $ 20.000 de intereses);
+intereses en total **$ 80.000**; se pagan $ 1.080.000.
+
+Con cada cuota pagada en su fecha, `accrueInterest` causa exactamente los intereses de la tabla (francés: bases
+$ 1.000.000, $ 757.376,25, $ 509.900,03 y $ 257.474,28; plano: $ 20.000 cada mes) y el 01/02/2027 el préstamo queda
+"Saldado".
+
+Estado de las cuotas (francés) si se abonan $ 262.623,75 el 01/11 y $ 100.000 el 20/11 (total $ 362.623,75):
+
+| Hoy | Cuota 1 | Cuota 2 | Cuotas 3 y 4 | Préstamo |
+|---|---|---|---|---|
+| 20/11/2026 | Pagada | Parcial (falta $ 162.623,75) | Pendiente | Al día |
+| 01/12/2026 (día de la cuota 2) | Pagada | Parcial (falta $ 162.623,75) | Pendiente | Al día |
+| 02/12/2026 | Pagada | **Vencida** (falta $ 162.623,75) | Pendiente | **Atrasado** |
+
+Con un abono tardío: $ 262.623,75 el 01/11 y $ 137.376,25 el 10/12/2026. El segundo paga los $ 15.147,53 de intereses
+del 01/12 y $ 122.228,72 de capital; hoy (23/12/2026) se deben **$ 635.147,53**. La cuota 2 está **Vencida** (falta
+$ 125.247,50) y el préstamo, **Atrasado**; el próximo cobro (`nextDue`) es la cuota 2 por $ 125.247,50, y para los
+recordatorios la próxima fecha es la cuota 3 (01/01/2027, $ 262.623,75) con 1 cuota vencida (01/12/2026,
+$ 125.247,50).
+
+Meses cortos: 4 cuotas sin interés de $ 1.000.000, día 31, primera el 31/01/2027 → 31/01, **28/02**, 31/03 y
+**30/04/2027**, de $ 250.000 cada una. Con la primera el 30/01/2027 y día 31: "La primera cuota debe caer el día de pago
+del mes".
+
+### Ejemplo E: dar por perdido a Juan
+
+Con el préstamo del ejemplo A **sin** el abono, *Dar por perdido* el **10/12/2026**:
+
+- Monto = lo que se debía ese día = **$ 1.040.000** (capital + los intereses del 01/11 y del 01/12): `EXPENSE` de
+  $ 1.040.000 en "Préstamos incobrables" (cuenta en los gastos del mes). El cierre se reparte $ 40.000 a intereses y
+  $ 1.000.000 a capital, sin contar como abono; se deben $ 0 y el estado es **"Dado por perdido"**. El patrimonio baja
+  $ 1.040.000 (el activo desaparece).
+- **Después del cierre** no se causa nada: el periodo 01/12/2026–01/01/2027 empezó con $ 1.000.000 de capital, pero
+  el préstamo quedó en 0 el 10/12, así que el 01/01/2027 el interés es **$ 0**; el 05/01/2027 se deben $ 0 y sigue
+  "Dado por perdido". Pagar los $ 1.040.000 el 10/12 en vez de cerrarlo da lo mismo: "Saldado" y sin más intereses.
+- En un préstamo que debo, el cierre es *Me la perdonaron*: `INCOME` en "Deudas perdonadas", estado **"Perdonada"**.
+
+### Ejemplo F: recordatorios de la deuda con Mamá
+
+Debo a Mamá **$ 300.000 sin interés** en 3 cuotas de $ 100.000 el día 10, desde el 10/11/2026; ya pagué las dos
+primeras ($ 200.000). Avisar 3 días antes; el último aviso fue el 10/12/2026. `loanDueDates` + `loanReminderKind`:
+
+| Hoy | Próxima | Vencido | Último aviso (`lastReminderOn`) | Aviso |
+|---|---|---|---|---|
+| 06/01/2027 | Cuota 3, 10/01/2027, $ 100.000 | — | 10/12/2026 | ninguno (antes de la ventana) |
+| 07/01/2027 | Cuota 3 | — | 10/12/2026 | **SOON** |
+| 08/01/2027 | Cuota 3 | — | 07/01/2027 | ninguno (ya se avisó) |
+| 09/01/2027 (el cron no corrió el 07 ni el 08) | Cuota 3 | — | 10/12/2026 | **SOON** (se recupera) |
+| 10/01/2027 | Cuota 3 | — | 07/01/2027 | **TODAY** |
+| 11/01/2027 (sin pagar) | — | 10/01/2027, $ 100.000, 1 cuota | 10/01/2027 | **OVERDUE** |
+| 12/01/2027 | — | 10/01/2027 | 11/01/2027 | ninguno (una vez por fecha) |
+| 13/01/2027 (el cron no corrió el 11 ni el 12) | — | 10/01/2027 | 10/01/2027 | **OVERDUE** (se recupera) |
+
+- Con atraso y próxima a la vez (solo $ 100.000 pagados), hoy 23/12/2026: próxima la cuota 3 (10/01/2027) y vencida la
+  cuota 2 (10/12/2026, $ 100.000). Si ya se avisó el 11/12, ninguno; sin aviso previo, **OVERDUE**; el 07/01/2027,
+  **SOON** (la próxima manda y el mensaje menciona el atraso).
+- "Cuando se pueda" con fecha esperada 15/01/2027: el 15/01 sigue "Al día" (aviso **TODAY**) y desde el 16/01 está
+  "Atrasado"; el 20/01 lo vencido es todo lo que se debe, con fecha 15/01/2027.
+
+### Préstamos en Resumen y Tableros
+
+Detalle de cada cálculo en la sección 10; lo propio de los préstamos:
+
+- **Patrimonio** (`buildNetWorth` en `src/modules/dashboard/domain/net-worth.ts`): cada préstamo aporta su **saldo
+  contable** (los intereses ya registrados; los que faltan entran cuando el cron los registra). `LOAN_RECEIVABLE` es un
+  activo con su propio grupo **"Préstamos que me deben"** en la distribución por entidad; `LOAN_PAYABLE` está en
+  `LIABILITY_TYPES`, como las tarjetas: **resta** del total, se reporta en `liabilities`, no entra en la distribución
+  por entidad y en la distribución por tipo queda negativo. Prestar, recibir prestado y abonar no cambian el total; los
+  intereses lo suben (me deben) o lo bajan (debo) y el cierre sin pago lo baja o lo sube.
+- **Flujo de caja** (D-9): prestar, recibir prestado y abonar son `TRANSFER` y **no** cuentan; los intereses
+  (`YIELD`/`FEE`) van aparte; "Préstamos incobrables" sí es un gasto y "Deudas perdonadas" un ingreso.
+- **Resumen** (`getLoansOverview` → `summarizeLoans` en `src/modules/loans/queries.ts`): "te deben" y "debes" suman lo
+  que se debe **hoy** (proyectado, intereses por registrar incluidos) de los préstamos no archivados con saldo; el
+  próximo cobro y el próximo pago son el `nextDue` más cercano de cada lado; y cuántos están atrasados.
+- **Tableros → Préstamos** (`src/modules/dashboard/domain/loan-report.ts`, mismo rango de meses que el flujo de caja):
+  `monthlyLoanInterest` suma por mes los `YIELD` de los préstamos que me deben (a tu favor) y los `FEE` de los que debo
+  (a tu cargo); `monthlyLoanOwed` da lo que me deben y lo que debo al cierre de cada mes según el libro (el mes en
+  curso, a hoy; un pago de más cuenta como 0).
+- **Rentabilidad de tus productos** (`getProductYields`): los préstamos que me deben **con interés** son el tipo
+  "Préstamos", con la tasa mensual llevada a **E.A.** (`eaFromMonthlyPct` en `src/lib/finance.ts`,
+  `E.A. = (1 + m)^12 − 1`, a 2 decimales); saldo = lo que se debe hoy si está activo (no archivado, sin cierre y con
+  saldo), si no 0; registrado = `Σ YIELD − Σ TAX − Σ FEE` de la cuenta; pendiente = `unrecordedInterest`. Los que debo
+  y los que no tienen interés no aparecen.
+
+Equivalencias (`eaFromMonthlyPct`): 0,5 % mensual = 6,17 % E.A.; 1 % = 12,68 %; 1,5 % = 19,56 %; **2 % = 26,82 %**
+(no 24 %: la E.A. supone que el interés de cada mes se reinvierte, como en una cajita o un CDT, para poder comparar);
+3 % = 42,58 %.
+
+Tableros con Juan (ejemplo A, intereses registrados y el abono de hoy) y Mamá (ejemplo F: `TRANSFER` de $ 300.000 el
+10/10/2026 y abonos de $ 100.000 el 10/11 y el 10/12):
+
+| Mes | Intereses a tu favor | Intereses a tu cargo | Te deben al cierre | Debes al cierre |
+|---|---|---|---|---|
+| Oct 2026 | $ 0 | $ 0 | $ 1.000.000 | $ 300.000 |
+| Nov 2026 | $ 20.000 | $ 0 | $ 1.020.000 | $ 200.000 |
+| Dic 2026 (al 23) | $ 20.000 | $ 0 | $ 940.000 | $ 100.000 |
+
+Patrimonio de hoy con Ahorros Bancolombia en $ 3.000.000, Juan ($ 940.000) y Mamá (saldo − $ 100.000):
+
+- Total **$ 3.840.000**; activos $ 3.940.000; `liabilities` **$ 100.000**.
+- Por tipo: Cuenta bancaria 76,1 %, Préstamo que me deben 23,9 %, Préstamo que debo − $ 100.000 (− 2,5 %).
+- Por entidad: Bancolombia 76,1 % y "Préstamos que me deben" 23,9 %; la deuda con Mamá no se descuenta de ninguna
+  entidad.
+
+---
+
+## 10. Resumen y tableros
 
 Funciones puras en `src/modules/dashboard/domain/`; las consultas que las alimentan están en
 `src/modules/dashboard/queries.ts`.
 
-### 9.1 Flujo de caja y tasa de ahorro
+### 10.1 Flujo de caja y tasa de ahorro
 
 - **Solo `INCOME` y `EXPENSE`** cuentan como ingreso y gasto (`CASHFLOW_TYPES`, D-9). Transferencias, rendimientos,
   impuestos, comisiones, ajustes y operaciones de inversión **no** entran. La moneda es la de la cuenta del movimiento.
 - Con tarjeta de crédito, la compra es el gasto y el pago de la tarjeta es una transferencia: no hay doble conteo; los
   intereses y la cuota de manejo (`FEE`) van aparte (sección 8).
+- Prestar, recibir prestado y abonar a un préstamo son transferencias y no cuentan; sus intereses (`YIELD`/`FEE`) van
+  aparte; "Préstamos incobrables" sí es gasto y "Deudas perdonadas", ingreso (sección 9).
 - `neto = ingresos − gastos`.
 - **Tasa de ahorro** (`savingsRate` en `cashflow.ts`): `(ingresos − gastos) / ingresos`, con 1 decimal; puede ser
   negativa; `null` si no hubo ingresos.
@@ -887,7 +1254,7 @@ Ejemplo (`buildCashflow` + `summarizeCashflow`, TRM de la sección 7):
 - Octubre: `(6.500.000 − 4.200.000) / 6.500.000 = 35,38 % → 35,4 %`.
 - Promedio mensual: ingresos $ 6.898.550,00, gastos $ 4.427.466,67, neto $ 2.471.083,33; 1 mes con déficit.
 
-### 9.2 Gastos por categoría (dona del Resumen)
+### 10.2 Gastos por categoría (dona del Resumen)
 
 `rankCategoryExpenses` (`cashflow.ts`): suma los `EXPENSE` del mes por categoría en COP (una sola TRM: la de
 `conversionDate` del mes), de mayor a menor, con `% = categoría / total` a 1 decimal. Los gastos sin categoría, o de una
@@ -896,7 +1263,7 @@ categoría borrada, van a **"Sin categoría"**.
 Noviembre 2026: Arriendo $ 2.300.000 (57,8 %), Mercado $ 1.250.000 (31,4 %), Sin categoría $ 350.000 (8,8 %; incluye
 $ 50.000 de una categoría borrada) y Suscripciones US$ 20 = $ 82.400 (2,1 %). Total $ 3.982.400.
 
-### 9.3 Comparativo de categorías (Tableros)
+### 10.3 Comparativo de categorías (Tableros)
 
 - Períodos (`comparisonPeriods` en `compare.ts`): mes contra el mes anterior o año contra el año anterior. Si el período
   elegido **está en curso**, los dos se cortan en el mismo día: del 1 hasta hoy y lo mismo en el anterior, acotado a su
@@ -916,7 +1283,7 @@ Ejemplo, hoy 15/12/2026, modo mes: **01/12–15/12/2026 contra 01/11–15/11/202
 
 Las suscripciones cuestan lo mismo en dólares; la diferencia en pesos sale solo de la TRM (3.985,50 contra 4.120).
 
-### 9.4 Patrimonio
+### 10.4 Patrimonio
 
 `getNetWorth` (`queries.ts`) + `buildNetWorth` (`net-worth.ts`). Suma **todas** las cuentas (también las archivadas) con
 este valor, en su moneda, y lo convierte con la TRM vigente hoy:
@@ -928,6 +1295,7 @@ este valor, en su moneda, y lo convierte con la TRM vigente hoy:
 | CDTs | Saldo contable (el capital). El **interés causado no se suma**: va aparte, "Sin contar $ X causados en CDTs" |
 | Inversiones | Efectivo + valor de mercado de las posiciones (sección 6) |
 | Tarjetas de crédito | Saldo contable (negativo = deuda): **resta** y se reporta aparte como pasivo (`liabilities`); no entra en la distribución por entidad (sección 8) |
+| Préstamos | Saldo contable (con los intereses ya registrados). Me deben: activo, en el grupo "Préstamos que me deben" de la distribución por entidad. Debo: pasivo, como las tarjetas (sección 9) |
 
 - Cuentas en 0 se omiten; las de USD sin TRM se omiten y marcan `missingRate`.
 - Los saldos negativos **sí restan** del total, pero los porcentajes por tipo se calculan sobre `activos` = suma de los
@@ -958,16 +1326,18 @@ mes en curso se reemplaza por el patrimonio de hoy. Con las dos cuentas de la se
 - Octubre (31/10, TRM 3.950): `3.200.000 + 250 × 3.950 = $ 4.187.500,00`.
 - Noviembre (30/11, TRM 4.120): `1.731.600 + 1.250 × 4.120 = $ 6.881.600,00`.
 
-### 9.5 Rendimiento por producto (cajitas, CDTs y fondos)
+### 10.5 Rendimiento por producto (cajitas, CDTs, fondos y préstamos)
 
 `getProductYields` (`queries.ts`) + `summarizeProductYields` y `weightedRate` (`product-yields.ts`):
 
-| Campo | Cajita | CDT | Fondo |
-|---|---|---|---|
-| Saldo | Saldo registrado | Capital si está activo; 0 si se liquidó | Saldo contable |
-| E.A. | Tasa vigente hoy | Tasa pactada | Último extracto o implícita (sección 5) |
-| Rendimiento registrado | `Σ YIELD − Σ TAX − Σ FEE` de la cuenta | ídem (bruto − retención) | ídem (puede ser < 0) |
-| Pendiente | Causado estimado | Interés bruto causado a hoy | 0 |
+| Campo | Cajita | CDT | Fondo | Préstamo que me deben (solo con interés) |
+|---|---|---|---|---|
+| Saldo | Saldo registrado | Capital si está activo; 0 si se liquidó | Saldo contable | Lo que se debe hoy si está activo (no archivado, sin cierre y con saldo); si no, 0 |
+| E.A. | Tasa vigente hoy | Tasa pactada | Último extracto o implícita (sección 5) | Tasa mensual en E.A. (`eaFromMonthlyPct`, sección 9) |
+| Rendimiento registrado | `Σ YIELD − Σ TAX − Σ FEE` de la cuenta | ídem (bruto − retención) | ídem (puede ser < 0) | ídem (los intereses causados) |
+| Pendiente | Causado estimado | Interés bruto causado a hoy | 0 | Intereses por registrar (`unrecordedInterest`) |
+
+El tipo "Préstamos" solo aparece si hay alguno con interés.
 
 - **E.A. promedio ponderada por saldo**: `Σ(saldo × E.A.) / Σ saldo`, solo productos activos con tasa y saldo > 0,
   2 decimales.
@@ -989,7 +1359,7 @@ E.A. ponderada: `(6.073.100 × 8,25 + 10.000.000 × 12 + 23.280.000 × (−2,471
 
 ---
 
-## 10. Recurrentes: próximas fechas
+## 11. Recurrentes: próximas fechas
 
 ### Reglas
 
@@ -1039,7 +1409,7 @@ próxima fecha en 30/04/2027.
 
 ---
 
-## 11. Mapa rápido: fórmula → archivo
+## 12. Mapa rápido: fórmula → archivo
 
 Rutas relativas a `src/`:
 
@@ -1060,7 +1430,14 @@ Rutas relativas a `src/`:
 | Tarjetas: extractos y pagos (BD) | `modules/cards/statements.ts`, `modules/cards/preview.ts` | `closeDueStatements`, `recordStatement`, `payCard`, `paymentPreview` |
 | Tarjetas: recordatorios | `modules/cards/domain/reminders.ts` | `cardReminderKind` |
 | Tarjetas: compras diferidas a cuotas | `modules/cards/domain/installments.ts`, `installment-ledger.ts`, `lib/finance.ts` | `amortizationSchedule`, `installmentSchedule`, `installmentStatusAt`, `billedBalance`, `syncInstallmentCharges`, `monthlyRateFromEa` |
-| Resumen y tableros | `modules/dashboard/domain/*.ts` | `buildCashflow`, `buildNetWorth`, `compareCategories`, `monthlyDebt` |
+| Tablas de amortización (compartidas) | `lib/amortization.ts` | `amortize` (`FIXED_PRINCIPAL`, `FIXED_PAYMENT`, `FLAT`) |
+| Préstamos: condiciones, saldo, abonos y estado | `modules/loans/domain/loan.ts`, `labels.ts` | `validateLoanTerms`, `defaultInterestDay`, `loanState`, `splitPayment`, `checkLoanPayment`, `loanStatus`, `loanStatusLabel` |
+| Préstamos: intereses | `modules/loans/domain/interest.ts`, `modules/loans/ledger.ts` | `firstInterestDate`, `interestDates`, `monthlyInterest`, `accrueInterest`, `projectLoan`, `owedByMonth`, `syncLoanInterest`, `recalculateLoanInterest` |
+| Préstamos: cuotas fijas | `modules/loans/domain/installments.ts` | `loanInstallmentSchedule`, `installmentStates`, `nextInstallment` |
+| Préstamos: libro y casos de uso (BD) | `modules/loans/domain/ledger-events.ts`, `modules/loans/service.ts`, `modules/loans/queries.ts` | `loanEventsFromLedger`, `owedFromBalance`, `recordLoanPayment`, `writeOffLoan`, `accrueDueLoanInterest`, `getLoansOverview` |
+| Préstamos: recordatorios | `modules/loans/domain/reminders.ts` | `loanDueDates`, `loanReminderKind` |
+| Préstamos: E.A. equivalente | `lib/finance.ts` | `eaFromMonthlyPct` |
+| Resumen y tableros | `modules/dashboard/domain/*.ts` | `buildCashflow`, `buildNetWorth`, `compareCategories`, `monthlyDebt`, `monthlyLoanInterest`, `monthlyLoanOwed` |
 | Recurrentes | `modules/recurring/domain/schedule.ts` | `nextOccurrence`, `resolveAnchorDay`, `planRun` |
 
 Cada archivo de `domain/` tiene su `*.test.ts` al lado con más casos. Si cambias una fórmula, actualiza la prueba, este

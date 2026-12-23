@@ -2,7 +2,7 @@
 
 > Cada tabla de la base de datos, para qué existe, quién la escribe y qué reglas la protegen. Los diagramas ER están en
 > [ARCHITECTURE.md, sección 7](ARCHITECTURE.md#7-modelo-de-datos); las decisiones de fondo (D-5 a D-11, D-20 a D-24,
-> D-27 a D-30), en el [plan de desarrollo](DEVELOPMENT_PLAN.md#6-decisiones-de-arquitectura-adr-resumidas).
+> D-27 a D-34), en el [plan de desarrollo](DEVELOPMENT_PLAN.md#6-decisiones-de-arquitectura-adr-resumidas).
 > Fuente de verdad: `prisma/schema.prisma` (comentado) y `prisma/migrations/`. Si este documento y el esquema no
 > coinciden, manda el esquema.
 
@@ -19,10 +19,11 @@
 9. [Recurrentes](#9-recurrentes)
 10. [Telegram](#10-telegram)
 11. [Tarjetas](#11-tarjetas)
-12. [Reglas de integridad que se cumplen en código](#12-reglas-de-integridad-que-se-cumplen-en-código)
-13. [Migraciones](#13-migraciones)
-14. [Datos iniciales de un usuario nuevo](#14-datos-iniciales-de-un-usuario-nuevo)
-15. [Borrado de un usuario](#15-borrado-de-un-usuario)
+12. [Préstamos](#12-préstamos)
+13. [Reglas de integridad que se cumplen en código](#13-reglas-de-integridad-que-se-cumplen-en-código)
+14. [Migraciones](#14-migraciones)
+15. [Datos iniciales de un usuario nuevo](#15-datos-iniciales-de-un-usuario-nuevo)
+16. [Borrado de un usuario](#16-borrado-de-un-usuario)
 
 ---
 
@@ -34,10 +35,13 @@ Dos tablas sostienen todo el modelo (D-5):
 
 - **Todo lo que guarda dinero es una `Account`**: cuentas de ahorros, billeteras, efectivo, cajitas, CDTs, fondos y el
   efectivo de una cuenta de inversión. También la **deuda de una tarjeta de crédito** (`CREDIT_CARD`, saldo negativo;
-  D-27). El `type` dice qué es, y los productos con datos propios tienen una tabla de detalle 1:1 cuya llave primaria
-  es el mismo `accountId` (`PocketDetails`, `CdtDetails`, `FundDetails`); la tarjeta tiene su ficha `Card` (sección 11).
+  D-27) y **cada préstamo entre personas** (`LOAN_RECEIVABLE`, me deben: saldo positivo; `LOAN_PAYABLE`, debo: saldo
+  negativo; D-31). El `type` dice qué es, y los productos con datos propios tienen una tabla de detalle 1:1 cuya llave
+  primaria es el mismo `accountId` (`PocketDetails`, `CdtDetails`, `FundDetails` y `LoanDetails`, sección 12); la
+  tarjeta tiene su ficha `Card` (sección 11).
 - **Todo movimiento de dinero es una `Transaction`**: ingresos, gastos, transferencias, rendimientos, retenciones,
-  comisiones, ajustes, el efectivo de compras y ventas de acciones y las compras y pagos de tarjetas.
+  comisiones, ajustes, el efectivo de compras y ventas de acciones, las compras y pagos de tarjetas y los desembolsos,
+  abonos e intereses de los préstamos.
 
 Por qué: historial, saldos, transferencias (p. ej. liquidar un CDT hacia una cajita) y patrimonio funcionan igual para
 todos los productos, sin casos especiales. Un producto nuevo solo necesita su tabla de detalle.
@@ -64,7 +68,7 @@ Dónde está implementado:
 | `listAccounts`, `getAccount` | mismo archivo | Suman `openingBalance` (si aplica por fecha) + delta, con `round2` |
 
 El SQL suma la parte de destino a cualquier fila con `counterpartAccountId`; en la práctica solo las `TRANSFER` lo
-llenan (ver [sección 12](#12-reglas-de-integridad-que-se-cumplen-en-código)). La liquidación de CDTs, la estimación de
+llenan (ver [sección 13](#13-reglas-de-integridad-que-se-cumplen-en-código)). La liquidación de CDTs, la estimación de
 cajitas y el cuadre de fondos recalculan saldos en TypeScript con `accountDelta`/`counterpartDelta`, la misma regla.
 
 Consecuencia: editar o borrar un movimiento corrige todos los saldos y reportes. "Cuadrar saldo" con el banco no
@@ -80,22 +84,24 @@ un ajuste puede bajar el saldo) (D-8).
 | `INCOME` | Ingreso (salario, ventas…) | + `amount` | — |
 | `EXPENSE` | Gasto | − `amount` | — |
 | `TRANSFER` | Traslado entre dos cuentas propias | − `amount` | + `counterpartAmount ?? amount` |
-| `YIELD` | Rendimiento (cajita, CDT, fondo, dividendo) | ± `amount` (con signo) | — |
+| `YIELD` | Rendimiento (cajita, CDT, fondo, dividendo; intereses de un préstamo que me deben, D-32) | ± `amount` (con signo) | — |
 | `TAX` | Retención o impuesto (p. ej. retención de un CDT) | − `amount` | — |
-| `FEE` | Comisión; intereses y cuota de manejo de una tarjeta (D-30) | − `amount` | — |
+| `FEE` | Comisión; intereses y cuota de manejo de una tarjeta (D-30); intereses de un préstamo que debo (D-32) | − `amount` | — |
 | `ADJUSTMENT` | Ajuste para cuadrar con el saldo real | ± `amount` (con signo) | — |
 | `INVESTMENT_BUY` | Efectivo que sale por una compra (ver `Trade`) | − `amount` | — |
 | `INVESTMENT_SELL` | Efectivo que entra por una venta (ver `Trade`) | + `amount` | — |
 
 `counterpartAmount` solo se llena cuando el destino tiene otra moneda (COP → USD): es lo que llega en la moneda del
 destino. Rendimientos, impuestos y comisiones son tipos propios para no inflar los ingresos y gastos del mes (D-9): los
-reportes de flujo de caja solo cuentan `INCOME` y `EXPENSE` (`CASHFLOW_TYPES`), y la rentabilidad de cajitas, CDTs y
-fondos en Tableros es `YIELD − TAX − FEE` (`getProductYields` en `src/modules/dashboard/queries.ts`).
+reportes de flujo de caja solo cuentan `INCOME` y `EXPENSE` (`CASHFLOW_TYPES`), y la rentabilidad de cajitas, CDTs,
+fondos y préstamos que me deben con interés en Tableros es `YIELD − TAX − FEE` (`getProductYields` en
+`src/modules/dashboard/queries.ts`).
 
-Hoy el único flujo que crea movimientos `FEE` es "Cargo del banco" de una tarjeta de crédito (intereses, cuota de
-manejo y otros cargos; `recordCardCharge`, sección 11): gasto financiero aparte de "Gastos del mes" (D-9, D-30), que
-Tableros muestra en la sección de tarjetas. Las comisiones de compra y venta de acciones van dentro del monto del
-`INVESTMENT_BUY`/`INVESTMENT_SELL` (ver [sección 8](#8-inversiones-y-trm)). Un `FEE` sobre una cajita, un CDT o un
+Hoy crean movimientos `FEE`: "Cargo del banco" de una tarjeta de crédito (intereses, cuota de manejo y otros cargos;
+`recordCardCharge`, sección 11), los intereses de una compra diferida a cuotas (sección 11.7) y los intereses de un
+préstamo que debo (sección 12). Son gasto financiero aparte de "Gastos del mes" (D-9, D-30, D-32), que Tableros
+muestra en sus secciones de tarjetas y de préstamos. Las comisiones de compra y venta de acciones van dentro del monto
+del `INVESTMENT_BUY`/`INVESTMENT_SELL` (ver [sección 8](#8-inversiones-y-trm)). Un `FEE` sobre una cajita, un CDT o un
 fondo (hoy ningún flujo lo crea) se descontaría de su rentabilidad en Tableros.
 
 **Tarjetas de crédito.** La cuenta `CREDIT_CARD` sigue la misma regla, así que su saldo es **negativo cuando hay
@@ -106,13 +112,22 @@ hacia ella) o una devolución (`INCOME`) lo suben. Deuda = −saldo, nunca negat
 distribución por entidad. Pagar la tarjeta es una transferencia, no un gasto: la compra cuenta una sola vez, el día en
 que se hizo.
 
+**Préstamos entre personas.** La cuenta del préstamo sigue la misma regla. En uno que **me deben**
+(`LOAN_RECEIVABLE`) lo que se debe es el saldo (positivo): prestar es una `TRANSFER` hacia él, los intereses un
+`YIELD` y un abono una `TRANSFER` desde él. En uno que **debo** (`LOAN_PAYABLE`) lo que se debe es −saldo: recibir el
+dinero es una `TRANSFER` desde él (el saldo queda negativo), los intereses un `FEE` y un abono una `TRANSFER` hacia él
+(`owedFromBalance` en `src/modules/loans/domain/ledger-events.ts`). En el patrimonio lo que debo es un **pasivo**
+(`LOAN_PAYABLE` está en `LIABILITY_TYPES`, junto a `CREDIT_CARD`) y lo que me deben un activo, con su propio grupo
+"Préstamos que me deben" en la distribución por entidad (`buildNetWorth`). Prestar o abonar no es gasto ni ingreso: el
+patrimonio no cambia (sección 12.1).
+
 ### 1.4 Origen del movimiento (`source`)
 
 | `TransactionSource` | Significado | Quién lo usa |
 |---|---|---|
-| `WEB` (por defecto) | Lo registró el usuario | Movimientos, registro rápido, cuadrar saldo, rendimientos de cajita, inversiones; pagos, cargos del banco y cuadrar deuda de tarjetas |
-| `TELEGRAM` | Lo registró el bot | Mensajes al bot, borradores de la IA confirmados y pagos de tarjeta confirmados en el chat |
-| `SYSTEM` | Lo creó la app sola | Aperturas de cajitas, CDTs y fondos; liquidación de CDTs; extractos de fondos; recurrentes; intereses de compras a cuotas |
+| `WEB` (por defecto) | Lo registró el usuario | Movimientos, registro rápido, cuadrar saldo, rendimientos de cajita, inversiones; pagos, cargos del banco y cuadrar deuda de tarjetas; préstamos (prestar, abonos, "Dar por perdido" / "Me la perdonaron") |
+| `TELEGRAM` | Lo registró el bot | Mensajes al bot, borradores de la IA confirmados y pagos de tarjeta y movimientos de préstamos confirmados en el chat |
+| `SYSTEM` | Lo creó la app sola | Aperturas de cajitas, CDTs y fondos; liquidación de CDTs; extractos de fondos; recurrentes; intereses de compras a cuotas y de préstamos |
 
 `source` no es decorativo: la reversión de un CDT borra solo los movimientos `SYSTEM` de la fecha de liquidación, y
 "Deshacer" en el bot solo puede borrar movimientos `TELEGRAM`. En Movimientos se puede filtrar por origen.
@@ -125,6 +140,7 @@ que se hizo.
 | Dinero | `Decimal(18,2)` en la moneda de la cuenta | Nunca `float`. Sumas grandes en SQL; en TypeScript `number` + `round2` (D-7) |
 | Cantidades y precios de acciones | `Decimal(20,8)` y `Decimal(20,6)` | Fracciones de acción y precios con más decimales |
 | Tasas E.A. | `Decimal(9,4)` en **porcentaje** | `9.25` = 9,25 % efectivo anual (D-11). Fórmulas en `src/lib/finance.ts` |
+| Tasa mensual de un préstamo | `Decimal(9,4)` en **porcentaje** | `LoanDetails.monthlyRate`: `2` = 2 % **mensual** (D-32), no E.A.; Tableros la lleva a E.A. con `eaFromMonthlyPct` |
 | Otros porcentajes | `withholdingPct` `Decimal(5,2)`, `annualFeePct` `Decimal(6,3)` | También en porcentaje (`4` = 4 %) |
 | TRM | `Decimal(18,4)` | Cuántos COP vale 1 USD |
 | Fechas contables | `@db.Date` (sin hora) | Textos `YYYY-MM-DD` en la app; "hoy" en `America/Bogota` (D-10, ver nota abajo) |
@@ -141,16 +157,16 @@ Todo lo del usuario lleva `userId` (directo o a través de su cuenta o instrumen
 
 ## 2. Mapa de tablas
 
-25 tablas y 15 enums.
+29 tablas y 18 enums.
 
 | Grupo | Tabla | Para qué |
 |---|---|---|
-| Autenticación | `User` | El usuario: credenciales, 2FA, cuenta predeterminada, recordatorios de tarjetas |
+| Autenticación | `User` | El usuario: credenciales, 2FA, cuenta predeterminada, recordatorios de tarjetas y de préstamos |
 | | `Session` | Sesiones abiertas (solo el hash del token) |
 | | `RecoveryCode` | Códigos de recuperación del 2FA (hash) |
 | | `LoginAttempt` | Intentos de login: límite de intentos y auditoría |
 | Núcleo contable | `Institution` | Bancos, billeteras y plataformas |
-| | `Account` | Todo lo que guarda dinero (y la deuda de las tarjetas de crédito) |
+| | `Account` | Todo lo que guarda dinero (y la deuda de las tarjetas de crédito y los préstamos entre personas) |
 | | `Category` | Categorías de ingreso y gasto |
 | | `Transaction` | El libro: cada movimiento de dinero |
 | Cajitas | `PocketDetails`, `PocketRate` | Meta de la cajita e historial de tasas |
@@ -158,8 +174,9 @@ Todo lo del usuario lleva `userId` (directo o a través de su cuenta o instrumen
 | Fondos | `FundDetails`, `FundSnapshot` | Datos del fondo y sus extractos |
 | Inversiones y TRM | `Instrument`, `Trade`, `PriceQuote`, `ExchangeRate` | Activos, operaciones, precios y TRM |
 | Recurrentes | `RecurringRule` | Plantillas de ingresos y gastos que se repiten |
-| Telegram | `TelegramLink`, `TelegramLinkCode`, `TelegramDraft` | Chats vinculados, códigos de vinculación, borradores de la IA y de pagos de tarjeta |
+| Telegram | `TelegramLink`, `TelegramLinkCode`, `TelegramDraft` | Chats vinculados, códigos de vinculación, borradores de la IA, de pagos de tarjeta y de préstamos |
 | Tarjetas | `Card`, `CardCycle`, `CardStatement`, `CardPayment`, `CardInstallmentPlan`, `CardInstallmentCharge` | Ficha de la tarjeta, historial de fechas de corte, extractos, enlace de cada pago con su extracto y compras diferidas a cuotas con sus intereses causados |
+| Préstamos | `LoanDetails`, `LoanInterestCharge` | Ficha del préstamo (persona y condiciones) y marca de cada periodo de intereses ya causado |
 
 Relaciones de las tablas de tarjetas (el resto del ER está en
 [ARCHITECTURE.md, sección 7](ARCHITECTURE.md#7-modelo-de-datos)):
@@ -180,6 +197,17 @@ erDiagram
     Transaction |o--o| CardInstallmentCharge : "el FEE de intereses (SetNull)"
 ```
 
+Relaciones de las tablas de préstamos:
+
+```mermaid
+erDiagram
+    Account ||--o| LoanDetails : "type = LOAN_RECEIVABLE o LOAN_PAYABLE (Cascade)"
+    Account ||--o{ Transaction : "desembolsos, abonos e intereses"
+    LoanDetails ||--o{ LoanInterestCharge : "periodos de intereses causados (Cascade)"
+    Transaction |o--o| LoanInterestCharge : "el YIELD o FEE del periodo (SetNull)"
+    Transaction |o--o| LoanDetails : "writeOffTransactionId: dar por perdido (SetNull)"
+```
+
 ---
 
 ## 3. Autenticación
@@ -196,8 +224,9 @@ erDiagram
 | `totpSecretEnc` | `String?` | Secreto TOTP cifrado con AES-256-GCM (`ENCRYPTION_KEY`). Ver nota abajo |
 | `totpEnabled` | `Boolean` (`false`) | 2FA activo |
 | `totpLastStep` | `Int?` | Último *time-step* TOTP aceptado: impide reutilizar el mismo código (anti-replay) |
-| `defaultAccountId` | `String?` | Cuenta del registro rápido y del bot. **Sin llave foránea** (ver sección 12) |
+| `defaultAccountId` | `String?` | Cuenta del registro rápido y del bot. **Sin llave foránea** (ver sección 13) |
 | `cardReminderDays` | `Int?` (`3`) | Días antes de la fecha límite de una tarjeta para el recordatorio por Telegram: 1, 2, 3, 5 o 7. `null` = sin recordatorios de tarjetas |
+| `loanReminderDays` | `Int?` (`3`) | Días antes de una cuota o de la fecha esperada de un préstamo para el recordatorio de cobro o de pago por Telegram: 1, 2, 3, 5 o 7 (`LOAN_REMINDER_DAY_OPTIONS`). `null` = sin recordatorios de préstamos |
 | `createdAt`, `updatedAt` | `DateTime` | |
 
 `totpSecretEnc` se llena al empezar a configurar el 2FA (con `totpEnabled` aún en `false`); el 2FA solo queda activo
@@ -207,17 +236,20 @@ cuando el usuario confirma un código. Vuelve a `null` al desactivarlo.
 
 **Relaciones.** Es la raíz: `Session`, `RecoveryCode`, `Institution`, `Account`, `Category`, `Transaction`,
 `RecurringRule`, `Instrument`, `ExchangeRate`, `TelegramLink`, `TelegramLinkCode`, `TelegramDraft` y `Card` cuelgan de
-él con `onDelete: Cascade` (sección 15).
+él con `onDelete: Cascade` (sección 16). Los préstamos no cuelgan directo de `User`: van por su cuenta
+(`Account` → `LoanDetails` → `LoanInterestCharge`).
 
 **Quién la escribe.**
 
-- `scripts/create-user.ts`: crea el usuario con sus datos iniciales (sección 14), `--reset-password` (y cierra todas
+- `scripts/create-user.ts`: crea el usuario con sus datos iniciales (sección 15), `--reset-password` (y cierra todas
   sus sesiones) y `--disable-2fa` (si perdiste el celular).
 - `src/modules/auth/actions.ts`: cambio de contraseña, configurar/confirmar/desactivar 2FA, `totpLastStep` en cada
   código aceptado.
 - `src/modules/accounts/service.ts`: `defaultAccountId` (`setDefaultAccount`, `repairDefaultAccount`).
 - `src/modules/cards/service.ts`: `cardReminderDays` (`setCardReminderDays`, desde Configuración → Preferencias → "Recordatorios de tarjetas"; la opción "no enviar" llega como `0` y se guarda
   `null`).
+- `src/modules/loans/service.ts`: `loanReminderDays` (`setLoanReminderDays`, desde Configuración → Preferencias →
+  "Recordatorios de préstamos"; "No enviar recordatorios" llega como `0` y se guarda `null`).
 
 ### 3.2 `Session`
 
@@ -275,7 +307,7 @@ auditoría de accesos (Configuración → Seguridad muestra los últimos 10).
 **Índices.** `(username, createdAt)` y `(ip, createdAt)`, las dos consultas del límite.
 
 **Relaciones.** **Ninguna**: no tiene `userId` porque se registran intentos con usuarios que no existen. Por eso no se
-borra con el usuario (sección 15).
+borra con el usuario (sección 16).
 
 **Reglas** (`src/modules/auth/rate-limit.ts`). Bloqueo con 5 fallos del mismo usuario (contados desde su último
 acceso exitoso, dentro de 15 minutos) o 20 fallos desde la misma IP en 15 minutos. Cuenta tanto la contraseña como el
@@ -305,7 +337,7 @@ patrimonio por entidad y le da color a la UI.
 **Relaciones.** `user` → `Cascade`. Al borrar una entidad, sus cuentas y tarjetas quedan sin entidad
 (`Account.institutionId` y `Card.institutionId` → `SetNull`).
 
-**Quién la escribe.** `src/modules/institutions/service.ts` (Configuración) y `seedUserDefaults` (sección 14).
+**Quién la escribe.** `src/modules/institutions/service.ts` (Configuración) y `seedUserDefaults` (sección 15).
 
 ### 4.2 `Account`
 
@@ -321,6 +353,14 @@ patrimonio por entidad y le da color a la UI.
 | `FUND` | Fondo de inversión colectiva (FIC) | Fondos | `FundDetails` |
 | `BROKERAGE` | Efectivo en una plataforma de inversión | Inversiones | — (sus operaciones están en `Trade`) |
 | `CREDIT_CARD` | Deuda de una tarjeta de crédito: saldo **negativo** cuando se debe (sección 1.3) | Tarjetas | — (su ficha es `Card`, con `Card.accountId` = esta cuenta) |
+| `LOAN_RECEIVABLE` | Préstamo que me deben ("Préstamo que me deben"): saldo **positivo** = lo que me deben; activo del patrimonio | Préstamos | `LoanDetails` |
+| `LOAN_PAYABLE` | Préstamo que debo ("Préstamo que debo"): saldo **negativo** = lo que debo; pasivo del patrimonio (`LIABILITY_TYPES`) | Préstamos | `LoanDetails` |
+
+Las etiquetas (`ACCOUNT_TYPE_LABELS`), las rutas por tipo (`ACCOUNT_TYPE_ROUTES`: los dos tipos de préstamo van a
+`/prestamos`) y `LOAN_ACCOUNT_TYPES` están en `src/modules/transactions/domain/ledger.ts`. Los préstamos **no** están
+en `BASIC_ACCOUNT_TYPES` (nunca son la cuenta predeterminada) y `listAccountOptions` (`src/modules/accounts/queries.ts`)
+no los ofrece en los selectores salvo con `{ includeLoans: true }`, que usan Movimientos y Registrar para prestar o
+abonar con una transferencia.
 
 | Campo | Tipo | Nota |
 |---|---|---|
@@ -345,12 +385,14 @@ patrimonio por entidad y le da color a la UI.
 - `cards`: en una cuenta `CREDIT_CARD`, su ficha (una; cada tarjeta de crédito crea su propia cuenta, aunque la BD no
   lo obliga con un único); en una `BANK`/`WALLET`, las tarjetas de débito que debitan de ella. `Card.accountId` →
   `Cascade`.
+- `loan`: en una cuenta `LOAN_RECEIVABLE`/`LOAN_PAYABLE`, su ficha `LoanDetails` (1:1, `Cascade`; sección 12).
 - Al borrar una cuenta se borran en cascada: sus movimientos (**tanto los que salen como los que llegan a ella**),
-  `PocketDetails`/`CdtDetails`/`FundDetails`, sus `Trade`, sus `RecurringRule` y sus `Card` (con sus ciclos y
-  extractos).
+  `PocketDetails`/`CdtDetails`/`FundDetails`/`LoanDetails` (y los `LoanInterestCharge` del préstamo), sus `Trade`, sus
+  `RecurringRule` y sus `Card` (con sus ciclos y extractos).
 - Por eso el código casi nunca borra cuentas con historia: cuentas y cajitas solo se borran sin movimientos; un fondo
   solo si no tiene más que los rendimientos de sus extractos; un CDT solo si está activo (y se lleva su transferencia de
-  apertura); una tarjeta de crédito solo sin movimientos. Lo demás se **archiva**.
+  apertura); una tarjeta de crédito solo sin movimientos; un préstamo solo con su desembolso inicial y nada más (se
+  lleva esa transferencia y sus intereses). Lo demás se **archiva**.
 
 **Quién la escribe.**
 
@@ -362,6 +404,7 @@ patrimonio por entidad y le da color a la UI.
 | `FUND` | `src/modules/funds/service.ts` | Siempre COP. Saldo inicial o transferencia de apertura |
 | `BROKERAGE` | `src/modules/investments/service.ts` | COP o USD; `openingBalance = 0` y `openingDate = hoy` |
 | `CREDIT_CARD` | `src/modules/cards/service.ts` | Siempre COP; `openingBalance = −deuda inicial` y `openingDate` = "registrada desde". Nombre y entidad siguen a los de la tarjeta; archivar o borrar la tarjeta archiva o borra la cuenta |
+| `LOAN_RECEIVABLE`, `LOAN_PAYABLE` | `src/modules/loans/service.ts` | Siempre COP y sin entidad; `openingDate` = fecha del préstamo. Con cuenta de origen o destino, `openingBalance = 0` y una `TRANSFER`; si "ya existía", `openingBalance` = monto (me deben) o −monto (debo). Nombre por defecto "Préstamo a …" / "Deuda con …". Archivar solo sin saldo |
 
 ### 4.3 `Category`
 
@@ -384,7 +427,9 @@ rechaza duplicados sin importar mayúsculas.
 **Relaciones.** `user` → `Cascade`. `Transaction.categoryId` y `RecurringRule.categoryId` → `SetNull`. La app no borra
 categorías, solo las archiva, así que el `SetNull` solo actuaría si se borrara una categoría por fuera de la app.
 
-**Quién la escribe.** `src/modules/categories/service.ts` (Configuración) y `seedUserDefaults` (sección 14).
+**Quién la escribe.** `src/modules/categories/service.ts` (Configuración) y `seedUserDefaults` (sección 15). Además
+`writeOffLoan` (`src/modules/loans/service.ts`) crea, la primera vez que se usa, "Préstamos incobrables" (gasto) o
+"Deudas perdonadas" (ingreso) con un `upsert` sobre `(userId, kind, name)` (sección 12.1).
 
 ### 4.4 `Transaction`
 
@@ -419,7 +464,10 @@ filtro "Tarjeta" de Movimientos, los movimientos de una tarjeta de débito y el 
   (`FundSnapshot.yieldTransactionId`, `SetNull`: borrar el rendimiento deja el extracto sin enlace) y `cardPayment`
   (`CardPayment.transactionId`, `Cascade`: borrar la transferencia de un pago borra el pago), `installmentPlan`
   (`CardInstallmentPlan.transactionId`, `Cascade`: borrar la compra borra su diferido; el servicio borra antes sus
-  intereses) e `installmentCharge` (`CardInstallmentCharge.transactionId`, `SetNull`: borrar el interés deja la marca).
+  intereses) e `installmentCharge` (`CardInstallmentCharge.transactionId`, `SetNull`: borrar el interés deja la marca),
+  `loanInterestCharge` (`LoanInterestCharge.transactionId`, `SetNull`: borrar el interés de un préstamo deja la marca y
+  no se vuelve a causar) y `loanWriteOff` (`LoanDetails.writeOffTransactionId`, `SetNull`: borrar el movimiento de "Dar
+  por perdido" / "Me la perdonaron" reabre el préstamo, sección 12.2).
 
 **Quién la escribe.**
 
@@ -436,14 +484,22 @@ filtro "Tarjeta" de Movimientos, los movimientos de una tarjeta de débito y el 
 | `src/modules/cards/service.ts` (`recordCardCharge`; `adjustCardDebt` vía `adjustBalance`) | `FEE` (cargos del banco), `INCOME` (devolución) · `ADJUSTMENT` (cuadrar deuda) | `WEB` |
 | `src/modules/cards/statements.ts` (`payCard`) | `TRANSFER` de pago con su `CardPayment` | `WEB` · `TELEGRAM` (borrador confirmado) |
 | `src/modules/cards/installment-ledger.ts` (`syncInstallmentCharges`, al cerrar extractos y al diferir) | `FEE` de intereses de una cuota de compra diferida | `SYSTEM` |
+| `src/modules/loans/service.ts` (`createLoan`, `lendMore`, `recordLoanPayment`, `writeOffLoan`) | `TRANSFER` de desembolso y de abono · `EXPENSE` ("Préstamos incobrables") o `INCOME` ("Deudas perdonadas") del cierre | `WEB` · `TELEGRAM` (borrador confirmado; no el cierre) |
+| `src/modules/loans/ledger.ts` (`syncLoanInterest`, al crear o cambiar un préstamo y en el cron) | `YIELD` (me deben) o `FEE` (debo) de intereses de un periodo | `SYSTEM` |
 
 `createTransaction` y `updateTransaction` también mantienen `cardId` y `CardPayment` (`resolveCard` y
-`syncCardPayment`, sección 12): una transferencia hacia una tarjeta de crédito registrada desde Movimientos queda como
+`syncCardPayment`, sección 13): una transferencia hacia una tarjeta de crédito registrada desde Movimientos queda como
 *Abono*. `updateTransaction` además mantiene la compra diferida (`syncInstallmentPurchase`, sección 11.6) y
-`deleteTransaction` borra los intereses de una compra diferida antes de borrarla.
+`deleteTransaction` borra los intereses de una compra diferida antes de borrarla. Los tres llaman
+`syncLoansAfterMovement` (`src/modules/loans/ledger.ts`) en la misma transacción de BD: si el movimiento toca la cuenta
+de un préstamo, sus intereses se recalculan desde la fecha del movimiento (sección 12.3). `createTransaction` y
+`updateTransaction` rechazan un ingreso o un gasto sobre la cuenta de un préstamo ("Un préstamo no lleva ingresos ni
+gastos: usa una transferencia para prestar o abonar, o hazlo desde Préstamos").
 
 Desde Movimientos solo se **editan** `INCOME`, `EXPENSE` y `TRANSFER`; el resto se edita desde su sección. Se puede
 **borrar** cualquier movimiento excepto los que tienen `Trade` (se borran desde Inversiones, que valida las ventas).
+El cierre de un préstamo es un `INCOME`/`EXPENSE` sobre su cuenta, así que la misma validación impide editarlo desde
+Movimientos (sí se puede borrar, o deshacer desde Préstamos).
 
 ---
 
@@ -511,7 +567,7 @@ de renovaciones.
 | `autoRenew` | `Boolean` (`false`) | Preferencia: deja marcada la opción "Renovar al liquidar". No renueva nada solo |
 | `status` | `CdtStatus` (`ACTIVE`) | |
 | `liquidatedAt` | `@db.Date?` | Fecha de liquidación |
-| `renewedToId` | `String?` | CDT que nació de renovar este. **Sin llave foránea** (ver sección 12) |
+| `renewedToId` | `String?` | CDT que nació de renovar este. **Sin llave foránea** (ver sección 13) |
 
 | Enum | Valores |
 |---|---|
@@ -777,27 +833,30 @@ dos mensajes a la vez, solo uno lo consume). `cleanupTelegramData` (cron) borra 
 
 ### 10.3 `TelegramDraft`
 
-**Para qué existe.** Movimiento interpretado por la IA, o pago de tarjeta pedido en el chat, pendiente de que el
-usuario lo confirme con un botón en el chat.
+**Para qué existe.** Movimiento interpretado por la IA, pago de tarjeta o movimiento de préstamo pedido en el chat,
+pendiente de que el usuario lo confirme con un botón en el chat.
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | `userId` | `String` | |
 | `chatId` | `String` | Chat donde se mostró el borrador |
-| `payload` | `Json` | Movimiento: `{ type, amount, date, accountId, categoryId, cardId, note }`. Pago de tarjeta: `{ action: "CARD_PAYMENT", cardId, kind, amount, fromAccountId, date }` |
+| `payload` | `Json` | Movimiento: `{ type, amount, date, accountId, categoryId, cardId, note }`. Pago de tarjeta: `{ action: "CARD_PAYMENT", cardId, kind, amount, fromAccountId, date }`. Préstamo: `{ action: "LOAN", op: "PAYMENT" \| "MORE", loanId, amount, accountId, date }` (abono o prestar / recibir más) o `{ action: "LOAN", op: "NEW", direction, counterparty, amount, accountId, date, monthlyRatePct }` (préstamo nuevo) |
 | `createdAt` | `DateTime` | Vence a los 30 minutos |
 
-`payload` se valida al confirmar: primero como pago con `cardPaymentDraftSchema` y si no, como movimiento con
-`draftPayloadSchema` (`src/modules/telegram/schemas.ts`). En un movimiento `type` es `INCOME` o `EXPENSE` y `cardId`
-puede faltar (borradores anteriores a la Fase 18: queda `null`); en un pago `amount` es `null` salvo en un abono
-(`payCard` calcula el monto al confirmar). Si no cumple ninguno de los dos esquemas, el borrador se trata como vencido.
+`payload` se valida al confirmar, en este orden: como pago con `cardPaymentDraftSchema`, como préstamo con
+`loanDraftSchema` y, si no, como movimiento con `draftPayloadSchema` (`src/modules/telegram/schemas.ts`). En un
+movimiento `type` es `INCOME` o `EXPENSE` y `cardId` puede faltar (borradores anteriores a la Fase 18: queda `null`); en
+un pago `amount` es `null` salvo en un abono (`payCard` calcula el monto al confirmar); un préstamo nuevo desde el chat
+siempre se paga "cuando se pueda" con interés sobre el saldo, a la tasa escrita (`monthlyRatePct`, 0 = sin interés).
+Si no cumple ninguno de los tres esquemas, el borrador se trata como vencido.
 
 **Relaciones.** `user` → `Cascade`. Los ids dentro de `payload` no son llaves foráneas: al confirmar,
-`createTransaction` o `payCard` vuelven a validar que la cuenta, la categoría y la tarjeta sean del usuario.
+`createTransaction`, `payCard` o el servicio de préstamos (`createLoan`, `lendMore`, `recordLoanPayment`) vuelven a
+validar que la cuenta, la categoría, la tarjeta y el préstamo sean del usuario.
 
 **Quién la escribe.** `src/modules/telegram/service.ts`: al crear uno se borran los vencidos; `confirmDraft` lo
-**borra primero** y solo si lo logró crea el movimiento o el pago (`source = TELEGRAM`), así un doble toque no
-duplica; `cancelDraft`. `cleanupTelegramData` (cron) borra los vencidos.
+**borra primero** y solo si lo logró crea el movimiento, el pago o el movimiento del préstamo (`source = TELEGRAM`),
+así un doble toque no duplica; `cancelDraft`. `cleanupTelegramData` (cron) borra los vencidos.
 
 ---
 
@@ -836,7 +895,7 @@ mueve.
 |---|---|---|
 | `userId` | `String` | |
 | `kind` | `CardKind` | `CREDIT` (crédito: tiene su propia cuenta `CREDIT_CARD`) o `DEBIT` (débito: medio de pago de una cuenta) |
-| `name` | `String` | Hasta 60 caracteres; único entre las tarjetas activas del usuario (en código, sección 12) |
+| `name` | `String` | Hasta 60 caracteres; único entre las tarjetas activas del usuario (en código, sección 13) |
 | `network` | `CardNetwork` (`OTHER`) | `VISA`, `MASTERCARD`, `AMEX` (American Express) u `OTHER` (otra) |
 | `last4` | `VarChar(4)?` | Últimos 4 dígitos (opcional): para reconocerla y para `@4321` en Telegram |
 | `institutionId` | `String?` | Entidad. En crédito, la cuenta de la tarjeta lleva la misma |
@@ -1049,58 +1108,211 @@ y `FEE`, todas o desde un corte).
 
 ---
 
-## 12. Reglas de integridad que se cumplen en código
+## 12. Préstamos
+
+Ver D-31 a D-34 y el [ADR 0017](adr/0017-prestamos-en-el-libro-contable.md). Como las tarjetas, los préstamos entre
+personas no tienen un libro aparte: cada préstamo es una cuenta (`LOAN_RECEIVABLE` si me deben, `LOAN_PAYABLE` si
+debo) y lo que se debe sale de sus movimientos (sección 1). Estas tablas solo agregan la ficha con la persona y las
+condiciones, y la marca de cada periodo de intereses ya causado. Fórmulas puras en `src/modules/loans/domain/`
+(`loan.ts`: condiciones, línea de tiempo, reparto de abonos y estado; `interest.ts`: periodos e intereses;
+`installments.ts`: cuotas fijas; `ledger-events.ts`: del libro a la línea de tiempo; `reminders.ts`; `labels.ts`);
+casos de uso en `src/modules/loans/` (`service.ts`; `ledger.ts`: carga de los préstamos y causación de intereses;
+`queries.ts`). Los cálculos con ejemplos están en [FINANCIAL_CALCULATIONS.md](FINANCIAL_CALCULATIONS.md).
+
+### 12.1 Cómo se registra cada operación (D-31 a D-33)
+
+Todas tocan la cuenta del préstamo y van en una transacción de BD que termina causando o recalculando los intereses
+(sección 12.3). Solo en pesos: la cuenta del préstamo y la cuenta de donde sale o a donde llega el dinero son COP.
+
+| Operación | Me deben (`LOAN_RECEIVABLE`) | Debo (`LOAN_PAYABLE`) |
+|---|---|---|
+| El préstamo | Cuenta `LOAN_RECEIVABLE` + ficha `LoanDetails` | Cuenta `LOAN_PAYABLE` + ficha `LoanDetails` |
+| Presté / me prestaron (`createLoan` con cuenta) | `TRANSFER` de la cuenta de origen **hacia** el préstamo ("Préstamo a …"); `openingBalance = 0` | `TRANSFER` **desde** el préstamo hacia la cuenta de destino ("Préstamo de …"): el saldo queda negativo; `openingBalance = 0` |
+| Un préstamo que ya existía (`createLoan` sin cuenta, "Ya existía") | `openingBalance` = monto, `openingDate` = fecha del préstamo | `openingBalance` = −monto, `openingDate` = fecha del préstamo |
+| Prestar más / recibir más (`lendMore`) | Otra `TRANSFER` hacia el préstamo ("Préstamo adicional a …") | Otra `TRANSFER` desde el préstamo ("Préstamo adicional de …") |
+| Abono (`recordLoanPayment`) | `TRANSFER` **desde** el préstamo hacia la cuenta de destino ("Abono de …") | `TRANSFER` de la cuenta de origen **hacia** el préstamo ("Abono a …") |
+| Intereses de un periodo (`syncLoanInterest`) | `YIELD` en el préstamo, `source = SYSTEM`, el último día del periodo ("Intereses al dd/mm/aaaa · persona") + `LoanInterestCharge` | `FEE` en el préstamo, igual |
+| "Dar por perdido" / "Me la perdonaron" (`writeOffLoan`) | `EXPENSE` en el préstamo por lo que se debía ese día, categoría "Préstamos incobrables" ("Préstamo dado por perdido · persona") | `INCOME` en el préstamo por lo que se debía ese día, categoría "Deudas perdonadas" ("Deuda perdonada · persona") |
+| Desde Movimientos | Una transferencia hacia o desde el préstamo que sube lo que se debe cuenta como desembolso y una que lo baja, como abono (`loanEventsFromLedger` trata igual cualquier movimiento de la cuenta, salvo sus intereses y su cierre); ingresos y gastos se rechazan | Igual |
+
+Lo que se debe es el saldo de la cuenta con signo (me deben: saldo; debo: −saldo). Nada más se guarda: el capital
+pendiente, los intereses pendientes, el reparto de cada abono (**primero los intereses pendientes y luego el capital**,
+art. 1653 del Código Civil) y el estado se derivan de los movimientos (`loanEventsFromLedger` → `loanState` y
+`loanStatus` en `src/modules/loans/domain/`). Prestar, recibir prestado y abonar son transferencias: no cuentan en
+"Ingresos/Gastos del mes" ni cambian el patrimonio. Los intereses (`YIELD`/`FEE`) tampoco cuentan en el flujo de caja
+(D-9), pero sí mueven el patrimonio. "Dar por perdido" y "Me la perdonaron" **sí** son gasto o ingreso del mes:
+es una pérdida o una ganancia real. Las dos categorías del cierre no vienen en los datos iniciales: `writeOffLoan` las
+crea la primera vez (sección 4.3).
+
+### 12.2 `LoanDetails`
+
+**Para qué existe.** La ficha de un préstamo: con quién es y en qué condiciones (tasa, base del interés, día de pago,
+forma de pago). Sin ella no se podrían causar los intereses, armar el calendario de cuotas ni avisar antes de un cobro
+o un pago. El nombre y las notas del préstamo son los de su `Account`.
+
+| Campo | Tipo | Nota |
+|---|---|---|
+| `accountId` | `String`, llave primaria | = `Account.id` del préstamo (`LOAN_RECEIVABLE` o `LOAN_PAYABLE`) |
+| `counterparty` | `String` | La otra persona ("Juan", "Mamá"), texto libre de hasta 60 caracteres. Es lo que el bot busca en "juan me pagó …" |
+| `startDate` | `@db.Date` | Fecha del préstamo (no futura). De ella salen el día de pago por defecto y el primer periodo de intereses; no cambia al editar |
+| `monthlyRate` | `Decimal(9,4)` (`0`) | Tasa **mensual** en porcentaje (`2` = 2 % mensual; `0` = sin interés), de 0 a 50 (`MAX_MONTHLY_RATE_PCT`) |
+| `interestBase` | `LoanInterestBase` (`OUTSTANDING`) | Sobre qué se calcula el interés de cada mes. Ver abajo |
+| `interestDay` | `Int` | Día de pago y de causación de intereses (1–31; en meses más cortos, el último día). Sin valor en el formulario: el día del préstamo o el de la primera cuota (`defaultInterestDay`) |
+| `repayment` | `LoanRepayment` (`FLEXIBLE`) | Forma de pago. Ver abajo |
+| `installments` | `Int?` | Número de cuotas (1–120), solo con `INSTALLMENTS` |
+| `firstDueDate` | `@db.Date?` | Fecha de la primera cuota, solo con `INSTALLMENTS`: después del préstamo y en el día de pago; las demás, cada mes |
+| `expectedPayoffDate` | `@db.Date?` | Solo con `FLEXIBLE` (opcional): fecha en que se espera el pago total, después del préstamo. Si pasa con saldo, el préstamo queda atrasado y hay recordatorio |
+| `writtenOffAt` | `@db.Date?` | Fecha de "Dar por perdido" / "Me la perdonaron". Los periodos que empiezan después ya no causan intereses (el que estaba en curso sí: empezó con capital) |
+| `writeOffTransactionId` | `String?`, único | El `EXPENSE`/`INCOME` que dejó el saldo en 0 |
+| `lastReminderOn` | `@db.Date?` | Último día en que se envió el recordatorio de cobro o de pago por Telegram (evita duplicados) |
+| `createdAt`, `updatedAt` | `DateTime` | |
+
+| Enum | Valores |
+|---|---|
+| `LoanInterestBase` | `OUTSTANDING` ("Sobre el saldo": el capital pendiente al inicio del periodo; por defecto), `ORIGINAL` ("Sobre el monto prestado": lo prestado, mientras quede capital). Nunca sobre intereses atrasados |
+| `LoanRepayment` | `FLEXIBLE` ("Cuando se pueda", con fecha esperada opcional; por defecto), `INSTALLMENTS` ("Cuotas fijas": sobre el saldo, sistema francés; sobre el monto prestado, capital / n + tasa × monto) |
+
+**El estado no se guarda** (no hay `settledAt`): se deriva de lo que se debe hoy y de las fechas (`loanStatus` en
+`src/modules/loans/domain/loan.ts`; textos en `labels.ts`).
+
+| Estado | Cuándo |
+|---|---|
+| `CURRENT` ("Al día") | Se debe algo y no hay cuotas vencidas sin cubrir ni pasó la fecha esperada |
+| `OVERDUE` ("Atrasado") | Cuotas fijas: alguna cuota vencida sin cubrir. Cuando se pueda: pasó la fecha esperada |
+| `SETTLED` ("Saldado") | No se debe nada |
+| `WRITTEN_OFF` ("Dado por perdido" si me debían, "Perdonada" si debía) | No se debe nada porque se cerró sin pagar |
+
+Cada cuota fija tiene su propio estado derivado (lo abonado cubre las cuotas en orden): "Pagada", "Parcial",
+"Pendiente" o "Vencida" (desde el día siguiente a su fecha; `installmentStates` en `installments.ts`).
+
+**Restricciones.** Llave primaria `accountId` (una ficha por cuenta); `writeOffTransactionId` único. Los rangos y
+combinaciones (tasa, día, cuotas solo con `INSTALLMENTS`, fechas) no tienen `CHECK` en la BD: los valida
+`validateLoanTerms` (sección 13).
+
+**Relaciones.** `account` → `Cascade`; `writeOff` (`Transaction`) → `SetNull`: si se borra el movimiento del cierre
+desde Movimientos, la siguiente recalculación (`recalculateLoanInterest`) quita también `writtenOffAt` y el préstamo
+vuelve a estar abierto; `interestCharges` → `LoanInterestCharge` (`Cascade`).
+
+**Quién la escribe.** `src/modules/loans/service.ts`, cada caso dentro de `db.$transaction`:
+
+- **Crear** (`createLoan`): la cuenta (COP, sin entidad), la ficha y, si hay cuenta, la transferencia (sección 12.1);
+  causa de una vez los intereses de los periodos ya cerrados si la fecha es pasada.
+- **Editar** (`updateLoan`): persona, nombre, notas y condiciones (no la fecha ni el monto). Si cambian las condiciones,
+  vuelve a causar los intereses desde el inicio: la tasa no tiene historial.
+- **Dar por perdido / Me la perdonaron** (`writeOffLoan`, solo si tiene saldo en esa fecha y no está cerrado) y
+  **Deshacer cierre** (`undoLoanWriteOff`: borra el movimiento y quita `writtenOffAt`).
+- **Archivar** (`setLoanArchived`): solo sin saldo (saldado o cerrado); restaurar, siempre. Lo hace sobre la cuenta.
+- **Borrar** (`deleteLoan`): solo si no tiene más que su desembolso inicial (ni abonos, ni otros desembolsos, ni
+  cierre); borra la cuenta y con ella, en cascada, la ficha, la transferencia inicial y los intereses.
+- `sendLoanReminders` (`src/modules/telegram/notifications.ts`) escribe `lastReminderOn`: **reclama el día** con un
+  `updateMany` condicional antes de enviar (como `CardStatement.lastReminderOn`) y, si ningún chat recibió el mensaje,
+  devuelve el valor anterior. Avisa de los préstamos activos con saldo: `User.loanReminderDays` días antes de la
+  próxima cuota o de la fecha esperada, el mismo día y una vez por cada fecha vencida nueva (`loanDueDates` y
+  `loanReminderKind` en `src/modules/loans/domain/reminders.ts`). Saldados, cerrados y archivados no avisan.
+
+### 12.3 `LoanInterestCharge`
+
+**Para qué existe.** Marca que los intereses de un periodo de un préstamo ya se causaron, para causarlos **una sola
+vez** aunque la causación se repita (cron diario, crear o editar el préstamo, cada abono o desembolso). Como
+`CardInstallmentCharge` (sección 11.7).
+
+| Campo | Tipo | Nota |
+|---|---|---|
+| `accountId` | `String` | → `LoanDetails.accountId` (el préstamo) |
+| `periodEnd` | `@db.Date` | Último día del periodo = día de causación = fecha del `YIELD`/`FEE` |
+| `transactionId` | `String?`, único | El `YIELD` (me deben) o `FEE` (debo) de intereses; `null` si la persona lo borró en Movimientos |
+| `createdAt` | `DateTime` | |
+
+Los periodos se calculan, no se guardan (`interestDates` y `accrueInterest` en `src/modules/loans/domain/interest.ts`):
+uno por mes en `interestDay`; el primero, la primera cuota (cuotas fijas) o el primer día de pago al menos 15 días
+después del préstamo (`MIN_FIRST_PERIOD_DAYS`). Cada periodo se cobra como un mes completo: tasa mensual × la base al
+cierre del día en que empieza el periodo (un abono o un desembolso cuenta desde el periodo siguiente). Si el préstamo
+queda en 0 antes del día de causación (saldado, dado por perdido o perdonado a mitad del periodo), ese periodo no
+causa intereses y el préstamo no se reabre.
+
+**Restricciones.** Único `(accountId, periodEnd)`. `syncLoanInterest` inserta la marca con `skipDuplicates`
+**antes** de crear el movimiento y solo lo crea si la insertó: si dos causaciones corren a la vez, la segunda no
+duplica el interés. Un periodo con interés 0 no deja marca.
+
+**Relaciones.** `loan` (`LoanDetails`) → `Cascade`; `transaction` → `SetNull`: si se borra el interés desde
+Movimientos, la marca queda (con interés 0 en el cálculo) y no se vuelve a crear.
+
+**Quién la escribe.** `src/modules/loans/ledger.ts`:
+
+- `syncLoanInterest`: crea la marca y el movimiento de cada periodo ya cerrado (hasta hoy, incluido) que aún no esté
+  registrado. Lo llaman `createLoan`, `recalculateLoanInterest` y el paso del cron `accrueDueLoanInterest`
+  (`src/modules/loans/service.ts`: préstamos no archivados de todos los usuarios, cada uno en su propia transacción;
+  recupera los días en que el cron no corrió).
+- `recalculateLoanInterest(desde)`: borra las marcas y los movimientos de los periodos que terminan **después** de esa
+  fecha (también las marcas de intereses borrados a mano) y vuelve a causar. La usan `updateLoan` (desde el inicio),
+  `lendMore`, `recordLoanPayment`, `writeOffLoan` y `undoLoanWriteOff` (desde la fecha del movimiento) y
+  `syncLoansAfterMovement`, que llaman `createTransaction`, `updateTransaction` y `deleteTransaction` cuando el
+  movimiento toca la cuenta de un préstamo.
+
+---
+
+## 13. Reglas de integridad que se cumplen en código
 
 La BD garantiza llaves foráneas, unicidad y cascadas; estas reglas las garantizan los servicios (`service.ts`):
 
 1. **Pertenencia por `userId`.** La BD no impide que un movimiento de un usuario apunte a la cuenta de otro. Todo
    servicio valida antes de escribir: `assertOwnedAccount(client, userId, accountId, allowedTypes?)` y
    `assertOwnedInstitution` (`src/modules/accounts/service.ts`), `assertOwnedPocket`/`assertOwnedCdt`/
-   `assertOwnedFund` en cada módulo, `assertOwnedCard`/`assertCreditCard` (`src/modules/cards/service.ts`), y
+   `assertOwnedFund` en cada módulo, `assertOwnedCard`/`assertCreditCard` (`src/modules/cards/service.ts`), `assertLoan`
+   (`src/modules/loans/service.ts`, que carga el préstamo con `{ id, userId }`), y
    búsquedas con `{ id, userId }` para categorías, instrumentos, reglas y TRM.
    Las tablas sin `userId` (`Trade`, `PriceQuote`, `PocketRate`, `FundSnapshot`, `CardCycle`, `CardStatement`,
-   `CardPayment`, detalles) se filtran por su relación (`account: { userId }`, `instrument: { userId }`,
-   `pocket: { account: { userId } }`, la tarjeta ya validada, `transaction: { userId }`). Ediciones y borrados simples
-   usan `updateMany`/`deleteMany` con `userId` en el filtro.
+   `CardPayment`, `LoanInterestCharge`, detalles) se filtran por su relación (`account: { userId }`,
+   `instrument: { userId }`, `pocket: { account: { userId } }`, la tarjeta o el préstamo ya validados,
+   `transaction: { userId }`). Ediciones y borrados simples usan `updateMany`/`deleteMany` con `userId` en el filtro.
 2. **Transferencias** (`createTransaction`/`updateTransaction`): origen y destino distintos y ambos del usuario;
    `counterpartAmount` obligatorio si las monedas difieren y `null` si son iguales; sin categoría.
    `counterpartAccountId` queda `null` en cualquier tipo que no sea `TRANSFER`.
 3. **Categoría del tipo correcto.** En movimientos y reglas recurrentes, `Category.kind` debe ser igual al tipo
    (`INCOME`/`EXPENSE`).
 4. **Signos.** No hay `CHECK` en la BD: los esquemas Zod exigen montos positivos (`positiveMoney`) en movimientos
-   manuales, reglas, operaciones, cupos, cargos del banco y pagos de tarjeta; la deuda inicial, la deuda de "Cuadrar
-   deuda" y los montos de un extracto no pueden ser negativos. Solo `YIELD` (cajitas, extractos) y `ADJUSTMENT` se
-   crean con signo; el `openingBalance` negativo de una cuenta `CREDIT_CARD` lo calcula el servicio (−deuda inicial).
+   manuales, reglas, operaciones, cupos, cargos del banco, pagos de tarjeta, préstamos y abonos; la deuda inicial, la
+   deuda de "Cuadrar deuda" y los montos de un extracto no pueden ser negativos. Solo `YIELD` (cajitas, extractos) y
+   `ADJUSTMENT` se crean con signo; el `openingBalance` negativo de una cuenta `CREDIT_CARD` (−deuda inicial) o
+   `LOAN_PAYABLE` (−monto de un préstamo que ya existía) lo calcula el servicio.
 5. **Monedas.** La cuenta de origen de la apertura de una cajita, un CDT o un fondo y la cuenta destino de la
    liquidación de un CDT deben estar activas y en COP; el instrumento de una operación debe tener la moneda de la
    cuenta `BROKERAGE`; la cuenta de una tarjeta de crédito se crea en COP y la cuenta desde la que se paga
-   (`payCard`) debe tener su misma moneda; el tipo y la moneda de una cuenta no se cambian al editarla.
+   (`payCard`) debe tener su misma moneda; un préstamo se crea en COP y el dinero sale de o llega a una cuenta en COP
+   (`assertMoneyAccount`); el tipo y la moneda de una cuenta no se cambian al editarla.
 6. **Operaciones atómicas** (`db.$transaction`): crear un movimiento (validación + inserción + `syncCardPayment`);
    crear cajitas, CDTs y fondos con su transferencia de apertura; editar, liquidar, revertir, renovar y eliminar CDTs;
    guardar y borrar extractos de fondos con su re-cuadre; crear, editar y borrar operaciones con su movimiento; cada
    corrida de una regla recurrente; consumir un código de vinculación; activar el 2FA con sus códigos de recuperación;
    crear, editar, archivar y borrar tarjetas (con su cuenta y su primera regla del ciclo); cambiar el ciclo; cerrar los
    extractos de una tarjeta; registrar un extracto; pagar (`TRANSFER` + `CardPayment` + el extracto que se cierre ahí:
-   si algo falla no queda nada a medias).
+   si algo falla no queda nada a medias); crear, editar, prestar más, abonar, cerrar, deshacer el cierre, archivar y
+   borrar un préstamo (con su transferencia y la recalculación de sus intereses); crear, editar o borrar un movimiento
+   que toca un préstamo junto con esa recalculación (`syncLoansAfterMovement`); la causación de cada préstamo en el cron.
 7. **Idempotencia.** Recurrentes (fecha existente + reclamo de `nextDate`), recordatorios de CDT (reclamo de
    `lastCdtReminderOn`), cierre de extractos de tarjetas (único `(cardId, closingDate)`: se crea o se recalcula, y los
-   `WEB` no se tocan), recordatorios de tarjetas (reclamo de `CardStatement.lastReminderOn`), códigos de vinculación y
-   borradores (borrado condicional antes de actuar).
+   `WEB` no se tocan), recordatorios de tarjetas (reclamo de `CardStatement.lastReminderOn`), intereses de compras a
+   cuotas y de préstamos (únicos `(planId, number)` y `(accountId, periodEnd)`, la marca antes del movimiento),
+   recordatorios de préstamos (reclamo de `LoanDetails.lastReminderOn`), códigos de vinculación y borradores (borrado
+   condicional antes de actuar).
 8. **Referencias sin llave foránea.** `User.defaultAccountId` lo mantiene `repairDefaultAccount` al crear, archivar o
-   borrar cuentas (debe ser una cuenta propia, activa, `BANK`/`WALLET`/`CASH`, nunca una tarjeta de crédito; si no, la
-   más antigua o `null`). `CdtDetails.renewedToId` lo mantienen `deleteCdt` (limpia las referencias) y
-   `revertCdtLiquidation`/`renewCdt`.
+   borrar cuentas (debe ser una cuenta propia, activa, `BANK`/`WALLET`/`CASH`, nunca una tarjeta de crédito ni un
+   préstamo; si no, la más antigua o `null`). `CdtDetails.renewedToId` lo mantienen `deleteCdt` (limpia las
+   referencias) y `revertCdtLiquidation`/`renewCdt`.
 9. **Archivar en vez de borrar.** Cuentas y cajitas con movimientos no se borran; los fondos tampoco si tienen aportes
    o retiros; las categorías solo se archivan; instrumentos con operaciones no se borran; una tarjeta solo se borra sin
-   movimientos (crédito: ninguno que salga o llegue a su cuenta; débito: ninguno con su `cardId`). Esto protege el
-   historial de las cascadas de la sección 4.2.
+   movimientos (crédito: ninguno que salga o llegue a su cuenta; débito: ninguno con su `cardId`); un préstamo solo se
+   borra con su desembolso inicial y nada más, y solo se archiva sin saldo. Esto protege el historial de las cascadas
+   de la sección 4.2.
 10. **Ediciones por sección.** Movimientos solo edita `INCOME`/`EXPENSE`/`TRANSFER` y no borra movimientos con `Trade`;
-    los CDTs solo se editan o eliminan activos; las operaciones validan que ninguna venta quede sin unidades.
+    los CDTs solo se editan o eliminan activos; las operaciones validan que ninguna venta quede sin unidades; un ingreso
+    o un gasto sobre la cuenta de un préstamo se rechaza (sus intereses y su cierre los registra Préstamos).
 11. **Fechas.** Liquidación de CDT: no antes de la apertura ni futura. Extracto de fondo: no antes de la apertura ni
     futuro. Operaciones y precios: no futuros. Regla recurrente: `endDate ≥ nextDate`. Cargos del banco y pagos de
     tarjeta: no futuros. Regla del ciclo de una tarjeta: no antes de su primera regla (el inicio de la tarjeta) ni en
     o antes del último extracto cerrado. Extracto de tarjeta: solo en una fecha de corte del historial y desde el día
-    siguiente al corte (el día de corte el periodo sigue abierto).
+    siguiente al corte (el día de corte el periodo sigue abierto). Préstamo: no futuro; prestar más, abonos y cierre,
+    no futuros ni antes de la fecha del préstamo.
 12. **Nombres únicos sin importar mayúsculas** en entidades y categorías (la BD solo los hace únicos exactos). En
     tarjetas, únicos entre las **activas**, sin importar mayúsculas, tildes ni signos (`normalizeText`, así `@nombre`
     en Telegram no es ambiguo); la BD no tiene ningún único sobre `Card.name`.
@@ -1126,10 +1338,27 @@ La BD garantiza llaves foráneas, unicidad y cascadas; estas reglas las garantiz
       ignora el valor recibido: queda la tarjeta de crédito de origen (avance) y, si el destino es una tarjeta de
       crédito, `syncCardPayment` pone esa tarjeta y crea o actualiza su `CardPayment`.
     - **Recurrentes.** A una cuenta `CREDIT_CARD` solo se cargan gastos (`EXPENSE`); cada movimiento lleva la tarjeta.
+15. **Préstamos** (`src/modules/loans/service.ts`, `ledger.ts`, `schemas.ts` y `domain/`):
+    - **Condiciones** (`createLoanInput`/`updateLoanInput` en Zod y `validateLoanTerms` en el servicio): persona de 1 a
+      60 caracteres; tasa mensual de 0 a 50 %; día de pago 1–31; con cuotas fijas, de 1 a 120 cuotas y la primera cuota
+      después del préstamo y en el día de pago; la fecha esperada, si hay, después del préstamo. `termsFrom` guarda solo
+      los campos de la forma de pago elegida (cuotas y primera cuota con `INSTALLMENTS`; fecha esperada con
+      `FLEXIBLE`).
+    - **Cuenta del dinero** (`assertMoneyAccount`): propia, `BANK`/`WALLET`/`CASH`/`POCKET`, no archivada y en COP.
+    - **Abonos** (`recordLoanPayment`, `checkLoanPayment`): monto mayor a 0 y no mayor que lo que se debía **en la fecha
+      del abono** (con los intereses causados hasta ese día); sin saldo no se puede abonar. Cada abono paga primero los
+      intereses pendientes y luego el capital.
+    - **Cierre** (`writeOffLoan`): solo si no está cerrado y tiene saldo en esa fecha; el monto es todo lo que se debía.
+      Un préstamo cerrado no admite "prestar más" hasta deshacer el cierre.
+    - **Intereses**: nunca sobre intereses atrasados; la base es el capital al inicio de cada periodo. Un movimiento
+      con fecha anterior (también desde Movimientos) recalcula los intereses causados desde esa fecha.
+    - **Selectores**: `listAccountOptions` no ofrece préstamos salvo con `includeLoans` (Movimientos y Registrar), así
+      los formularios no ofrecen fondear un CDT, aportar a un fondo o pagar una tarjeta "desde Préstamo a Juan"; los
+      préstamos tampoco pueden ser la cuenta de una regla recurrente (`RULE_ACCOUNT_TYPES`).
 
 ---
 
-## 13. Migraciones
+## 14. Migraciones
 
 | Migración | Fecha | Qué cambia |
 |---|---|---|
@@ -1138,9 +1367,16 @@ La BD garantiza llaves foráneas, unicidad y cascadas; estas reglas las garantiz
 | `20261215163834_telegram_cdt_reminder_day` | 2026-12-15 | Agrega `TelegramLink.lastCdtReminderOn` (`DATE`, sin recordatorios repetidos) |
 | `20261215213507_cards` | 2026-12-15 | Tarjetas (Fase 18): enums `CardKind`, `CardNetwork` y `CardPaymentKind`; valor `CREDIT_CARD` en `AccountType`; tablas `Card`, `CardCycle`, `CardStatement` y `CardPayment` con sus índices, únicos y llaves foráneas; columna `Transaction.cardId` (`TEXT`, opcional, `ON DELETE SET NULL`) con índice `(cardId, date)` |
 | `20261216202951_card_reminder_days` | 2026-12-16 | Agrega `User.cardReminderDays` (`INTEGER DEFAULT 3`, recordatorios de pago de tarjetas; los usuarios existentes quedan con 3) |
+| `20261216214952_card_installments` | 2026-12-16 | Compras a cuotas (paso 18.13): enum `InstallmentMethod`; tablas `CardInstallmentPlan` (`transactionId` único, índice por `cardId`, `ON DELETE CASCADE` desde la tarjeta y la compra) y `CardInstallmentCharge` (único `(planId, number)`, `transactionId` único con `ON DELETE SET NULL`) |
+| `20261223201904_loans` | 2026-12-23 | Préstamos (Fase 19): enums `LoanInterestBase` y `LoanRepayment`; valores `LOAN_RECEIVABLE` y `LOAN_PAYABLE` en `AccountType`; columna `User.loanReminderDays` (`INTEGER DEFAULT 3`: los usuarios existentes quedan con 3); tablas `LoanDetails` (llave `accountId`, `ON DELETE CASCADE` desde la cuenta; `writeOffTransactionId` único con `ON DELETE SET NULL`) y `LoanInterestCharge` (único `(accountId, periodEnd)`, `ON DELETE CASCADE` desde `LoanDetails`; `transactionId` único con `ON DELETE SET NULL`) |
 
-Las dos de tarjetas **solo agregan** (tablas, enums, un valor de enum y columnas opcionales): no modifican ni borran
-datos existentes. Se aplican como las demás (ver el final de esta sección y [DEPLOYMENT.md](DEPLOYMENT.md), sección 7).
+Las de tarjetas y la de préstamos **solo agregan** (tablas, enums, valores de enum y columnas opcionales): no modifican
+ni borran datos existentes. Se aplican como las demás (ver el final de esta sección y [DEPLOYMENT.md](DEPLOYMENT.md),
+sección 7). La de préstamos agrega dos valores al enum `AccountType` en una sola migración: Prisma lo advierte porque
+eso falla en PostgreSQL 11 o anterior; local y la CI usan PostgreSQL 17 (Neon tampoco ofrece versiones tan viejas). Por
+esa advertencia,
+`npm run db:migrate` pidió una confirmación interactiva al crearla (paso 19.1): se generó con
+`prisma migrate dev --create-only` y se aplicó con `npm run db:deploy`.
 
 **Crear una migración nueva** (en local, con `npm run db:dev` corriendo y `SHADOW_DATABASE_URL` en `.env`; ver
 [DEPLOYMENT.md](DEPLOYMENT.md), secciones 2.3 y 3):
@@ -1159,7 +1395,7 @@ las aplica en cada despliegue, y la CI las aplica sobre un Postgres vacío antes
 
 ---
 
-## 14. Datos iniciales de un usuario nuevo
+## 15. Datos iniciales de un usuario nuevo
 
 `seedUserDefaults(tx, userId)` (`src/modules/onboarding/defaults.ts`) corre en la misma transacción que crea el
 usuario (`scripts/create-user.ts`; también `scripts/e2e-user.ts`). Usa `createMany` con `skipDuplicates`. Todo se puede
@@ -1177,15 +1413,17 @@ Lulo Bank, Tyba, Trii.
 
 "Otros gastos" y "Otros ingresos" no tienen palabras clave. "Reembolsos" es la categoría que usan las devoluciones de
 una tarjeta de crédito (`recordCardCharge` la busca por nombre; si no existe o está archivada, la devolución queda sin
-categoría). **No se crean cuentas ni tarjetas**: `defaultAccountId` queda en `null` hasta que el usuario crea su
-primera cuenta `BANK`/`WALLET`/`CASH`, que queda como predeterminada, y `cardReminderDays` queda en 3 (valor por
-defecto de la columna). El usuario de E2E además recibe las cuentas "Ahorros E2E" (predeterminada) y "Nómina E2E" (de
-donde paga la tarjeta la prueba `e2e/cards.spec.ts`); el de las pruebas de integración no usa estos datos (crea solo
-una entidad de prueba, `src/test/integration/fixtures.ts`).
+categoría). "Préstamos incobrables" y "Deudas perdonadas" **no** vienen aquí: las crea `writeOffLoan` la primera vez
+que se da por perdido un préstamo o se registra una deuda perdonada (sección 12.1). **No se crean cuentas, tarjetas ni
+préstamos**: `defaultAccountId` queda en `null` hasta que el usuario crea su primera cuenta `BANK`/`WALLET`/`CASH`, que
+queda como predeterminada, y `cardReminderDays` y `loanReminderDays` quedan en 3 (valor por defecto de las columnas).
+El usuario de E2E además recibe las cuentas "Ahorros E2E" (predeterminada) y "Nómina E2E" (de donde paga la tarjeta la
+prueba `e2e/cards.spec.ts` y de donde sale el préstamo de `e2e/loans.spec.ts`); el de las pruebas de integración no usa
+estos datos (crea solo una entidad de prueba, `src/test/integration/fixtures.ts`).
 
 ---
 
-## 15. Borrado de un usuario
+## 16. Borrado de un usuario
 
 La app no tiene una opción para borrar usuarios, pero el modelo está hecho para que `db.user.delete(...)` deje la base
 limpia: todo lo del usuario cae en cascada.
@@ -1196,21 +1434,23 @@ User
 ├── Institution
 ├── Category
 ├── RecurringRule
-├── Transaction ──────────────── (y sus Trade y CardPayment, por transactionId)
+├── Transaction ──────────────── (y sus Trade, CardPayment y CardInstallmentPlan, por transactionId)
 ├── Instrument
 │   ├── Trade
 │   └── PriceQuote
 ├── Card ─────────────────────── (también por Card.accountId)
 │   ├── CardCycle
-│   └── CardStatement
+│   ├── CardStatement
+│   └── CardInstallmentPlan ──── CardInstallmentCharge
 └── Account
     ├── Transaction (como origen y como destino)
     ├── PocketDetails ── PocketRate
     ├── CdtDetails
     ├── FundDetails ──── FundSnapshot
+    ├── LoanDetails ──── LoanInterestCharge
     ├── Trade
     ├── RecurringRule
-    └── Card ── CardCycle, CardStatement
+    └── Card ── CardCycle, CardStatement, CardInstallmentPlan
 ```
 
 Las pruebas se apoyan en esto: las de integración crean un usuario temporal y en `afterAll` hacen

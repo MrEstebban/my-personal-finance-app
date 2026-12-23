@@ -1,7 +1,7 @@
 # Arquitectura de Mis Finanzas
 
 > Cómo está construida la app y por qué. Para instalarla y publicarla ver [DEPLOYMENT.md](DEPLOYMENT.md); para el
-> estado de cada paso y las decisiones detalladas (D-1…D-30), el [plan de desarrollo](DEVELOPMENT_PLAN.md).
+> estado de cada paso y las decisiones detalladas (D-1…D-34), el [plan de desarrollo](DEVELOPMENT_PLAN.md).
 > Fuente de verdad del modelo de datos: `prisma/schema.prisma` (comentado).
 
 ## Índice
@@ -23,8 +23,8 @@
 ## 1. Visión general
 
 App web personal (un solo usuario, sin registro público) para llevar ingresos y gastos, cuentas, tarjetas de crédito y
-débito, cajitas, CDTs, fondos de inversión colectiva, inversiones en bolsa, tableros y un bot de Telegram. En español de Colombia, pesos (COP) y
-dólares (USD).
+débito, préstamos entre personas (lo que me deben y lo que debo), cajitas, CDTs, fondos de inversión colectiva,
+inversiones en bolsa, tableros y un bot de Telegram. En español de Colombia, pesos (COP) y dólares (USD).
 
 | Pieza | Tecnología |
 |---|---|
@@ -70,8 +70,8 @@ flowchart LR
 - **Navegador**: toda la app es privada; el login usa contraseña y, si está activo, un segundo factor (TOTP).
 - **Telegram**: el bot recibe mensajes por webhook (`/api/telegram/webhook`) y responde con la API de Telegram. En
   local corre por *long polling* (`npm run bot:dev`) con el mismo código.
-- **Vercel Cron**: una llamada diaria genera recurrentes, cierra los extractos de las tarjetas, envía recordatorios de
-  CDT y de pago de tarjetas y limpia datos vencidos.
+- **Vercel Cron**: una llamada diaria genera recurrentes, cierra los extractos de las tarjetas, causa los intereses de
+  los préstamos, envía recordatorios de CDT, de pago de tarjetas y de cobro y pago de préstamos y limpia datos vencidos.
 - **Claude**: solo interpreta mensajes del bot que el parser determinista no entiende, y nunca guarda sin confirmación.
 
 ## 3. Capas y regla de dependencias
@@ -128,7 +128,7 @@ esquema, la llamada a la acción y los avisos (*toasts*).
 prisma/                  schema.prisma (comentado) y migrations/
 prisma.config.ts         Prisma 7: URL y shadow DB desde .env
 scripts/                 create-user, telegram-set-webhook, telegram-dev-polling, generate-favicon, e2e-user
-e2e/                     Playwright: global-setup (usuario temporal), smoke.spec.ts y cards.spec.ts
+e2e/                     Playwright: global-setup (usuario temporal), smoke.spec.ts, cards.spec.ts y loans.spec.ts
 .github/workflows/       ci.yml (calidad + integración/E2E sobre Postgres)
 vercel.json              cron diario
 src/
@@ -137,7 +137,7 @@ src/
     layout.tsx           raíz: fuentes, tema, avisos, metadatos
     (auth)/login/…       login y segundo paso (2FA)
     (app)/               zona privada: layout con requireUser(), navegación y "Registrar"
-      resumen/ movimientos/ cuentas/ tarjetas/ cajitas/ cdts/ fondos/ inversiones/ tableros/ configuracion/
+      resumen/ movimientos/ cuentas/ tarjetas/ prestamos/ cajitas/ cdts/ fondos/ inversiones/ tableros/ configuracion/
       loading.tsx error.tsx not-found.tsx [...ruta]/   estados de carga, error y 404
     api/telegram/webhook/  api/cron/daily/
     manifest.ts icon.tsx apple-icon.tsx icons/maskable/   PWA
@@ -161,25 +161,27 @@ docs/
 | `institutions`, `categories` | Catálogos del usuario (entidades; categorías con ícono, color y palabras clave para el bot) |
 | `onboarding` | Datos iniciales de un usuario nuevo (10 entidades y 24 categorías) |
 | `cards` | Tarjetas de crédito (cuenta `CREDIT_CARD` + ficha) y débito (ficha ligada a una cuenta): ciclo de facturación con historial, extractos (cierre automático y datos del banco), pagos (mínimo, total, abono) y su enlace al extracto, cargos del banco, cuadre de deuda, resumen y recordatorios (D-27 a D-30) |
+| `loans` | Préstamos entre personas (cuenta `LOAN_RECEIVABLE` o `LOAN_PAYABLE` + ficha `LoanDetails`): crear, prestar más, abonos con su reparto (primero intereses), intereses mensuales causados una vez por periodo (`LoanInterestCharge`) y recalculados ante movimientos con fecha anterior, cuotas fijas, dar por perdido / me la perdonaron, archivar y borrar; resumen para Resumen, causación del cron y candidatos a recordatorio (D-31 a D-34) |
 | `pockets` | Cajitas: historial de tasas, saldo estimado con interés diario, metas, registrar rendimientos |
 | `cdts` | CDTs: proyección, causado a la fecha, liquidación (intereses, retención, traslado), reversión y renovación |
 | `funds` | Fondos (FIC): extractos mensuales que generan el rendimiento por diferencia, cuadre del libro |
 | `investments` | Cuentas de broker, instrumentos, operaciones, posiciones con costo promedio, precios (`PriceProvider`) |
 | `fx` | TRM manual y conversión USD → COP con la tasa vigente a una fecha |
 | `recurring` | Reglas de ingresos/gastos recurrentes y su generación idempotente |
-| `dashboard` | Lecturas agregadas para Resumen y Tableros (flujo de caja, patrimonio con las tarjetas como pasivo, comparativos, rendimientos, reporte de tarjetas) |
-| `telegram` | Parser de mensajes (también pagos de tarjeta), emparejamiento de cuenta/tarjeta/categoría, bot, IA opcional, vinculación, recordatorios de CDT y de tarjetas |
+| `dashboard` | Lecturas agregadas para Resumen y Tableros (flujo de caja, patrimonio con las tarjetas y los préstamos que debo como pasivo, comparativos, rendimientos —también de los préstamos que me deben con interés—, reportes de tarjetas y de préstamos) |
+| `telegram` | Parser de mensajes (también pagos de tarjeta y préstamos), emparejamiento de cuenta/tarjeta/categoría y de la persona de un préstamo, bot, IA opcional, vinculación, recordatorios de CDT, de tarjetas y de préstamos |
 | `cron` | Autorización del cron y orquestación de las tareas diarias |
 
 Dependencias reales entre módulos (qué módulo importa de cuál):
 
 ```mermaid
 flowchart LR
-  dashboard --> accounts & transactions & pockets & cdts & funds & investments & fx & cards
-  telegram --> accounts & transactions & cards
-  cron --> recurring & telegram & auth & cards
+  dashboard --> accounts & transactions & pockets & cdts & funds & investments & fx & cards & loans
+  telegram --> accounts & transactions & cards & loans
+  cron --> recurring & telegram & auth & cards & loans
   cards --> accounts & transactions
   cards -. "solo la serie mensual (dominio)" .-> pockets
+  loans --> accounts & transactions
   recurring --> accounts & transactions
   pockets --> accounts & transactions
   cdts --> accounts & transactions
@@ -188,6 +190,7 @@ flowchart LR
   transactions --> accounts & fx
   accounts -. "solo ledger.ts (dominio)" .-> transactions
   transactions -. "solo syncCardPayment" .-> cards
+  transactions -. "solo syncLoansAfterMovement" .-> loans
 ```
 
 `accounts` y `transactions` forman el núcleo: los demás módulos crean movimientos con las mismas reglas
@@ -199,6 +202,12 @@ Entre `transactions` y `cards` hay un ciclo controlado: `cards` lee movimientos 
 `listCardTransactions`) y `transactions/service.ts` llama `syncCardPayment` (`cards/statements.ts`) dentro de la misma
 transacción de BD, para que una transferencia hacia una tarjeta hecha desde Movimientos cuente como abono a su
 extracto. `cards/statements.ts` no importa nada de `transactions`, así que no hay ciclo de archivos.
+
+Lo mismo con `loans`: `loans` usa `transactions` (las reglas de signos de `domain/ledger.ts`, `LOAN_ACCOUNT_TYPES`,
+`listAccountTransactions` y, en la UI, borrar un movimiento) y `transactions/service.ts` llama `syncLoansAfterMovement`
+(`loans/ledger.ts`) en la misma transacción de BD al crear, editar o borrar un movimiento, para que una transferencia
+hacia o desde un préstamo hecha en Movimientos recalcule sus intereses. `loans/ledger.ts` solo importa el dominio de
+`transactions` (`domain/ledger.ts`), así que tampoco hay ciclo de archivos.
 
 ## 6. Flujo de una request
 
@@ -259,7 +268,10 @@ sequenceDiagram
 ```
 
 Las operaciones compuestas (liquidar un CDT, guardar un extracto de fondo, una compra de acciones con su movimiento de
-efectivo, generar recurrentes) se hacen **dentro de una sola transacción de BD**: o queda todo o no queda nada.
+efectivo, generar recurrentes, pagar una tarjeta, registrar un abono a un préstamo con la recalculación de sus
+intereses) se hacen **dentro de una sola transacción de BD**: o queda todo o no queda nada. Si el movimiento toca una
+tarjeta o un préstamo, `createTransaction` llama también `syncCardPayment` y `syncLoansAfterMovement` antes del
+`COMMIT`.
 
 ### 6.3 Iniciar sesión con 2FA
 
@@ -309,6 +321,13 @@ sequenceDiagram
     TG->>Bot: ✅ Pagar → confirmDraft → payCard (TRANSFER + CardPayment)
     Bot-->>TG: "✅ Pago registrado" + ↩️ Deshacer
   end
+  Bot->>S: draftLoanFromText(texto)
+  alt es de un préstamo ("juan me pagó 200k @nequi", "le presté 500k a juan")
+    S->>DB: TelegramDraft (action LOAN · abono, prestar más o préstamo nuevo)
+    Bot-->>TG: "🤝 ¿Lo registro?" (reparto intereses / capital) + ✅ Registrar / ❌ Cancelar
+    TG->>Bot: ✅ Registrar → confirmDraft → recordLoanPayment, lendMore o createLoan (TRANSFER)
+    Bot-->>TG: "✅ Abono registrado" o "✅ Préstamo registrado" + ↩️ Deshacer
+  end
   Bot->>S: recordFromText("g 25k almuerzo @nequi")
   alt el parser entiende
     S->>DB: createTransaction(…, source = TELEGRAM)
@@ -322,7 +341,11 @@ sequenceDiagram
 ```
 
 El pago de tarjeta se detecta **antes** que un gasto ("pagué la tarjeta…" no debe quedar como gasto) y nunca se
-registra sin confirmar. En un gasto, `@…` puede ser una cuenta o una tarjeta (nombre, últimos 4 dígitos o franquicia).
+registra sin confirmar. Después va el préstamo: si el mensaje nombra a una persona con préstamo (coincidencia difusa
+solo sobre la persona y dentro del lado: me deben / debo, `matchLoan`), o es "le presté …" / "me prestó …", se arma un
+borrador; un abono que haces a alguien sin préstamo ("le pagué a la señora 20k") sigue siendo un gasto; el dinero que llega
+de alguien sin préstamo ("pedro me pagó 50k") responde con un error en vez de adivinar. En un gasto, `@…` puede
+ser una cuenta o una tarjeta (nombre, últimos 4 dígitos o franquicia).
 
 ### 6.5 Cron diario
 
@@ -340,13 +363,20 @@ sequenceDiagram
   R->>J: runDailyJobs(hoy en Bogotá)
   J->>DB: 1. runDueRecurring: crea lo vencido (idempotente, "reclama" cada regla)
   J->>DB: 2. closeDueStatements: cierra los extractos de tarjetas cuyo corte pasó (≤ 93 días atrás, idempotente)
-  J->>DB: 3. CDTs que vencen hoy, en 3 días o ya vencidos
+  J->>DB: 3. accrueDueLoanInterest: causa los intereses de los periodos cerrados de cada préstamo (LoanInterestCharge único)
+  J->>DB: 4. CDTs que vencen hoy, en 3 días o ya vencidos
   J->>TG: recordatorio por chat (marca el día antes de enviar: sin duplicados)
-  J->>DB: 4. extractos con fecha límite cerca, hoy o vencida sin cubrir el mínimo
+  J->>DB: extractos con fecha límite cerca, hoy o vencida sin cubrir el mínimo
   J->>TG: recordatorio de tarjetas (marca cada extracto antes de enviar)
+  J->>DB: préstamos con una cuota o fecha acordada cerca, hoy o vencida (listLoanReminderCandidates)
+  J->>TG: recordatorio de cobro y de pago (marca cada préstamo antes de enviar)
   J->>DB: 5. limpia códigos, borradores y sesiones vencidas e intentos de más de 90 días
   R-->>C: JSON por tarea, 500 si alguna falló (las demás corren igual)
 ```
+
+Los pasos y su orden están en `runDailyJobs` (`src/modules/cron/daily.ts`): los recurrentes van antes de los extractos
+(una suscripción cargada a la tarjeta entra en su extracto) y los intereses de los préstamos antes de los
+recordatorios. Cada préstamo se causa en su propia transacción: uno con error no frena a los demás.
 
 ## 7. Modelo de datos
 
@@ -366,7 +396,7 @@ erDiagram
 
   Account {
     string id
-    AccountType type "BANK WALLET CASH POCKET CDT FUND BROKERAGE CREDIT_CARD"
+    AccountType type "BANK WALLET CASH POCKET CDT FUND BROKERAGE CREDIT_CARD LOAN_RECEIVABLE LOAN_PAYABLE"
     Currency currency "COP USD"
     decimal openingBalance
     date openingDate
@@ -401,7 +431,10 @@ en SQL (`ledgerDeltas`, `monthlyLedgerDeltas` en `modules/accounts/queries.ts`) 
 La regla está en `modules/transactions/domain/ledger.ts` (`accountDelta` y `SQL_ACCOUNT_DELTA`, que deben coincidir).
 Rendimientos, impuestos y comisiones son tipos propios para no inflar los "ingresos" y "gastos" del mes. Una cuenta
 `CREDIT_CARD` tiene saldo **negativo** cuando se debe (deuda = −saldo): las compras con la tarjeta son `EXPENSE` sobre
-ella y pagarla es una `TRANSFER` hacia ella, así la compra cuenta como gasto una sola vez (D-27).
+ella y pagarla es una `TRANSFER` hacia ella, así la compra cuenta como gasto una sola vez (D-27). Un préstamo entre
+personas también es una cuenta (D-31): `LOAN_RECEIVABLE` (me deben, saldo positivo, activo) o `LOAN_PAYABLE` (debo,
+saldo **negativo**, pasivo como la tarjeta); prestar y abonar son `TRANSFER` y sus intereses, `YIELD` o `FEE`, así que
+prestar no es gasto ni recibir prestado es ingreso.
 
 ### 7.2 Productos (detalle 1:1 de una cuenta)
 
@@ -426,6 +459,10 @@ erDiagram
   CardStatement |o--o{ CardPayment : "pagos del extracto"
   CardPayment ||--|| Transaction : "TRANSFER del pago"
   Card |o--o{ Transaction : "cardId"
+  Account ||--o| LoanDetails : "type = LOAN_RECEIVABLE o LOAN_PAYABLE"
+  LoanDetails ||--o{ LoanInterestCharge : "intereses causados por periodo"
+  LoanInterestCharge |o--o| Transaction : "YIELD o FEE del periodo"
+  LoanDetails |o--o| Transaction : "cierre (dar por perdido)"
 
   CdtDetails {
     decimal principal
@@ -463,6 +500,21 @@ erDiagram
   CardPayment {
     CardPaymentKind kind "MINIMUM STATEMENT_TOTAL FULL_BALANCE PARTIAL"
   }
+  LoanDetails {
+    string counterparty "la persona, texto libre"
+    date startDate
+    decimal monthlyRate "porcentaje mensual, 0 = sin interés"
+    LoanInterestBase interestBase "OUTSTANDING ORIGINAL"
+    int interestDay "1-31"
+    LoanRepayment repayment "FLEXIBLE INSTALLMENTS"
+    int installments
+    date expectedPayoffDate
+    date writtenOffAt
+    date lastReminderOn
+  }
+  LoanInterestCharge {
+    date periodEnd "único por préstamo"
+  }
 ```
 
 Cada producto mueve dinero con movimientos normales del libro, sobre su propia cuenta:
@@ -478,6 +530,12 @@ Cada producto mueve dinero con movimientos normales del libro, sobre su propia c
   ("Reembolsos"); avance = `TRANSFER` desde ella. El extracto guarda el saldo al corte y el mínimo del banco; su estado
   (pendiente, mínimo cubierto, pagado, vencido…) se deriva de los pagos. Una **tarjeta de débito** no tiene cuenta propia:
   sus compras son `EXPENSE` sobre la cuenta que debita, con `cardId`.
+- **Préstamo** (D-31 a D-33): prestar o recibir prestado = `TRANSFER` entre la cuenta de dinero y la del préstamo (uno
+  que ya existía entra con su saldo inicial); abono = `TRANSFER` en sentido contrario; intereses = `YIELD` (me deben) o
+  `FEE` (debo) del sistema, uno por periodo, marcado en `LoanInterestCharge`; "Dar por perdido" = `EXPENSE` en
+  "Préstamos incobrables" y "Me la perdonaron" = `INCOME` en "Deudas perdonadas". El capital pendiente, el reparto de
+  cada abono (primero intereses) y el estado (al día, atrasado, saldado) se derivan de esos movimientos en
+  `modules/loans/domain/`.
 
 ### 7.3 Lo demás
 
@@ -490,7 +548,7 @@ erDiagram
   RecurringRule |o--o{ Transaction : genera
   User ||--o{ TelegramLink : "chats vinculados"
   User ||--o{ TelegramLinkCode : "códigos de un solo uso"
-  User ||--o{ TelegramDraft : "borradores de la IA"
+  User ||--o{ TelegramDraft : "borradores (IA, pagos de tarjeta, préstamos)"
 ```
 
 `LoginAttempt` (por usuario e IP) no tiene relación: sirve de límite de intentos y auditoría. Todas las tablas del usuario
@@ -523,14 +581,18 @@ Resumen (detalle en D-12 y D-26 del plan; en la Fase 17 tendrá su propio docume
 - **Variables de entorno validadas** con Zod de forma perezosa (`src/lib/env.ts`), para que el build no las necesite.
 - **Tarjetas** (D-27): solo nombre, franquicia, entidad y últimos 4 dígitos opcionales; nunca el número completo, la
   fecha de vencimiento ni el código de seguridad. Pagar desde Telegram siempre pasa por un borrador con confirmación.
+- **Préstamos** (D-31, D-34): de la otra persona solo se guarda el nombre que escribas (texto libre), sin documento ni
+  datos de contacto. Desde Telegram, prestar y abonar siempre pasan por un borrador con confirmación y "↩️ Deshacer";
+  los recordatorios de cobro y de pago (con montos) solo van a los chats privados vinculados y se apagan en
+  Preferencias. A la IA solo llegan los nombres de las personas con préstamos ([SECURITY.md](SECURITY.md), 7.4 y 7.6).
 
 ## 10. Pruebas y CI
 
 ```mermaid
 flowchart BT
-  unit["Unitarias (Vitest) · 360<br/>dominio, parser del bot, formatos, esquemas<br/>npm test — sin BD"]
-  int["Integración (Vitest) · 74<br/>servicios reales contra Postgres: CDTs, fondos, inversiones, tarjetas, bot, cron<br/>npm run test:integration"]
-  e2e["Humo E2E (Playwright) · 2<br/>login → registrar gasto → Movimientos, Resumen, Cuentas<br/>tarjeta → gasto → extracto → pago mínimo<br/>npm run test:e2e"]
+  unit["Unitarias (Vitest) · 469<br/>dominio, parser del bot, formatos, esquemas<br/>npm test — sin BD"]
+  int["Integración (Vitest) · 127<br/>servicios reales contra Postgres: CDTs, fondos, inversiones, tarjetas, préstamos, bot, cron<br/>npm run test:integration"]
+  e2e["Humo E2E (Playwright) · 3<br/>login → registrar gasto → Movimientos, Resumen, Cuentas<br/>tarjeta → gasto → extracto → pago mínimo<br/>préstamo con interés → patrimonio → abono con su reparto<br/>npm run test:e2e"]
   unit --> int --> e2e
 ```
 

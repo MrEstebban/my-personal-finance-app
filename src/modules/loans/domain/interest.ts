@@ -1,4 +1,13 @@
-import { addMonths, dayInMonth, diffDays, monthKey, monthRange, type IsoDate, type MonthKey } from "@/lib/dates";
+import {
+  addDays,
+  addMonths,
+  dayInMonth,
+  diffDays,
+  monthKey,
+  monthRange,
+  type IsoDate,
+  type MonthKey,
+} from "@/lib/dates";
 import { round2 } from "@/lib/money";
 import { loanState, type LoanEvent, type LoanState, type LoanTerms } from "./loan";
 
@@ -69,6 +78,10 @@ export type InterestPeriod = {
  * (desembolsos y abonos; los `INTEREST` que vengan se ignoran) y los intereses de los periodos anteriores, porque un
  * abono paga primero intereses. `recorded` trae los ya causados por fecha (0 si se borró su movimiento): se respetan
  * tal cual y los demás se calculan. El servicio crea los que no estén registrados y tengan monto.
+ *
+ * Si el préstamo queda en 0 antes del día de causación (saldado o cerrado a mitad del periodo), ese periodo ya no causa
+ * intereses: lo pagado o cerrado era todo lo que se debía y el préstamo no se reabre. Un abono el mismo día de la
+ * causación sí paga el interés de ese día (ya estaba incluido en lo que se debía).
  */
 export function accrueInterest(
   t: InterestTerms,
@@ -82,12 +95,13 @@ export function accrueInterest(
   for (const periodEnd of interestDates(t, until)) {
     const accrued: LoanEvent[] = periods.map((p) => ({ kind: "INTEREST", date: p.periodEnd, amount: p.amount }));
     const capital = loanState([...base, ...accrued], periodStart);
+    const settled = loanState([...base, ...accrued], addDays(periodEnd, -1)).principal <= 0;
     const isRecorded = recorded.has(periodEnd);
     periods.push({
       periodStart,
       periodEnd,
-      base: t.interestBase === "ORIGINAL" ? capital.disbursed : capital.principal,
-      amount: isRecorded ? round2(recorded.get(periodEnd)!) : monthlyInterest(t, capital),
+      base: settled ? 0 : t.interestBase === "ORIGINAL" ? capital.disbursed : capital.principal,
+      amount: isRecorded ? round2(recorded.get(periodEnd)!) : settled ? 0 : monthlyInterest(t, capital),
       recorded: isRecorded,
     });
     periodStart = periodEnd;
