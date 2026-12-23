@@ -399,7 +399,8 @@ function TermsPreview({
         <p>
           {rows.length} {rows.length === 1 ? "cuota" : "cuotas"} de{" "}
           <Amount value={first.payment} className="font-medium" />
-          {last.payment !== first.payment ? (
+          {/* En pesos: un ajuste de centavos en la última cuota no se ve. */}
+          {Math.round(last.payment) !== Math.round(first.payment) ? (
             <>
               {" "}
               (la última, <Amount value={last.payment} />)

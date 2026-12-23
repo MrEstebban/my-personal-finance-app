@@ -1817,7 +1817,7 @@ todas como la recomendación):
 | 19.6 | **Resumen y Tableros**: widget "Préstamos" en Resumen (me deben, debo, próximo cobro y pago, atrasados); Tableros: intereses cobrados vs. pagados por mes, evolución de lo que me deben y de lo que debo, y los préstamos que me deben con interés en "Rendimiento por producto"; flujo de caja sin contar préstamos como ingreso o gasto (verificado con una prueba); tablas alternativas en cada gráfica nueva | ✅ (ver detalle abajo) |
 | 19.7 | **Telegram**: persona del préstamo en la coincidencia difusa (como `@tarjeta`); `/prestamos` (me deben / debo, saldos, próximo cobro o pago); registrar con **borrador y confirmación**: `juan me pagó 200k @nequi`, `le pagué a mamá 300k @nomina`, `le presté 500k a juan @nequi`; "↩️ Deshacer"; préstamos en el contexto de la IA; `BOT_COMMANDS`, `HELP_TEXT` y pruebas del parser y los mensajes | ✅ |
 | 19.8 | **Cron y recordatorios**: en `runDailyJobs`, causar los intereses del día (idempotente, recupera días perdidos); recordatorio por Telegram N días antes de una cuota o fecha esperada (de cobro y de pago, configurable en Preferencias) y aviso de atraso, marcado antes de enviar (`LoanDetails.lastReminderOn`) para no duplicar; pruebas (incluida la de corridas repetidas) | ✅ |
-| 19.9 | **Pruebas E2E y plan de pruebas**: prueba de humo (prestar con interés → ver el saldo en Préstamos y el patrimonio sin cambiar → registrar un abono y ver el reparto); `docs/PLAN_DE_PRUEBAS.md`: sección "Fase 19 — Préstamos" (PRE-01…: crear los dos tipos, las dos bases, las dos formas de pago, abonos, intereses causados, atrasos, saldar y dar por perdido, Telegram, recordatorios, Resumen/Tableros, celular y modo oscuro) y tabla resumen recalculada | ⬜ |
+| 19.9 | **Pruebas E2E y plan de pruebas**: prueba de humo (prestar con interés → ver el saldo en Préstamos y el patrimonio sin cambiar → registrar un abono y ver el reparto); `docs/PLAN_DE_PRUEBAS.md`: sección "Fase 19 — Préstamos" (PRE-01…: crear los dos tipos, las dos bases, las dos formas de pago, abonos, intereses causados, atrasos, saldar y dar por perdido, Telegram, recordatorios, Resumen/Tableros, celular y modo oscuro) y tabla resumen recalculada | ✅ |
 | 19.10 | **Documentación**: `DATA_MODEL.md`, `ARCHITECTURE.md` (módulo `loans`, ER, cron), `FINANCIAL_CALCULATIONS.md` (interés mensual con las dos bases, reparto de abonos, cuotas fijas, ejemplos calculados con las funciones reales), `USER_GUIDE.md` (pantalla Préstamos, glosario, preguntas frecuentes como "¿por qué prestar no es un gasto?"), `TELEGRAM_BOT.md`, `DESIGN_SYSTEM.md`, `README.md` y este plan (secciones 3, 6, 8, 9 y 10). Comprobar enlaces y anclas | ⬜ |
 
 **Resultado de 19.0 (2026-12-23).** El usuario respondió las 10 preguntas (tabla de arriba; las dos primeras al pedir
@@ -2046,6 +2046,30 @@ la tabla compartida):
 - Navegador (usuario temporal, sin capturas): la tarjeta nueva en Preferencias con sus 6 opciones; guardar "5 días
   antes" persiste al recargar y no toca la de tarjetas. Sin prueba con Telegram real (la red lo bloquea).
 - Verificación: `npm run check` (469 unitarias, build), `npm run test:integration` (127) y `npm run test:e2e` (2).
+
+**Resultado de 19.9 (2026-12-23).** Prueba E2E y plan de pruebas de préstamos:
+- **`e2e/loans.spec.ts`** (humo, mismo usuario temporal que las otras dos): prestar $ 1.000.000 al 2 % mensual
+  desde "Nómina E2E" con fecha del día 1 de hace dos meses (vista previa "Interés del primer mes: $ 20.000") → en
+  Préstamos se deben **$ 1.040.000** ("incluye $ 40.000 de intereses", "Al día") → **"Patrimonio hoy"** sube solo los
+  $ 40.000 de intereses (prestar es una transferencia: no lo baja) → abono de $ 100.000 con la vista previa y el aviso
+  "$ 40.000 a intereses y $ 60.000 a capital" → el detalle queda en $ 940.000 con el abono en "Abonos" → el patrimonio
+  no cambia con el abono. El plan decía "el patrimonio sin cambiar": con intereses ya causados sube por ellos, así que
+  la prueba compara contra el valor de antes más los intereses. No toca "Ahorros E2E" ni los gastos del mes (lo que
+  revisa la prueba general). Detecta un error: si el patrimonio no sumara lo que me deben, falla (3.040.000 esperado,
+  2.000.000 recibido; se restauró).
+- **`docs/PLAN_DE_PRUEBAS.md`**: sección **19. Fase 19 — Préstamos** con **33 casos** (PRE-01 a PRE-33) y datos de
+  prueba con montos esperados calculados con las funciones reales (Juan $ 1.040.000; Ana con las dos bases: $ 530.000
+  sobre el saldo y $ 540.000 sobre el monto prestado tras un abono pasado; Mamá en 3 cuotas atrasadas; Pedro "ya
+  existía" y vencido; cuotas con interés: 4 de $ 262.624 y $ 50.495 de intereses, o 4 de $ 270.000 y $ 80.000): pantalla
+  y validaciones, los dos tipos, las dos bases, las dos formas de pago, abonos (reparto, deshacer, saldar todo, fechas),
+  prestar más, editar condiciones, dar por perdido / me la perdonaron y deshacer, saldar, archivar y eliminar, Cuentas,
+  Movimientos, Resumen, Tableros, Telegram, cron (intereses por registrar) y recordatorios, celular y modo oscuro.
+  Transversales, Resumen por fase y Registro pasan a ser las secciones 20 a 22 (índice y referencia actualizados);
+  BASE-01 incluye "Préstamos" en el menú. Tabla resumen: **321 casos** (19 — Préstamos: 33, por probar).
+- **Corrección** encontrada al escribir PRE-06: la vista previa de cuotas fijas decía "4 cuotas de $ 262.624 (la
+  última, $ 262.624)", porque la última cuota difiere en centavos; ahora compara los montos en pesos
+  (`loan-form-dialog.tsx`). Comprobado en el navegador (usuario temporal, sin capturas).
+- Verificación: `npm run check` (469 unitarias, build), `npm run test:integration` (127) y `npm run test:e2e` (3).
 
 *Aceptación de la fase:* se puede registrar un préstamo que hice y uno que me hicieron, con y sin interés, con
 interés sobre el saldo o sobre el monto prestado, pagado cuando se pueda o en cuotas fijas; los intereses se causan

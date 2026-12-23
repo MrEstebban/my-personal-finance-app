@@ -1,8 +1,8 @@
 # Plan de pruebas en el navegador — Mis Finanzas
 
-> Pruebas manuales de todo lo construido en las **Fases 0 a 13 y 18 (tarjetas)** del [plan de desarrollo](DEVELOPMENT_PLAN.md)
+> Pruebas manuales de todo lo construido en las **Fases 0 a 13, 18 (tarjetas) y 19 (préstamos)** del [plan de desarrollo](DEVELOPMENT_PLAN.md)
 > (sección 11). Las etiquetas, mensajes y reglas de este documento se verificaron contra el código el 2026-12-14
-> (la sección 18, de tarjetas, el 2026-12-16).
+> (la sección 18, de tarjetas, el 2026-12-16; la 19, de préstamos, el 2026-12-23).
 > Para instalar y arrancar la app, sigue [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Índice
@@ -25,9 +25,10 @@
 16. [Fase 12 — Telegram](#16-fase-12--telegram)
 17. [Fase 13 — Cron diario](#17-fase-13--cron-diario)
 18. [Fase 18 — Tarjetas](#18-fase-18--tarjetas)
-19. [Pruebas transversales](#19-pruebas-transversales)
-20. [Resumen por fase](#20-resumen-por-fase)
-21. [Registro de resultados](#21-registro-de-resultados)
+19. [Fase 19 — Préstamos](#19-fase-19--préstamos)
+20. [Pruebas transversales](#20-pruebas-transversales)
+21. [Resumen por fase](#21-resumen-por-fase)
+22. [Registro de resultados](#22-registro-de-resultados)
 
 ---
 
@@ -47,7 +48,7 @@
 - **H** = la fecha de hoy. **H−60** = hace 60 días, etc.
 - Los montos en pesos se muestran sin decimales y con punto de miles (`$ 2.500.000`).
 - Los mensajes de confirmación aparecen como avisos (toasts) arriba en el centro.
-- Marca `[x]` cuando el caso pase. Si falla, anota el ID y repórtalo (sección 3) y regístralo en la sección 20.
+- Marca `[x]` cuando el caso pase. Si falla, anota el ID y repórtalo (sección 3) y regístralo en la sección 22.
 
 ---
 
@@ -109,7 +110,7 @@ Guárdalos en un issue de GitHub o en una lista y pásalos al siguiente paso de 
 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
-| BASE-01 | [x] | Escritorio (≥ 1024 px): mirar la barra lateral. | Barra oscura con "Mis Finanzas" y: Resumen, Movimientos, Cuentas, Tarjetas (desde la Fase 18), Cajitas, CDTs, Fondos, Inversiones, Tableros, Configuración. La sección actual aparece resaltada. Abajo: "Modo oscuro" y "Cerrar sesión". |
+| BASE-01 | [x] | Escritorio (≥ 1024 px): mirar la barra lateral. | Barra oscura con "Mis Finanzas" y: Resumen, Movimientos, Cuentas, Tarjetas (desde la Fase 18), Préstamos (desde la Fase 19), Cajitas, CDTs, Fondos, Inversiones, Tableros, Configuración. La sección actual aparece resaltada. Abajo: "Modo oscuro" y "Cerrar sesión". |
 | BASE-02 | [x] | Escritorio: botón "Registrar" arriba a la derecha. | Abre el diálogo "Registrar movimiento". |
 | BASE-03 | [x] | Celular (DevTools, ~390 px): mirar la barra inferior. | Barra con Resumen, Movimientos, Cajitas y "Más". El encabezado muestra "Mis Finanzas". No hay barra lateral. |
 | BASE-04 | [x] | Celular: pulsar "Más". | Se abre un panel "Menú" desde abajo con todas las secciones, "Tema" y "Salir". Al elegir una sección, el panel se cierra y navega. |
@@ -546,7 +547,96 @@ cubre el libro (intereses, extractos, editar y borrar); estos casos revisan la p
 
 ---
 
-## 19. Pruebas transversales
+## 19. Fase 19 — Préstamos
+
+Préstamos entre personas: lo que te deben y lo que debes, con o sin interés mensual, pagados cuando se pueda o en cuotas
+fijas. La prueba automática `e2e/loans.spec.ts` cubre el camino prestar con interés → saldo y patrimonio → abono con
+su reparto; las pruebas de integración de `src/modules/loans/` cubren el libro (intereses, recálculos, cierres, cron).
+Estos casos revisan el resto a mano.
+
+**Fechas:** **M−2/01** = el día 1 de hace dos meses (si hoy es 23/12/2026: 01/10/2026); **M/01** = el día 1 de este
+mes. Usa la cuenta **Nómina** (o tu cuenta principal en pesos) para mover el dinero.
+
+| Dato | Valor |
+|---|---|
+| Juan | **Presté** $ 1.000.000 · fecha M−2/01 · sale de Nómina · 2 % mensual sobre el saldo · cuando se pueda → al registrarlo ya cerraron dos periodos (M−1/01 y M/01): debe **$ 1.040.000** |
+| Ana | **Presté** $ 1.000.000 · fecha M−3/01 · sale de Nómina · 2 % mensual sobre el saldo · abono de $ 520.000 con fecha M−2/10 |
+| Mamá | **Me prestaron** $ 900.000 · fecha M−2/15 · llega a Nómina · sin interés · 3 cuotas fijas, primera cuota M−1/01 → cuotas de $ 300.000 |
+| Pedro | **Presté** $ 200.000 · "Ya existía" · fecha H−30 · sin interés · fecha esperada de pago H−1 |
+
+### 19.1 Pantalla Préstamos y nuevo préstamo (`/prestamos`)
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| PRE-01 | [ ] | Mirar el menú en escritorio y en el celular ("Más"). Sin préstamos, abrir `/prestamos`. | "Préstamos" aparece después de "Tarjetas". Sin préstamos: "Aún no tienes préstamos" con el botón "Nuevo préstamo". |
+| PRE-02 | [ ] | "Nuevo préstamo" con monto 100.000 → "Registrar préstamo" sin persona. Escribir la persona y probar, uno a uno: tasa `60`; "Fecha esperada de pago" igual a la fecha del préstamo; "Cuotas fijas" sin número de cuotas; con 3 cuotas y sin "Primera cuota"; primera cuota un día 10 con "Día de pago (opcional)" 5. | "Escribe el nombre de la persona"; "Revisa la tasa: es mensual en porcentaje (máximo 50 %)"; "La fecha esperada de pago debe ser después de la fecha del préstamo"; "El número de cuotas debe estar entre 1 y …"; "Escribe la fecha de la primera cuota"; "La primera cuota debe caer el día de pago del mes". Cada error va bajo su campo y el diálogo no se cierra. |
+| PRE-03 | [ ] | Crear a **Juan** (sección de datos): "Presté", "¿A quién?" Juan, monto, "Fecha del préstamo", "Sale de la cuenta" Nómina, "Tasa mensual" 2. Mirar la vista previa antes de guardar. | El campo "Interés" (Sobre el saldo / Sobre el monto prestado) aparece solo con tasa > 0. Vista previa: "Interés del primer mes: $ 20.000, el \<M−1/01\>; luego cada mes el día 1." Al guardar: "Préstamo registrado". En "Me deben": "Préstamo a Juan" · "Juan · desde el …", saldo **$ 1.040.000** con "incluye $ 40.000 de intereses", "2 % mensual sobre el saldo" / "Cuando se pueda", próximo "—" y "Al día". Nómina baja $ 1.000.000 (no $ 1.040.000). |
+| PRE-04 | [ ] | Crear a **Mamá**: "Me prestaron", tasa 0, "Forma de pago" "Cuotas fijas", 3 cuotas, primera cuota M−1/01. | Las etiquetas cambian a "¿Quién te prestó?" y "Llega a la cuenta". Vista previa: "3 cuotas de $ 300.000, desde el \<M−1/01\>." En "Debo": "Deuda con Mamá", "Sin interés" / "3 cuotas fijas, el día 1", próximo "$ 300.000 · Cuota 1 · \<M−1/01\>" y **"Atrasado"**. Arriba: "1 préstamo atrasado." y "Próximo cobro / pago" con "Pagar · Deuda con Mamá · …". Nómina sube $ 900.000. |
+| PRE-05 | [ ] | Crear a **Pedro** con "Ya existía (no mover dinero)". | Desaparece "Sale de la cuenta" y el texto dice que el monto entra como saldo inicial, sin intereses. Pedro queda "Atrasado" con "Se espera el \<H−1\>"; ninguna cuenta cambia; arriba, "2 préstamos atrasados." |
+| PRE-06 | [ ] | "Nuevo préstamo" de $ 1.000.000 al 2 % con "Cuotas fijas", 4 cuotas y una primera cuota; alternar "Interés" entre "Sobre el saldo" y "Sobre el monto prestado". Cerrar sin guardar. | Sobre el saldo (cuota fija): "4 cuotas de $ 262.624" (sin "la última": se ve igual en pesos) e "Intereses en total: $ 50.495". Sobre el monto prestado: "4 cuotas de $ 270.000" e "Intereses en total: $ 80.000". |
+| PRE-07 | [ ] | Abrir el detalle de Juan (enlace o menú "⋯" → "Ver detalle"). | Encabezado "Me deben · Juan · desde el …" con "Al día" y el menú; botones "Registrar abono" y "Prestar más". Tarjetas: "Juan te debe $ 1.040.000" (Capital $ 1.000.000 · intereses $ 40.000), "Prestado $ 1.000.000" (Abonado $ 0 · intereses causados $ 40.000) y "Condiciones". Gráfica "Lo que te debía al cierre de cada mes" con "Ver como tabla"; "Intereses causados" con dos periodos de $ 20.000 sobre $ 1.000.000; "Abonos": "Aún no hay abonos."; en "Movimientos", "Prestado desde Nómina" y dos "Intereses al … · Juan" automáticos. |
+
+### 19.2 Abonos, prestar más e intereses
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| PRE-08 | [ ] | Detalle de Juan → "Registrar abono": escribir 2.000.000 y "Registrar abono"; luego 100.000 con "Llega a la cuenta" Nómina. | Título "Juan te abona · Préstamo a Juan" y "Te debe $ 1.040.000 (incluye $ 40.000 de intereses)…". Con 2.000.000: "Supera lo que se debe en $ 960.000." y al guardar "El abono supera lo que se debe ($ 1.040.000)". Con 100.000, la vista previa "A intereses: $ 40.000 · a capital: $ 60.000" y el aviso "Abono registrado: $ 40.000 a intereses y $ 60.000 a capital" con "Deshacer". Queda **$ 940.000** (intereses $ 0) y la fila en "Abonos". |
+| PRE-09 | [ ] | Registrar otro abono de $ 10.000 y tocar "Deshacer" en el aviso. Abrir otra vez "Registrar abono" y tocar "Saldar todo (…)"; cerrar sin guardar. | "Movimiento deshecho": el saldo vuelve a $ 940.000 y el abono desaparece de "Abonos" y de Movimientos. "Saldar todo" llena el monto con lo que se debe ($ 940.000). |
+| PRE-10 | [ ] | "Registrar abono" con una fecha anterior a la del préstamo y otra futura (si el navegador la deja escribir). | "El préstamo empezó el …: usa esa fecha o una posterior" y "La fecha no puede ser futura". No se registra nada. |
+| PRE-11 | [ ] | Crear a **Ana** y registrarle el abono de $ 520.000 con fecha M−2/10. | Aviso "Abono registrado: $ 20.000 a intereses y $ 500.000 a capital" (el reparto real a esa fecha; la vista previa usa lo de hoy). Ana debe **$ 530.000**; "Intereses causados": $ 20.000, $ 20.000 y $ 10.000 (el interés usa el capital al empezar cada periodo: el abono del día 10 baja el del periodo siguiente). |
+| PRE-12 | [ ] | Ana → menú "⋯" → "Editar condiciones" → "Interés": "Sobre el monto prestado" → "Guardar". | El diálogo avisa que los intereses se recalculan desde el inicio. "Préstamo actualizado": Ana debe **$ 540.000** y los tres periodos son de $ 20.000 (también en Movimientos). Volver a "Sobre el saldo" lo deja otra vez en $ 530.000. |
+| PRE-13 | [ ] | Juan → "Prestar más" $ 200.000 desde Nómina; luego "Deshacer" en el aviso. | Título "Prestar más a Juan". "Préstamo actualizado" con "Deshacer": "Prestado" sube a $ 1.200.000 y el saldo a $ 1.140.000 (el interés lo cuenta desde el periodo siguiente). Al deshacer vuelve a $ 940.000. |
+| PRE-14 | [ ] | Mamá → detalle → "Cuotas". Luego "Registrar abono" de $ 300.000 desde Nómina. | Título "Abonar a Mamá · Deuda con Mamá" y "Sale de la cuenta". Tabla con 3 cuotas de $ 300.000 (intereses $ 0) y su estado con ícono: las de fecha pasada "Vencida", la futura "Pendiente". Tras el abono, la cuota 1 "Pagada" (Abonado $ 300.000) y el próximo pago pasa a la cuota 2; sigue "Atrasado" mientras la cuota 2 esté vencida. |
+
+### 19.3 Cerrar, saldar, archivar y eliminar
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| PRE-15 | [ ] | Pedro → menú "⋯" → "Dar por perdido" → fecha de hoy → "Dar por perdido". Mirar Movimientos y "Gastos del mes" en Resumen. Luego "⋯" → "Deshacer cierre". | El diálogo dice que lo que Pedro te debía se registra como gasto en «Préstamos incobrables» y que se puede deshacer. "Préstamo cerrado por $ 200.000"; estado "Dado por perdido", saldo $ 0; aparece un gasto de $ 200.000 en "Préstamos incobrables" que sí suma a "Gastos del mes". "Cierre deshecho": vuelve a "Atrasado" y el gasto desaparece. |
+| PRE-16 | [ ] | Crear "Me prestaron" a Tío por $ 150.000 con "Ya existía" → "⋯" → "Me la perdonaron" → "Cerrar la deuda". | Ingreso de $ 150.000 en "Deudas perdonadas"; estado "Perdonada" y saldo $ 0 (sigue en la tabla "Debo", pero ya no suma al total de arriba). |
+| PRE-17 | [ ] | Juan → "Registrar abono" → "Saldar todo" → "Registrar abono". Abrir el menú "⋯". | Estado "Saldado", saldo $ 0; sin "Registrar abono" en el detalle ni "Dar por perdido" en el menú; aparece "Archivar". |
+| PRE-18 | [ ] | Abrir el menú "⋯" de Ana (con saldo); luego "Archivar" a Juan y después "Restaurar". | Ana no tiene "Archivar" (solo sin saldo). "Préstamo archivado": Juan pasa a "Archivados", al final de la página. "Préstamo restaurado" lo devuelve a "Me deben". |
+| PRE-19 | [ ] | "⋯" → "Eliminar" en Juan (con abonos). Luego crear un préstamo de prueba desde Nómina y eliminarlo. | "El préstamo ya tiene abonos o más movimientos: archívalo cuando esté saldado". El de prueba: "Préstamo eliminado"; su transferencia desaparece de Movimientos y Nómina recupera el saldo. |
+
+### 19.4 Cuentas, Movimientos, Resumen y Tableros
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| PRE-20 | [ ] | Cuentas. | Encabezado con "· Debes $ X en préstamos" y "· Te deben $ Y". Secciones "Préstamos que debo (deudas)" y "Préstamos que me deben", cada préstamo enlazado a su detalle; no suman al saldo disponible. |
+| PRE-21 | [ ] | "Registrar" → Gasto e Ingreso: abrir "Pagar con" / "Cuenta". Luego Transferencia: "Desde" Nómina, "Hacia" Préstamo a Ana, $ 50.000. En Movimientos, filtrar por la cuenta "Préstamo a Ana" y descargar el CSV. | Gasto e Ingreso no ofrecen préstamos. La transferencia sí: Ana sube $ 50.000 (cuenta como prestar más y recalcula los intereses). El filtro y el CSV incluyen la cuenta del préstamo. |
+| PRE-22 | [ ] | Resumen. | Widget "Préstamos": "Te deben", "Debes", "N préstamos atrasados" con ícono, "Próximo cobro" / "Próximo pago" ("Cuota 1 vencida el …" o "Fecha esperada el …"). "Patrimonio hoy": prestar y abonar no lo cambian (solo suben los intereses a favor y bajan los a cargo). Distribución "Por entidad" con el grupo "Préstamos que me deben"; bajo la dona, "Deudas de préstamos" (o "de tarjetas de crédito y préstamos"). "Gastos del mes" e "Ingresos del mes" no cambian al prestar ni al abonar. |
+| PRE-23 | [ ] | Tableros → "Préstamos" (también en la barra de secciones). Abrir "Ver como tabla" de las dos gráficas y cambiar el rango. Mirar "Rentabilidad de tus productos" y "Flujo de caja". | "Intereses a tu favor", "Intereses a tu cargo", "Te deben" y "Debes" (al final del rango); gráficas "Intereses por mes" y "Saldo al cierre de cada mes" con sus tablas. En rentabilidad, "Préstamos" con la tasa de los préstamos con interés que te deben llevada a E.A. (2 % mensual ≈ 26,82 % E.A.); los sin interés no cuentan. El flujo de caja no incluye prestar ni abonar. |
+
+### 19.5 Telegram
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| PRE-24 | [ ] | `/prestamos`, `/ayuda` y el menú "/". | "🤝 Tus préstamos" con "Te deben · $ …" y "Debes · $ …"; cada persona con su saldo ("incluye … de intereses" si hay), la tasa, "Próximo: … (cuota N) el …" y "⚠️ Atrasado"; al final un ejemplo para registrar un abono. La ayuda tiene la sección "Préstamos" y el menú incluye /prestamos. |
+| PRE-25 | [ ] | `ana me pagó 50k @nomina` → "✅ Registrar"; en la confirmación, "↩️ Deshacer". | "🤝 ¿Lo registro?" con "💵 Ana te abona: $ 50.000", "🏦 Llega a Nómina", "📅 …", "🧮 … a intereses · … a capital", "💰 Ana te quedaría debiendo $ …" y "Prestar y abonar no son gasto ni ingreso: es una transferencia." Nada se registra hasta "✅ Registrar". Luego "✅ Abono registrado" y el abono aparece en la app con origen Telegram; "Deshacer" lo tacha con "↩️ Movimiento eliminado". |
+| PRE-26 | [ ] | `le presté 300k a carlos @nomina` → "✅ Registrar". Luego `/deshacer`. | Borrador con "🤝 Le prestas a Carlos", "🏦 Sale de Nómina" y "📄 Préstamo nuevo: Sin interés, cuando se pueda". Al registrar: "✅ Préstamo registrado" y "Préstamo a Carlos" en la app. `/deshacer` borra el préstamo entero ("↩️ Préstamo eliminado") y Nómina recupera el dinero. |
+| PRE-27 | [ ] | `le pagué a mamá 300k @nomina` y `mamá me prestó 100k al 3%` (en los dos, "❌ Cancelar"). | "💵 Le abonas a Mamá", "🏦 Sale de Nómina" y "💰 Le quedarías debiendo a Mamá $ …". El segundo: "🤝 Mamá te presta más" con "⚠️ La tasa no cambia: el préstamo ya existe (cámbiala en la app)." Al cancelar no se registra nada. |
+| PRE-28 | [ ] | `le presté 500k`, `ana me pagó 9M`, `ana me pagó 10k @noexiste`, `le pagué a la señora 20k` y `me pagaron 500k`. Con dos préstamos a personas llamadas igual, `juan me pagó 10k`. | La ayuda "Dime la persona y el monto 🤝…"; "😕 El abono supera lo que se debe (…)"; "😕 No encontré la cuenta “@noexiste”."; los dos últimos no se toman como préstamo (no hay préstamo con "la señora" ni persona en el segundo): siguen el camino normal de gastos e ingresos. Con dos préstamos iguales: "¿Cuál préstamo? 🤝 Escribe el nombre completo de la persona:" con la lista. |
+
+### 19.6 Cron y recordatorios
+
+Con `npm run dev` corriendo y `source .env` (ver la sección 17).
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| PRE-29 | [ ] | Simular un día sin cron: `npm run db:studio` → tabla **LoanInterestCharge** → borrar el último periodo de Ana y, en **Transaction**, su "Intereses al … · Ana". Abrir el detalle de Ana. Correr `curl -s -H "Authorization: Bearer $CRON_SECRET" localhost:3000/api/cron/daily` dos veces. | Antes del cron: el periodo con "Por registrar" y el aviso "Incluye $ … de intereses ya causados que aún no aparecen en Movimientos…" (el saldo ya los cuenta). 1.ª corrida: `loanInterest.data.created` 1 y el interés vuelve a Movimientos como automático. 2.ª: `created` 0. |
+| PRE-30 | [ ] | Configuración → Preferencias → "Recordatorios de préstamos": abrir las opciones, elegir "3 días antes de cada cobro o pago" → "Guardar". Con el bot vinculado, crear un préstamo con fecha esperada en 2 días y correr el cron dos veces. | Opciones de 1, 2, 3, 5 y 7 días y "No enviar recordatorios"; "Recordatorios actualizados". Llega "🔔 Recordatorio de préstamos" con "Pronto" ("• Cobrar a … · el … (en 2 días)"), "⚠️ Atrasados" (Mamá: "• Pagar a Mamá: $ … (1 cuota) · venció el …", o en "Pronto" con "⚠️ Además hay … atrasados" si su próxima cuota cae en esos días; Pedro: "• Cobrar a Pedro…"), el ejemplo para registrar el abono y el enlace a /prestamos. `loanReminders.data.messagesSent` 1; la 2.ª corrida no envía otro. |
+| PRE-31 | [ ] | Elegir "No enviar recordatorios" → "Guardar". En `db:studio`, vaciar `lastReminderOn` en **LoanDetails** y correr el cron. | "Recordatorios apagados"; no llega ningún mensaje de préstamos (`loanReminders.data.users` 0). |
+
+### 19.7 Celular y modo oscuro
+
+| ID | ✓ | Pasos | Resultado esperado |
+|---|---|---|---|
+| PRE-32 | [ ] | A ~390 px: `/prestamos`, el detalle y los diálogos "Nuevo préstamo", "Registrar abono" y "Editar condiciones". | Sin scroll horizontal de la página (las tablas se desplazan dentro de su tarjeta); los diálogos tienen scroll interno y el botón **+** no tapa "Registrar préstamo" ni "Registrar abono". |
+| PRE-33 | [ ] | Modo oscuro en `/prestamos`, el detalle, Resumen y Tableros. | Estados con ícono y texto legibles (Al día, Atrasado, Saldado, Dado por perdido, Perdonada; cuotas Pagada, Parcial, Pendiente, Vencida); gráficas y tablas con buen contraste. |
+
+---
+
+## 20. Pruebas transversales
 
 | ID | ✓ | Pasos | Resultado esperado |
 |---|---|---|---|
@@ -571,7 +661,7 @@ cubre el libro (intereses, extractos, editar y borrar); estos casos revisan la p
 
 ---
 
-## 20. Resumen por fase
+## 21. Resumen por fase
 
 | Fase | Sección | Casos | Bloqueados | Estado |
 |---|---|---|---|---|
@@ -590,8 +680,9 @@ cubre el libro (intereses, extractos, editar y borrar); estos casos revisan la p
 | 12 — Telegram | 16 | 12 | 0 | ⬜ Pendiente |
 | 13 — Cron diario | 17 | 4 | 0 | ⬜ Pendiente |
 | 18 — Tarjetas | 18 | 41 | 0 | ⬜ Pendiente · por cambios de la Fase 18, repetir BASE-01, REG-02 y MOV-22 |
-| Transversales | 19 | 18 | 0 | ⬜ Pendiente |
-| **Total** | | **288** | **0** | **65 pasan** |
+| 19 — Préstamos | 19 | 33 | 0 | ⬜ Pendiente · por cambios de la Fase 19, repetir BASE-01 |
+| Transversales | 20 | 18 | 0 | ⬜ Pendiente |
+| **Total** | | **321** | **0** | **65 pasan** |
 
 
 ### Discrepancias detectadas al escribir este plan (posibles bugs, sin corregir)
@@ -605,7 +696,7 @@ cubre el libro (intereses, extractos, editar y borrar); estos casos revisan la p
 
 ---
 
-## 21. Registro de resultados
+## 22. Registro de resultados
 
 ### Ronda 1 — 2026-12-14 (Mac, escritorio y celular)
 
