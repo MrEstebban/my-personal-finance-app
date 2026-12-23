@@ -12,6 +12,7 @@ import {
 import { owedByMonth, projectLoan, type InterestPeriod } from "./domain/interest";
 import type { LoanDirection } from "./domain/ledger-events";
 import { loanStatus, type LoanStatus, type LoanTerms, type PaymentSplit } from "./domain/loan";
+import { loanDueDates, type LoanDueDates } from "./domain/reminders";
 import { loadLoans, type LoadedLoan } from "./ledger";
 
 /**
@@ -164,4 +165,39 @@ export function summarizeLoans(all: readonly LoanSummary[]): LoansOverview {
     nextPayment: next("PAYABLE"),
     overdueCount: loans.filter((l) => l.status === "OVERDUE").length,
   };
+}
+
+export type LoanReminderCandidate = {
+  id: string;
+  name: string;
+  counterparty: string;
+  direction: LoanDirection;
+  lastReminderOn: IsoDate | null;
+  due: LoanDueDates;
+};
+
+/** Préstamos activos con saldo y sus fechas de cobro o pago a `today` (para los recordatorios del cron, 19.8). */
+export async function listLoanReminderCandidates(userId: string, today: IsoDate): Promise<LoanReminderCandidate[]> {
+  const loans = await loadLoans(db, { userId, archived: false });
+  return loans.flatMap((loan) => {
+    const { summary, installments } = compute(loan, today);
+    const due = loanDueDates(loan.terms, installments, summary.owed, today);
+    if (!due.upcoming && !due.overdue) return [];
+    return [
+      {
+        id: loan.id,
+        name: loan.name,
+        counterparty: loan.counterparty,
+        direction: loan.direction,
+        lastReminderOn: loan.lastReminderOn,
+        due,
+      },
+    ];
+  });
+}
+
+/** Días antes de una fecha de cobro o pago para avisar (null = no enviar recordatorios de préstamos). */
+export async function getLoanReminderDays(userId: string): Promise<number | null> {
+  const user = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { loanReminderDays: true } });
+  return user.loanReminderDays;
 }

@@ -9,6 +9,7 @@ import {
   defaultInterestDay,
   validateLoanTerms,
 } from "./domain/loan";
+import { LOAN_REMINDER_DAY_OPTIONS } from "./domain/reminders";
 
 /** Me deben (presté) o debo (me prestaron). */
 export const LOAN_DIRECTIONS = ["RECEIVABLE", "PAYABLE"] as const;
@@ -109,3 +110,11 @@ export type LoanMovementInput = z.input<typeof loanMovementInput>;
 /** "Dar por perdido" (me deben) o "Me la perdonaron" (debo): cierra lo que falte en esa fecha. */
 export const writeOffLoanInput = z.object({ id: z.string(), date: isoDate, note: optionalText(300) });
 export type WriteOffLoanInput = z.input<typeof writeOffLoanInput>;
+
+/** Recordatorios de cobro y pago por Telegram: días antes de la fecha (0 = no enviar). */
+export const loanReminderInput = z.object({
+  days: z.coerce
+    .number()
+    .int()
+    .refine((v) => v === 0 || (LOAN_REMINDER_DAY_OPTIONS as readonly number[]).includes(v), "Elige una opción"),
+});

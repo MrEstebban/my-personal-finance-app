@@ -5,8 +5,17 @@ import { formatMoney, toNumber } from "@/lib/money";
 import { env } from "@/lib/env";
 import { cardReminderKind } from "@/modules/cards/domain/reminders";
 import { listCards } from "@/modules/cards/queries";
+import { loanReminderKind } from "@/modules/loans/domain/reminders";
+import { listLoanReminderCandidates } from "@/modules/loans/queries";
+import { LOAN_ACCOUNT_TYPES } from "@/modules/transactions/domain/ledger";
 import { getBot, isBotConfigured } from "./bot";
-import { cardReminderText, escapeHtml, type CardReminderItem } from "./messages";
+import {
+  cardReminderText,
+  escapeHtml,
+  loanReminderText,
+  type CardReminderItem,
+  type LoanReminderItem,
+} from "./messages";
 import { DRAFT_TTL_MINUTES } from "./schemas";
 
 /**
@@ -213,6 +222,101 @@ export async function sendCardReminders(today: IsoDate = todayIso()) {
       for (const d of claimed) {
         await db.cardStatement
           .update({ where: { id: d.statementId }, data: { lastReminderOn: d.previous } })
+          .catch(() => undefined);
+      }
+    }
+  }
+  return result;
+}
+
+/**
+ * Recordatorios de cobro y de pago de préstamos (paso 19.8, D-34): por cada usuario con Telegram vinculado y
+ * recordatorios activos (`User.loanReminderDays`), avisa las cuotas o fechas acordadas de hoy, de los próximos días y
+ * las atrasadas (`loanReminderKind`). Cada préstamo se marca (`LoanDetails.lastReminderOn`) antes de enviar: si Vercel
+ * repite la llamada no se duplica; si nadie recibe el mensaje, se libera para reintentar.
+ */
+export async function sendLoanReminders(today: IsoDate = todayIso()) {
+  const result = { users: 0, reminders: 0, messagesSent: 0, alreadySent: 0, errors: 0 };
+  if (!isBotConfigured()) return result;
+
+  const links = await db.telegramLink.findMany({
+    where: {
+      user: {
+        loanReminderDays: { not: null },
+        accounts: { some: { type: { in: [...LOAN_ACCOUNT_TYPES] }, archived: false } },
+      },
+    },
+    select: { id: true, chatId: true, userId: true, user: { select: { loanReminderDays: true } } },
+  });
+  const byUser = new Map<string, { daysBefore: number; chats: { id: string; chatId: string }[] }>();
+  for (const link of links) {
+    const entry = byUser.get(link.userId) ?? { daysBefore: link.user.loanReminderDays!, chats: [] };
+    entry.chats.push({ id: link.id, chatId: link.chatId });
+    byUser.set(link.userId, entry);
+  }
+  if (!byUser.size) return result;
+  const api = getBot().api;
+  const appUrl = env().APP_URL;
+
+  for (const [userId, { daysBefore, chats }] of byUser) {
+    result.users++;
+    const due: { loanId: string; previous: IsoDate | null; item: LoanReminderItem }[] = [];
+    for (const loan of await listLoanReminderCandidates(userId, today)) {
+      const kind = loanReminderKind({ due: loan.due, lastReminderOn: loan.lastReminderOn, daysBefore, today });
+      if (!kind) continue;
+      due.push({
+        loanId: loan.id,
+        previous: loan.lastReminderOn,
+        item: {
+          kind,
+          direction: loan.direction,
+          counterparty: loan.counterparty,
+          upcoming: loan.due.upcoming,
+          overdue: loan.due.overdue,
+        },
+      });
+    }
+
+    // Se reclama cada préstamo antes de enviar (como los extractos de tarjetas).
+    const day = toDbDate(today);
+    const claimed: typeof due = [];
+    for (const d of due) {
+      const ok = await db.loanDetails.updateMany({
+        where: { accountId: d.loanId, OR: [{ lastReminderOn: null }, { lastReminderOn: { lt: day } }] },
+        data: { lastReminderOn: day },
+      });
+      if (ok.count) claimed.push(d);
+    }
+    if (!claimed.length) {
+      if (due.length) result.alreadySent++;
+      continue;
+    }
+    result.reminders += claimed.length;
+
+    const text = loanReminderText(
+      claimed.map((d) => d.item),
+      today,
+      appUrl,
+    );
+    let sent = 0;
+    for (const chat of chats) {
+      try {
+        await api.sendMessage(chat.chatId, text, { parse_mode: "HTML", link_preview_options: { is_disabled: true } });
+        sent++;
+      } catch (error) {
+        result.errors++;
+        console.error(`[cron] no se pudo enviar el recordatorio de préstamos al chat ${chat.id}`, error);
+      }
+    }
+    result.messagesSent += sent;
+    if (!sent) {
+      // Nadie lo recibió: se libera para reintentar en la próxima corrida.
+      for (const d of claimed) {
+        await db.loanDetails
+          .update({
+            where: { accountId: d.loanId },
+            data: { lastReminderOn: d.previous ? toDbDate(d.previous) : null },
+          })
           .catch(() => undefined);
       }
     }

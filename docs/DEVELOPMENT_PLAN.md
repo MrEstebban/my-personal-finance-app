@@ -1816,7 +1816,7 @@ todas como la recomendación):
 | 19.5 | **Integración con lo existente**: Cuentas (préstamos que debo junto a las deudas de tarjetas, y lo que me deben como activo, enlazados a su pantalla); Movimientos (los tipos nuevos en filtros, rutas y CSV; prestar o abonar desde una transferencia normal); patrimonio (me deben = activo, debo = pasivo, distribución por tipo y por entidad sin descuadres, historial); Recurrentes (abono mensual fijo a un préstamo como transferencia programada, si el modelo lo permite, o queda anotado en §12) | ✅ (ver detalle abajo) |
 | 19.6 | **Resumen y Tableros**: widget "Préstamos" en Resumen (me deben, debo, próximo cobro y pago, atrasados); Tableros: intereses cobrados vs. pagados por mes, evolución de lo que me deben y de lo que debo, y los préstamos que me deben con interés en "Rendimiento por producto"; flujo de caja sin contar préstamos como ingreso o gasto (verificado con una prueba); tablas alternativas en cada gráfica nueva | ✅ (ver detalle abajo) |
 | 19.7 | **Telegram**: persona del préstamo en la coincidencia difusa (como `@tarjeta`); `/prestamos` (me deben / debo, saldos, próximo cobro o pago); registrar con **borrador y confirmación**: `juan me pagó 200k @nequi`, `le pagué a mamá 300k @nomina`, `le presté 500k a juan @nequi`; "↩️ Deshacer"; préstamos en el contexto de la IA; `BOT_COMMANDS`, `HELP_TEXT` y pruebas del parser y los mensajes | ✅ |
-| 19.8 | **Cron y recordatorios**: en `runDailyJobs`, causar los intereses del día (idempotente, recupera días perdidos); recordatorio por Telegram N días antes de una cuota o fecha esperada (de cobro y de pago, configurable en Preferencias) y aviso de atraso, marcado antes de enviar (`LoanDetails.lastReminderOn`) para no duplicar; pruebas (incluida la de corridas repetidas) | ⬜ |
+| 19.8 | **Cron y recordatorios**: en `runDailyJobs`, causar los intereses del día (idempotente, recupera días perdidos); recordatorio por Telegram N días antes de una cuota o fecha esperada (de cobro y de pago, configurable en Preferencias) y aviso de atraso, marcado antes de enviar (`LoanDetails.lastReminderOn`) para no duplicar; pruebas (incluida la de corridas repetidas) | ✅ |
 | 19.9 | **Pruebas E2E y plan de pruebas**: prueba de humo (prestar con interés → ver el saldo en Préstamos y el patrimonio sin cambiar → registrar un abono y ver el reparto); `docs/PLAN_DE_PRUEBAS.md`: sección "Fase 19 — Préstamos" (PRE-01…: crear los dos tipos, las dos bases, las dos formas de pago, abonos, intereses causados, atrasos, saldar y dar por perdido, Telegram, recordatorios, Resumen/Tableros, celular y modo oscuro) y tabla resumen recalculada | ⬜ |
 | 19.10 | **Documentación**: `DATA_MODEL.md`, `ARCHITECTURE.md` (módulo `loans`, ER, cron), `FINANCIAL_CALCULATIONS.md` (interés mensual con las dos bases, reparto de abonos, cuotas fijas, ejemplos calculados con las funciones reales), `USER_GUIDE.md` (pantalla Préstamos, glosario, preguntas frecuentes como "¿por qué prestar no es un gasto?"), `TELEGRAM_BOT.md`, `DESIGN_SYSTEM.md`, `README.md` y este plan (secciones 3, 6, 8, 9 y 10). Comprobar enlaces y anclas | ⬜ |
 
@@ -2018,6 +2018,34 @@ la tabla compartida):
   `/deshacer`, abono sin préstamo y errores, persona ambigua, `/prestamos`). Mutaciones: 8 de 8 detectadas. Sin
   prueba con Telegram real (la red lo bloquea): el servicio se prueba contra la BD.
 - Verificación: `npm run check` (462 unitarias, build), `npm run test:integration` (124) y `npm run test:e2e` (2).
+
+**Resultado de 19.8 (2026-12-23).** Cron de préstamos y recordatorios:
+- **Intereses en el cron** (`accrueDueLoanInterest` en `loans/service.ts`, paso 3 de `runDailyJobs`, después de los
+  extractos de tarjetas): causa los intereses de los periodos ya cerrados de todos los préstamos activos con
+  `syncLoanInterest` (idempotente; recupera los días en que el cron no corrió). Cada préstamo va en su propia
+  transacción: uno con error no frena a los demás (`errors` en el resultado).
+- **Cuándo avisar** (`loans/domain/reminders.ts`, puro): `loanDueDates` da la próxima fecha que aún no pasa (la cuota
+  siguiente o, si se paga cuando se pueda, la fecha acordada por todo lo que se debe) y lo vencido (la fecha más
+  reciente, cuánto y cuántas cuotas); `loanReminderKind` decide el aviso: **N días antes**, **el mismo día** y **uno
+  por cada fecha vencida nueva** al día siguiente. Si el cron no corrió un día, el aviso sale al siguiente. La próxima
+  fecha manda; si además hay atraso, el aviso lo menciona.
+- **Envío** (`sendLoanReminders` en `telegram/notifications.ts`, después de los de tarjetas; candidatos con
+  `listLoanReminderCandidates`): un mensaje por usuario (`loanReminderText`) con "Hoy", "Pronto" y "⚠️ Atrasados",
+  "Cobrar a …" (me deben) o "Pagar a …" (debo), monto, cuota o "fecha acordada", el ejemplo para registrar el abono
+  desde el chat (`juan me pagó 300000` o `le pagué a mama …`) y el enlace a Préstamos. Cada préstamo se marca
+  (`LoanDetails.lastReminderOn`) **antes** de enviar con una actualización condicional; si ningún chat lo recibió, se
+  libera para reintentar. Los préstamos saldados, cerrados o archivados no avisan.
+- **Preferencias → "Recordatorios de préstamos"** (`LoanReminderForm`): 1, 2, 3 (por defecto), 5 o 7 días antes de
+  cada cobro o pago, o no enviar (`User.loanReminderDays`, ya existía desde 19.1; sin migración nueva).
+- Pruebas: `loans/domain/reminders.test.ts` (5), `telegram/loan-reminders.test.ts` (2) e integración
+  `loans/loans-cron.int.test.ts` (3, con el bot simulado: intereses recuperados sin duplicar, hoy/pronto/atrasado de
+  cobro y de pago, saldado y lejano sin aviso, corrida repetida, fallo de envío, dos corridas a la vez y apagados).
+  Mutaciones: 8 de 8 detectadas (marca sin condición, sin liberar al fallar, aviso de hoy repetido, sin aviso de
+  atraso, la cuota de hoy fuera de la próxima, ventana sin inicio, el cron sin causar y apagados que igual se envían).
+  Comprobado aparte que el ejemplo con alias (`le pagué a tio_luis …`, `juan_pablo me pagó …`) lo entiende el bot.
+- Navegador (usuario temporal, sin capturas): la tarjeta nueva en Preferencias con sus 6 opciones; guardar "5 días
+  antes" persiste al recargar y no toca la de tarjetas. Sin prueba con Telegram real (la red lo bloquea).
+- Verificación: `npm run check` (469 unitarias, build), `npm run test:integration` (127) y `npm run test:e2e` (2).
 
 *Aceptación de la fase:* se puede registrar un préstamo que hice y uno que me hicieron, con y sin interés, con
 interés sobre el saldo o sobre el monto prestado, pagado cuando se pueda o en cuotas fijas; los intereses se causan

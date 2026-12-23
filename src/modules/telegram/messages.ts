@@ -581,3 +581,66 @@ export function loansText(loans: LoanLine[]): string {
       : `le pagué a ${chatAlias(first.counterparty)} 100k`;
   return `<b>🤝 Tus préstamos</b>\n\n${blocks.join("\n\n")}\n\nPara registrar un abono: <code>${escapeHtml(example)}</code>`;
 }
+
+// ───────────── Recordatorios de préstamos (cron, 19.8) ─────────────
+
+export type LoanReminderItem = {
+  kind: "SOON" | "TODAY" | "OVERDUE";
+  direction: "RECEIVABLE" | "PAYABLE";
+  counterparty: string;
+  /** La próxima cuota o fecha acordada (null si solo hay atraso). */
+  upcoming: { date: IsoDate; amount: number; installment: number | null } | null;
+  /** Lo vencido sin cubrir (installments = 0 si es la fecha acordada). */
+  overdue: { lastDate: IsoDate; amount: number; installments: number } | null;
+};
+
+function loanReminderLine(item: LoanReminderItem, today: IsoDate): string {
+  const money = (n: number) => escapeHtml(formatMoney(n));
+  const who = `${item.direction === "RECEIVABLE" ? "Cobrar a" : "Pagar a"} ${escapeHtml(item.counterparty)}`;
+  const late = item.overdue;
+  const lateWhat =
+    late && late.installments > 0 ? ` (${late.installments === 1 ? "1 cuota" : `${late.installments} cuotas`})` : "";
+  if (item.kind === "OVERDUE" && late) {
+    return `• ${who}: ${money(late.amount)}${lateWhat} · venció el ${formatDate(late.lastDate)}`;
+  }
+  const next = item.upcoming!;
+  const what = next.installment !== null ? `cuota ${next.installment}` : "fecha acordada";
+  let line = `• ${who}: ${money(next.amount)} (${what})`;
+  if (item.kind === "SOON") {
+    const days = Math.round((Date.parse(next.date) - Date.parse(today)) / 86_400_000);
+    line += ` · el ${formatDate(next.date)} (${days === 1 ? "mañana" : `en ${days} días`})`;
+  }
+  if (late) line += `\n  ⚠️ Además hay ${money(late.amount)} atrasados${lateWhat}`;
+  return line;
+}
+
+/**
+ * Recordatorio diario de préstamos: cobros (me deben) y pagos (debo) de hoy, de los próximos días y atrasados, con un
+ * ejemplo para registrar el abono desde el chat. Incluye montos (son del propio usuario, en su chat privado vinculado).
+ */
+export function loanReminderText(items: LoanReminderItem[], today: IsoDate, appUrl: string): string {
+  const group = (kind: LoanReminderItem["kind"]) => items.filter((i) => i.kind === kind);
+  const blocks = ["<b>🔔 Recordatorio de préstamos</b>"];
+  const sections: [LoanReminderItem["kind"], string][] = [
+    ["TODAY", "Hoy"],
+    ["SOON", "Pronto"],
+    ["OVERDUE", "⚠️ Atrasados"],
+  ];
+  for (const [kind, title] of sections) {
+    const list = group(kind);
+    if (list.length) blocks.push(`<b>${title}</b>\n${list.map((i) => loanReminderLine(i, today)).join("\n")}`);
+  }
+  const first = items[0];
+  const footer = [
+    `O en la app: ${escapeHtml(`${appUrl.replace(/\/$/, "")}/prestamos`)}`,
+    "Cambia o apaga estos avisos en Configuración → Preferencias.",
+  ];
+  if (first) {
+    const amount = Math.round(first.upcoming?.amount ?? first.overdue?.amount ?? 0);
+    const alias = chatAlias(first.counterparty);
+    const example = first.direction === "RECEIVABLE" ? `${alias} me pagó ${amount}` : `le pagué a ${alias} ${amount}`;
+    footer.unshift(`Para registrar el abono: <code>${escapeHtml(example)}</code>`);
+  }
+  blocks.push(footer.join("\n"));
+  return blocks.join("\n\n");
+}

@@ -25,6 +25,8 @@ import { RecurringRulesCard } from "@/modules/recurring/components/recurring-rul
 import { BASIC_ACCOUNT_TYPES } from "@/modules/transactions/domain/ledger";
 import { getCardReminderDays } from "@/modules/cards/queries";
 import { CardReminderForm } from "@/modules/cards/components/card-reminder-form";
+import { getLoanReminderDays } from "@/modules/loans/queries";
+import { LoanReminderForm } from "@/modules/loans/components/loan-reminder-form";
 import { SettingsTabs } from "./settings-tabs";
 
 export const metadata: Metadata = { title: "Configuración" };
@@ -43,17 +45,27 @@ export default async function SettingsPage({ searchParams }: PageProps<"/configu
   const { tab } = await searchParams;
   const initial = TABS.some((t) => t.value === tab) ? (tab as string) : "seguridad";
 
-  const [security, institutions, categories, accounts, recurring, telegramLinks, botUsername, cardReminderDays] =
-    await Promise.all([
-      getSecurityOverview(user.id, user.username),
-      listInstitutions(user.id),
-      listCategories(user.id, { includeArchived: true }),
-      listAccountOptions(user.id),
-      listRecurringRules(user.id),
-      listTelegramLinks(user.id),
-      getTelegramBotUsername(),
-      getCardReminderDays(user.id),
-    ]);
+  const [
+    security,
+    institutions,
+    categories,
+    accounts,
+    recurring,
+    telegramLinks,
+    botUsername,
+    cardReminderDays,
+    loanReminderDays,
+  ] = await Promise.all([
+    getSecurityOverview(user.id, user.username),
+    listInstitutions(user.id),
+    listCategories(user.id, { includeArchived: true }),
+    listAccountOptions(user.id),
+    listRecurringRules(user.id),
+    listTelegramLinks(user.id),
+    getTelegramBotUsername(),
+    getCardReminderDays(user.id),
+    getLoanReminderDays(user.id),
+  ]);
   // Los recurrentes caen en bancos, billeteras, efectivo, cajitas o tarjetas de crédito (estas, solo gastos;
   // activas: listAccountOptions ya excluye archivadas).
   const recurringAccounts = accounts.filter(
@@ -210,6 +222,18 @@ export default async function SettingsPage({ searchParams }: PageProps<"/configu
             </CardHeader>
             <CardContent>
               <CardReminderForm currentDays={cardReminderDays} hasTelegram={telegramLinks.length > 0} />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Recordatorios de préstamos</CardTitle>
+              <CardDescription>
+                Te aviso por Telegram antes de cada cuota o fecha acordada de los préstamos: lo que te deben (para
+                cobrar) y lo que debes (para pagar), y si se atrasan.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <LoanReminderForm currentDays={loanReminderDays} hasTelegram={telegramLinks.length > 0} />
             </CardContent>
           </Card>
           <Card>

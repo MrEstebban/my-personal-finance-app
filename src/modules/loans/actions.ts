@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { authedAction } from "@/lib/action";
-import { createLoanInput, loanMovementInput, updateLoanInput, writeOffLoanInput } from "./schemas";
+import { createLoanInput, loanMovementInput, loanReminderInput, updateLoanInput, writeOffLoanInput } from "./schemas";
 import * as service from "./service";
 
 export const createLoanAction = authedAction(createLoanInput, (input, user) => service.createLoan(user.id, input));
@@ -30,4 +30,8 @@ export const setLoanArchivedAction = authedAction(
 
 export const deleteLoanAction = authedAction(z.object({ id: z.string() }), ({ id }, user) =>
   service.deleteLoan(user.id, id),
+);
+
+export const setLoanReminderDaysAction = authedAction(loanReminderInput, ({ days }, user) =>
+  service.setLoanReminderDays(user.id, days === 0 ? null : days),
 );

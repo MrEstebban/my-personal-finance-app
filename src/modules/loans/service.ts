@@ -6,6 +6,7 @@ import { UserError } from "@/lib/action-result";
 import { formatDate, todayIso, toDbDate, type IsoDate } from "@/lib/dates";
 import { round2 } from "@/lib/money";
 import { assertOwnedAccount } from "@/modules/accounts/service";
+import { LOAN_ACCOUNT_TYPES } from "@/modules/transactions/domain/ledger";
 import { projectLoan } from "./domain/interest";
 import { checkLoanPayment, validateLoanTerms, type LoanTerms } from "./domain/loan";
 import { loadLoan, recalculateLoanInterest, syncLoanInterest, type LoadedLoan } from "./ledger";
@@ -311,4 +312,33 @@ export async function deleteLoan(userId: string, loanId: string) {
     }
     await tx.account.delete({ where: { id: loan.id } });
   });
+}
+
+/**
+ * Paso del cron diario (19.8): causa los intereses de los periodos ya cerrados de todos los préstamos activos (o los
+ * de un usuario). Idempotente (`syncLoanInterest`) y recupera los días en que el cron no corrió; cada préstamo va en
+ * su propia transacción, así uno con error no frena a los demás (`errors`).
+ */
+export async function accrueDueLoanInterest({ today = todayIso(), userId }: { today?: IsoDate; userId?: string } = {}) {
+  const loans = await db.account.findMany({
+    where: { type: { in: [...LOAN_ACCOUNT_TYPES] }, archived: false, ...(userId ? { userId } : {}) },
+    select: { id: true, userId: true },
+  });
+  const result = { loans: loans.length, created: 0, errors: [] as { loanId: string; message: string }[] };
+  for (const { id, userId: owner } of loans) {
+    try {
+      result.created += await db.$transaction(async (tx) => {
+        const loan = await loadLoan(tx, owner, id);
+        return loan ? syncLoanInterest(tx, loan, today) : 0;
+      });
+    } catch (error) {
+      result.errors.push({ loanId: id, message: error instanceof Error ? error.message : String(error) });
+    }
+  }
+  return result;
+}
+
+/** Preferencia de recordatorios de cobro y pago (null = no enviar ningún recordatorio de préstamos). */
+export async function setLoanReminderDays(userId: string, days: number | null) {
+  await db.user.update({ where: { id: userId }, data: { loanReminderDays: days } });
 }
