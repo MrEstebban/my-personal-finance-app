@@ -9,6 +9,7 @@ const context: AiContext = {
   incomeCategories: ["Salario"],
   accounts: ["Nequi", "Bancolombia"],
   cards: [{ name: "Visa Oro", detail: "credit card, visa, last 4 digits 4321" }],
+  loanPeople: ["Juan", "Mamá"],
 };
 
 const extraction = (over: Partial<AiExtraction> = {}): AiExtraction => ({
@@ -43,6 +44,7 @@ describe("mensaje para Claude", () => {
     expect(content).toContain('Allowed EXPENSE categories: ["Restaurantes","Transporte"]');
     expect(content).toContain('Allowed accounts: ["Nequi","Bancolombia"]');
     expect(content).toContain('Allowed cards (name: details): ["Visa Oro: credit card, visa, last 4 digits 4321"]');
+    expect(content).toContain('People with personal loans: ["Juan","Mamá"]');
     expect(content).toContain("<message>ayer veinte lucas en cine</message>");
   });
   it("recorta el texto y no deja cerrar la etiqueta del mensaje", () => {

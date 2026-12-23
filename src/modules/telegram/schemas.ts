@@ -38,6 +38,34 @@ export const cardPaymentDraftSchema = z.object({
 });
 export type CardPaymentDraft = z.infer<typeof cardPaymentDraftSchema>;
 
+const loanMovement = {
+  action: z.literal("LOAN"),
+  loanId: z.string().min(1),
+  amount: z.number().positive(),
+  accountId: z.string().min(1),
+  date: isoDate,
+};
+
+/**
+ * Movimiento de un préstamo pendiente de confirmación (TelegramDraft.payload, D-34): un abono, prestar o recibir más
+ * en un préstamo existente, o un préstamo nuevo (cuando se pueda, sobre el saldo, a la tasa escrita o sin interés).
+ */
+export const loanDraftSchema = z.discriminatedUnion("op", [
+  z.object({ ...loanMovement, op: z.literal("PAYMENT") }),
+  z.object({ ...loanMovement, op: z.literal("MORE") }),
+  z.object({
+    action: z.literal("LOAN"),
+    op: z.literal("NEW"),
+    direction: z.enum(["RECEIVABLE", "PAYABLE"]),
+    counterparty: z.string().min(1).max(60),
+    amount: z.number().positive(),
+    accountId: z.string().min(1),
+    date: isoDate,
+    monthlyRatePct: z.number().min(0),
+  }),
+]);
+export type LoanDraft = z.infer<typeof loanDraftSchema>;
+
 /**
  * Forma que se le pide a Claude (structured outputs). Se mantiene simple
  * (sin min/max) porque el esquema JSON se envía tal cual al API; la

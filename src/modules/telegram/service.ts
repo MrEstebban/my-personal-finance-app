@@ -3,8 +3,8 @@ import { randomInt } from "node:crypto";
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { UserError } from "@/lib/action-result";
-import { fromDbDate, monthKey, monthRange, todayIso, toDbDate, type IsoDate } from "@/lib/dates";
-import { toNumber } from "@/lib/money";
+import { formatDate, fromDbDate, monthKey, monthRange, todayIso, toDbDate, type IsoDate } from "@/lib/dates";
+import { round2, toNumber } from "@/lib/money";
 import { listAccounts } from "@/modules/accounts/queries";
 import { CARD_NETWORK_LABELS, CARD_PAYMENT_KIND_LABELS } from "@/modules/cards/domain/labels";
 import { checkPayment, suggestedPaymentAmount } from "@/modules/cards/domain/statement";
@@ -12,21 +12,41 @@ import { paymentPreview } from "@/modules/cards/preview";
 import { deleteInstallmentFeesOf } from "@/modules/cards/installments";
 import { listCards } from "@/modules/cards/queries";
 import { payCard } from "@/modules/cards/statements";
-import { createTransaction } from "@/modules/transactions/service";
+import { createTransaction, deleteTransaction } from "@/modules/transactions/service";
+import { LOAN_ACCOUNT_TYPES } from "@/modules/transactions/domain/ledger";
+import { projectLoan } from "@/modules/loans/domain/interest";
+import { describeLoanRate } from "@/modules/loans/domain/labels";
+import { checkLoanPayment, MAX_MONTHLY_RATE_PCT, splitPayment } from "@/modules/loans/domain/loan";
+import { loadLoans } from "@/modules/loans/ledger";
+import { listLoans } from "@/modules/loans/queries";
+import { createLoanInput } from "@/modules/loans/schemas";
+import { createLoan, deleteLoan, lendMore, recordLoanPayment } from "@/modules/loans/service";
 import { listRecentTransactions } from "@/modules/transactions/queries";
 import { TRANSACTION_TYPE_LABELS } from "@/modules/transactions/domain/ledger";
 import { extractEntryWithAi, isAiConfigured } from "./ai";
-import { matchAccount, matchCard, matchCategory, scoreAccount, type MatchableCard } from "./matching";
-import type { BalanceLine, CardLine, CardPaymentSummary, EntrySummary, MonthSummary, MovementLine } from "./messages";
-import { parseCardPayment, parseEntry } from "./parser";
+import { matchAccount, matchCard, matchCategory, matchLoan, scoreAccount, type MatchableCard } from "./matching";
+import type {
+  BalanceLine,
+  CardLine,
+  CardPaymentSummary,
+  EntrySummary,
+  LoanChatKind,
+  LoanChatSummary,
+  LoanLine,
+  MonthSummary,
+  MovementLine,
+} from "./messages";
+import { parseCardPayment, parseEntry, parseLoanMessage } from "./parser";
 import {
   DRAFT_TTL_MINUTES,
   LINK_CODE_LENGTH,
   LINK_CODE_TTL_MINUTES,
   cardPaymentDraftSchema,
+  loanDraftSchema,
   draftPayloadSchema,
   linkCodeSchema,
   type CardPaymentDraft,
+  type LoanDraft,
   type DraftPayload,
 } from "./schemas";
 
@@ -271,6 +291,7 @@ export async function recordFromText(
   // El parser no entendió: se intenta con IA y se deja como borrador.
   const ai = await extractEntryWithAi(text, {
     today,
+    loanPeople: [...new Set((await listLoans(userId)).map((l) => l.counterparty))],
     expenseCategories: ctx.categories.filter((c) => c.kind === "EXPENSE").map((c) => c.name),
     incomeCategories: ctx.categories.filter((c) => c.kind === "INCOME").map((c) => c.name),
     accounts: ctx.accounts.filter((a) => a.type !== "CREDIT_CARD").map((a) => a.name),
@@ -329,7 +350,7 @@ function draftCutoff(): Date {
   return new Date(Date.now() - DRAFT_TTL_MINUTES * 60_000);
 }
 
-async function createDraft(userId: string, chatId: string, payload: DraftPayload | CardPaymentDraft) {
+async function createDraft(userId: string, chatId: string, payload: DraftPayload | CardPaymentDraft | LoanDraft) {
   // Limpieza oportunista de borradores vencidos.
   await db.telegramDraft.deleteMany({ where: { createdAt: { lt: draftCutoff() } } });
   return db.telegramDraft.create({ data: { userId, chatId, payload } });
@@ -338,6 +359,7 @@ async function createDraft(userId: string, chatId: string, payload: DraftPayload
 export type DraftOutcome =
   | { kind: "recorded"; transactionId: string; summary: EntrySummary }
   | { kind: "payment_recorded"; transactionId: string; summary: CardPaymentSummary; warning: string | null }
+  | { kind: "loan_recorded"; transactionId: string; summary: LoanChatSummary }
   | { kind: "expired" };
 
 /** Guarda el borrador. Se borra primero para que un doble toque no duplique el movimiento (o el pago). */
@@ -358,6 +380,14 @@ export async function confirmDraft(userId: string, chatId: string, draftId: stri
     const summary = await getTelegramPaymentSummary(userId, paid.id);
     if (!summary) return { kind: "expired" };
     return { kind: "payment_recorded", transactionId: paid.id, summary, warning: paid.warning };
+  }
+
+  const loanDraft = loanDraftSchema.safeParse(draft.payload);
+  if (loanDraft.success) {
+    const transactionId = await recordLoanDraft(userId, loanDraft.data);
+    const movement = await loanMovementOf(userId, transactionId);
+    if (!movement) return { kind: "expired" };
+    return { kind: "loan_recorded", transactionId, summary: movement.summary };
   }
 
   const payload = draftPayloadSchema.safeParse(draft.payload);
@@ -580,9 +610,12 @@ export async function undoTelegramTransaction(userId: string, id: string): Promi
   return deleted.count ? toSummary(t) : null;
 }
 
-export type UndoneAction = { kind: "entry"; summary: EntrySummary } | { kind: "payment"; summary: CardPaymentSummary };
+export type UndoneAction =
+  | { kind: "entry"; summary: EntrySummary }
+  | { kind: "payment"; summary: CardPaymentSummary }
+  | { kind: "loan"; summary: LoanChatSummary };
 
-/** /deshacer: el último movimiento o pago de tarjeta registrado por el chat. */
+/** /deshacer: el último movimiento, pago de tarjeta o movimiento de préstamo registrado por el chat. */
 export async function undoLastTelegramTransaction(userId: string): Promise<UndoneAction | null> {
   const last = await db.transaction.findFirst({
     where: { userId, source: "TELEGRAM" },
@@ -594,6 +627,8 @@ export async function undoLastTelegramTransaction(userId: string): Promise<Undon
     const summary = await undoTelegramCardPayment(userId, last.id);
     return summary ? { kind: "payment", summary } : null;
   }
+  const loan = await undoTelegramLoanMovement(userId, last.id);
+  if (loan) return { kind: "loan", summary: loan };
   const summary = await undoTelegramTransaction(userId, last.id);
   return summary ? { kind: "entry", summary } : null;
 }
@@ -704,4 +739,235 @@ export async function getChatAccounts(userId: string) {
 
 export async function getChatCategories(userId: string) {
   return (await loadContext(userId)).categories;
+}
+
+// ───────────── Préstamos entre personas (D-34) ─────────────
+
+export type LoanChatOutcome =
+  | { kind: "draft"; draftId: string; summary: LoanChatSummary; notes: string[] }
+  | { kind: "help" }
+  | { kind: "invalid_date" }
+  | { kind: "choose_loan"; loans: string[] }
+  | { kind: "error"; message: string };
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/**
+ * Si el texto es de un préstamo ("juan me pagó 200k", "le presté 500k a juan"), prepara el borrador (nunca registra
+ * sin confirmar). Devuelve null si no lo es o si es un abono a alguien sin préstamo (se registra como movimiento:
+ * "le pagué a la señora 20k" sigue siendo un gasto).
+ */
+export async function draftLoanFromText(
+  userId: string,
+  chatId: string,
+  text: string,
+  today: IsoDate = todayIso(),
+): Promise<LoanChatOutcome | null> {
+  const parsed = parseLoanMessage(text, today);
+  if (!parsed.ok) {
+    if (parsed.reason === "not_loan") return null;
+    return parsed.reason === "invalid_date" ? { kind: "invalid_date" } : { kind: "help" };
+  }
+  const msg = parsed.loan;
+  const direction = msg.kind === "PAYMENT_IN" || msg.kind === "LEND" ? "RECEIVABLE" : "PAYABLE";
+  const payment = msg.kind === "PAYMENT_IN" || msg.kind === "PAYMENT_OUT";
+
+  const [ctx, loans] = await Promise.all([loadContext(userId), listLoans(userId)]);
+  const candidates = loans.filter((l) => l.direction === direction && l.writtenOffAt === null);
+  const { loan, ambiguous } = matchLoan(candidates, msg.personHint);
+  if (ambiguous.length) return { kind: "choose_loan", loans: ambiguous.map((l) => l.name) };
+  if (payment && !loan) return null;
+  if (msg.date > today) return { kind: "error", message: "La fecha no puede ser futura." };
+
+  const sources = ctx.accounts.filter((a) => PLAIN_ACCOUNT_TYPES.has(a.type) && a.currency === "COP");
+  if (!sources.length) return { kind: "error", message: "No tienes una cuenta en pesos para mover el dinero 🏦." };
+  const source = matchAccount(sources, msg.accountHint, ctx.defaultAccountId);
+  if (source.hintUnmatched) return { kind: "error", message: `No encontré la cuenta “@${msg.accountHint}”.` };
+  const account = source.account!;
+  const base = { kind: msg.kind, amount: msg.amount, accountName: account.name, date: msg.date };
+
+  if (loan && msg.date < loan.terms.startDate) {
+    return {
+      kind: "error",
+      message: `El préstamo con ${loan.counterparty} empezó el ${formatDate(loan.terms.startDate)}.`,
+    };
+  }
+
+  if (payment && loan) {
+    const check = checkLoanPayment(msg.amount, loan.owed);
+    if (check.error) return { kind: "error", message: check.error };
+    const split = splitPayment(loan, msg.amount);
+    const draft = await createDraft(userId, chatId, {
+      action: "LOAN",
+      op: "PAYMENT",
+      loanId: loan.id,
+      amount: msg.amount,
+      accountId: account.id,
+      date: msg.date,
+    });
+    return {
+      kind: "draft",
+      draftId: draft.id,
+      notes: [],
+      summary: {
+        ...base,
+        isNew: false,
+        counterparty: loan.counterparty,
+        split: { toInterest: split.toInterest, toPrincipal: split.toPrincipal },
+        owedAfter: round2(loan.owed - msg.amount),
+        terms: null,
+      },
+    };
+  }
+
+  if (loan) {
+    const draft = await createDraft(userId, chatId, {
+      action: "LOAN",
+      op: "MORE",
+      loanId: loan.id,
+      amount: msg.amount,
+      accountId: account.id,
+      date: msg.date,
+    });
+    const notes = msg.monthlyRatePct !== null ? ["La tasa no cambia: el préstamo ya existe (cámbiala en la app)."] : [];
+    return {
+      kind: "draft",
+      draftId: draft.id,
+      notes,
+      summary: {
+        ...base,
+        isNew: false,
+        counterparty: loan.counterparty,
+        split: null,
+        owedAfter: round2(loan.owed + msg.amount),
+        terms: null,
+      },
+    };
+  }
+
+  const monthlyRatePct = msg.monthlyRatePct ?? 0;
+  if (monthlyRatePct > MAX_MONTHLY_RATE_PCT) {
+    return { kind: "error", message: `Revisa la tasa: es mensual en porcentaje (máximo ${MAX_MONTHLY_RATE_PCT} %).` };
+  }
+  const counterparty = capitalize(msg.personHint).slice(0, 60);
+  const draft = await createDraft(userId, chatId, {
+    action: "LOAN",
+    op: "NEW",
+    direction,
+    counterparty,
+    amount: msg.amount,
+    accountId: account.id,
+    date: msg.date,
+    monthlyRatePct,
+  });
+  return {
+    kind: "draft",
+    draftId: draft.id,
+    notes: [],
+    summary: {
+      ...base,
+      isNew: true,
+      counterparty,
+      split: null,
+      owedAfter: msg.amount,
+      terms: describeLoanRate({ monthlyRatePct, interestBase: "OUTSTANDING" }),
+    },
+  };
+}
+
+/** Registra un borrador de préstamo confirmado (`source = TELEGRAM`). Devuelve la transferencia creada. */
+async function recordLoanDraft(userId: string, draft: LoanDraft): Promise<string> {
+  const meta = { source: "TELEGRAM" as const };
+  if (draft.op === "NEW") {
+    const created = await createLoan(
+      userId,
+      createLoanInput.parse({
+        direction: draft.direction,
+        counterparty: draft.counterparty,
+        amount: draft.amount,
+        date: draft.date,
+        accountId: draft.accountId,
+        monthlyRatePct: draft.monthlyRatePct,
+      }),
+      meta,
+    );
+    return created.transactionId!;
+  }
+  const input = { id: draft.loanId, amount: draft.amount, date: draft.date, accountId: draft.accountId, note: null };
+  const done =
+    draft.op === "PAYMENT" ? await recordLoanPayment(userId, input, meta) : await lendMore(userId, input, meta);
+  return done.id;
+}
+
+const isLoanType = (type: string) => (LOAN_ACCOUNT_TYPES as readonly string[]).includes(type);
+
+/**
+ * Un movimiento de préstamo hecho por el chat (una `TRANSFER` con `source = TELEGRAM` hacia o desde la cuenta de un
+ * préstamo), con su resumen. Null si no existe o no es de un préstamo.
+ */
+async function loanMovementOf(userId: string, transactionId: string) {
+  const t = await db.transaction.findFirst({
+    where: { id: transactionId, userId, source: "TELEGRAM", type: "TRANSFER" },
+    select: {
+      id: true,
+      date: true,
+      amount: true,
+      accountId: true,
+      counterpartAccountId: true,
+      account: { select: { name: true, type: true } },
+      counterpartAccount: { select: { name: true, type: true } },
+    },
+  });
+  if (!t?.counterpartAccount || !t.counterpartAccountId) return null;
+  const intoLoan = isLoanType(t.counterpartAccount.type);
+  if (!intoLoan && !isLoanType(t.account.type)) return null;
+  const loanId = intoLoan ? t.counterpartAccountId : t.accountId;
+  const [loan] = await loadLoans(db, { id: loanId, userId });
+  if (!loan) return null;
+  const { state } = projectLoan(loan.terms, loan.events, loan.recorded, todayIso());
+  const receivable = loan.direction === "RECEIVABLE";
+  // Me deben: la plata que entra al préstamo es prestar y la que sale, un abono. Debo: al revés.
+  const kind: LoanChatKind = receivable ? (intoLoan ? "LEND" : "PAYMENT_IN") : intoLoan ? "PAYMENT_OUT" : "BORROW";
+  const isNew = loan.events.length === 1 && loan.events[0].id === t.id;
+  const split = state.splits.find((s) => s.id === t.id);
+  const summary: LoanChatSummary = {
+    kind,
+    isNew,
+    counterparty: loan.counterparty,
+    amount: toNumber(t.amount),
+    accountName: intoLoan ? t.account.name : t.counterpartAccount.name,
+    date: fromDbDate(t.date),
+    split: split ? { toInterest: split.toInterest, toPrincipal: split.toPrincipal } : null,
+    owedAfter: state.owed,
+    terms: isNew ? describeLoanRate(loan.terms) : null,
+  };
+  return { loanId, isNew, summary };
+}
+
+/**
+ * Deshace un movimiento de préstamo hecho por el chat: el abono o "prestar más" se borra (y se recalculan los
+ * intereses); un préstamo nuevo se borra completo (si aún no tiene abonos). Null si no es un movimiento de préstamo.
+ */
+export async function undoTelegramLoanMovement(userId: string, transactionId: string): Promise<LoanChatSummary | null> {
+  const movement = await loanMovementOf(userId, transactionId);
+  if (!movement) return null;
+  if (movement.isNew) await deleteLoan(userId, movement.loanId);
+  else await deleteTransaction(userId, transactionId);
+  return { ...movement.summary, owedAfter: null };
+}
+
+/** /prestamos: los préstamos con saldo (me deben y debo). */
+export async function getChatLoans(userId: string): Promise<LoanLine[]> {
+  return (await listLoans(userId))
+    .filter((l) => l.owed > 0)
+    .map((l) => ({
+      name: l.name,
+      counterparty: l.counterparty,
+      direction: l.direction,
+      owed: l.owed,
+      pendingInterest: l.pendingInterest,
+      rate: describeLoanRate(l.terms),
+      nextDue: l.nextDue,
+      overdue: l.status === "OVERDUE",
+    }));
 }

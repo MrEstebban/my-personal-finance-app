@@ -32,7 +32,7 @@ Rules:
 - account: exactly one of the allowed account names (match banks/wallets by name or institution), or null if not mentioned.
 - card: exactly one of the allowed card names if the user says they paid with a card (by its name, its last 4 digits or its network such as "visa" or "master"), or null. When a card is given, account may be null.
 - note: a short description (max 80 chars) in the user's words, or null.
-- isTransaction: false if the message is not about registering money spent or received (greetings, questions, paying a credit card bill, etc.); then fill the other fields with any placeholder values.`;
+- isTransaction: false if the message is not about registering money spent or received (greetings, questions, paying a credit card bill, lending money to or borrowing money from a person, or paying back such a personal loan — the people with loans are listed below; etc.); then fill the other fields with any placeholder values.`;
 
 export type AiContext = {
   today: IsoDate;
@@ -41,6 +41,8 @@ export type AiContext = {
   accounts: string[];
   /** Nombres de las tarjetas, con franquicia y últimos 4 dígitos como ayuda ("Visa Oro (Visa •••• 4321)"). */
   cards: { name: string; detail: string }[];
+  /** Personas con préstamos (me deben o debo): un mensaje sobre prestarles o pagarles no es un gasto ni un ingreso. */
+  loanPeople: string[];
 };
 
 export type AiResult = { ok: true; entry: AiEntry } | { ok: false; reason: "not_transaction" | "invalid" | "error" };
@@ -57,6 +59,7 @@ export function buildUserContent(text: string, context: AiContext): string {
     `Allowed INCOME categories: ${JSON.stringify(context.incomeCategories)}`,
     `Allowed accounts: ${JSON.stringify(context.accounts)}`,
     `Allowed cards (name: details): ${JSON.stringify(context.cards.map((c) => `${c.name}: ${c.detail}`))}`,
+    `People with personal loans: ${JSON.stringify(context.loanPeople)}`,
     "",
     "Message:",
     `<message>${message}</message>`,

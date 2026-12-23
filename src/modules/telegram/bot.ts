@@ -10,6 +10,7 @@ import {
   GENERIC_ERROR_TEXT,
   HELP_TEXT,
   INVALID_DATE_TEXT,
+  LOAN_HELP_TEXT,
   NOT_LINKED_TEXT,
   NOT_UNDERSTOOD_TEXT,
   accountsListText,
@@ -23,6 +24,10 @@ import {
   escapeHtml,
   lastMovementsText,
   linkedText,
+  loanDraftText,
+  loanRecordedText,
+  loansText,
+  loanUndoneText,
   monthSummaryText,
   recordedText,
   startText,
@@ -36,20 +41,24 @@ import {
   confirmDraft,
   consumeLinkCode,
   draftCardPaymentFromText,
+  draftLoanFromText,
   findLinkByChatId,
   getBalances,
   getChatAccounts,
   getChatCards,
   getChatCategories,
+  getChatLoans,
   getLastMovements,
   getMonthSummary,
   getTelegramTransactionSummary,
   recordFromText,
   undoLastTelegramTransaction,
   undoTelegramCardPayment,
+  undoTelegramLoanMovement,
   undoTelegramTransaction,
   unlinkByChatId,
   type CardPaymentOutcome,
+  type LoanChatOutcome,
   type LinkedUser,
 } from "./service";
 
@@ -106,6 +115,10 @@ function draftKeyboard(draftId: string, okLabel = "✅ Guardar") {
 
 function paymentKeyboard(transactionId: string) {
   return new InlineKeyboard().text("↩️ Deshacer", `undopay:${transactionId}`);
+}
+
+function loanKeyboard(transactionId: string) {
+  return new InlineKeyboard().text("↩️ Deshacer", `undoloan:${transactionId}`);
 }
 
 function categoryKeyboard(
@@ -196,6 +209,34 @@ async function replyCardPayment(ctx: BotContext, outcome: CardPaymentOutcome) {
   }
 }
 
+/** Respuesta a un mensaje de préstamo: borrador con confirmación, o por qué no se puede. */
+async function replyLoan(ctx: BotContext, outcome: LoanChatOutcome) {
+  switch (outcome.kind) {
+    case "draft":
+      await ctx.reply(loanDraftText(outcome.summary, todayIso(), outcome.notes), {
+        ...HTML,
+        reply_markup: draftKeyboard(outcome.draftId, "✅ Registrar"),
+      });
+      return;
+    case "help":
+      await ctx.reply(LOAN_HELP_TEXT, HTML);
+      return;
+    case "invalid_date":
+      await ctx.reply(INVALID_DATE_TEXT, HTML);
+      return;
+    case "choose_loan":
+      await ctx.reply(
+        `¿Cuál préstamo? 🤝 Escribe el nombre completo de la persona:\n${outcome.loans
+          .map((l) => `• ${escapeHtml(l)}`)
+          .join("\n")}`,
+        HTML,
+      );
+      return;
+    case "error":
+      await ctx.reply(`😕 ${escapeHtml(outcome.message)}`, HTML);
+  }
+}
+
 async function handleEntry(ctx: BotContext, text: string) {
   const user = linkedUser(ctx);
   const today = todayIso();
@@ -203,6 +244,12 @@ async function handleEntry(ctx: BotContext, text: string) {
   const payment = await draftCardPaymentFromText(user.userId, chatId(ctx), text, today);
   if (payment) {
     await replyCardPayment(ctx, payment);
+    return;
+  }
+  // "juan me pagó …", "le presté …": un préstamo ("le pagué a la señora …" sin préstamo sigue siendo un gasto).
+  const loan = await draftLoanFromText(user.userId, chatId(ctx), text, today);
+  if (loan) {
+    await replyLoan(ctx, loan);
     return;
   }
   // Si va a intervenir la IA, se muestra "escribiendo…" mientras responde.
@@ -227,7 +274,7 @@ async function handleEntry(ctx: BotContext, text: string) {
       return;
     case "not_transaction":
       await ctx.reply(
-        "Solo sé registrar gastos, ingresos y pagos de tarjeta 🙂. Para pagar una tarjeta escribe, por ejemplo, <code>pago tarjeta visa minimo</code>. /ayuda tiene más ejemplos.",
+        "Solo sé registrar gastos, ingresos, pagos de tarjeta y préstamos 🙂. Por ejemplo: <code>pago tarjeta visa minimo</code> o <code>juan me pagó 200k</code>. /ayuda tiene más ejemplos.",
         HTML,
       );
       return;
@@ -309,6 +356,10 @@ function buildBot(token: string): Bot<BotContext> {
     await replyCardPayment(ctx, outcome ?? { kind: "no_kind" });
   });
 
+  bot.command("prestamos", async (ctx) => {
+    await ctx.reply(loansText(await getChatLoans(linkedUser(ctx).userId)), HTML);
+  });
+
   bot.command("tarjetas", async (ctx) => {
     await ctx.reply(cardsText(await getChatCards(linkedUser(ctx).userId)), HTML);
   });
@@ -321,7 +372,9 @@ function buildBot(token: string): Bot<BotContext> {
         ? "No tienes movimientos registrados por chat para deshacer 🤷."
         : undone.kind === "payment"
           ? cardPaymentUndoneText(undone.summary, today)
-          : undoneText(undone.summary, today),
+          : undone.kind === "loan"
+            ? loanUndoneText(undone.summary, today)
+            : undoneText(undone.summary, today),
       HTML,
     );
   });
@@ -373,6 +426,17 @@ function buildBot(token: string): Bot<BotContext> {
     }
     await ctx.answerCallbackQuery({ text: "Pago eliminado ↩️" });
     await editText(ctx, cardPaymentUndoneText(summary, todayIso()));
+  });
+
+  bot.callbackQuery(/^undoloan:(.+)$/, async (ctx) => {
+    const summary = await undoTelegramLoanMovement(linkedUser(ctx).userId, ctx.match[1]);
+    if (!summary) {
+      await ctx.answerCallbackQuery({ text: "Ese movimiento ya no existe." });
+      await editKeyboard(ctx);
+      return;
+    }
+    await ctx.answerCallbackQuery({ text: "Eliminado ↩️" });
+    await editText(ctx, loanUndoneText(summary, todayIso()));
   });
 
   bot.callbackQuery(/^cat:(.+)$/, async (ctx) => {
@@ -428,6 +492,11 @@ function buildBot(token: string): Bot<BotContext> {
         cardPaymentRecordedText(outcome.summary, todayIso(), outcome.warning),
         paymentKeyboard(outcome.transactionId),
       );
+      return;
+    }
+    if (outcome.kind === "loan_recorded") {
+      await ctx.answerCallbackQuery({ text: "Registrado ✅" });
+      await editText(ctx, loanRecordedText(outcome.summary, todayIso()), loanKeyboard(outcome.transactionId));
       return;
     }
     await ctx.answerCallbackQuery({ text: "Guardado ✅" });

@@ -1,6 +1,6 @@
 import "server-only";
 import type { z } from "zod";
-import type { CategoryKind } from "@/generated/prisma/enums";
+import type { CategoryKind, TransactionSource } from "@/generated/prisma/enums";
 import { db, type Tx } from "@/lib/db";
 import { UserError } from "@/lib/action-result";
 import { formatDate, todayIso, toDbDate, type IsoDate } from "@/lib/dates";
@@ -92,7 +92,10 @@ const detailsColumns = (t: LoanTerms) => ({
  * cuenta, es un préstamo que ya existía y el monto queda como saldo inicial. Causa de una vez los intereses de los
  * periodos ya cerrados (si la fecha es pasada).
  */
-export async function createLoan(userId: string, input: z.output<typeof createLoanInput>) {
+/** Origen de los movimientos (`TELEGRAM` desde el bot, para que se puedan deshacer desde el chat). */
+type Meta = { source?: TransactionSource };
+
+export async function createLoan(userId: string, input: z.output<typeof createLoanInput>, meta: Meta = {}) {
   const today = todayIso();
   if (input.date > today) throw new UserError("La fecha no puede ser futura", "date");
   const terms = termsFrom(input, input.date);
@@ -116,20 +119,22 @@ export async function createLoan(userId: string, input: z.output<typeof createLo
         },
       },
     });
+    let transactionId: string | null = null;
     if (input.accountId) {
-      await tx.transaction.create({
+      ({ id: transactionId } = await tx.transaction.create({
         data: {
           userId,
           type: "TRANSFER",
+          source: meta.source ?? "WEB",
           date: toDbDate(input.date),
           amount: input.amount,
           ...disbursementData({ id: account.id, direction: receivable ? "RECEIVABLE" : "PAYABLE" }, input.accountId),
           note: receivable ? `Préstamo a ${input.counterparty}` : `Préstamo de ${input.counterparty}`,
         },
-      });
+      }));
     }
     await syncLoanInterest(tx, await assertLoan(tx, userId, account.id), today);
-    return { id: account.id };
+    return { id: account.id, transactionId };
   });
 }
 
@@ -159,7 +164,7 @@ function sameTerms(a: LoanTerms, b: LoanTerms): boolean {
 }
 
 /** Prestar más (me deben) o recibir más (debo). */
-export async function lendMore(userId: string, input: z.output<typeof loanMovementInput>) {
+export async function lendMore(userId: string, input: z.output<typeof loanMovementInput>, meta: Meta = {}) {
   const today = todayIso();
   return db.$transaction(async (tx) => {
     const loan = await assertLoan(tx, userId, input.id);
@@ -170,6 +175,7 @@ export async function lendMore(userId: string, input: z.output<typeof loanMoveme
       data: {
         userId,
         type: "TRANSFER",
+        source: meta.source ?? "WEB",
         date: toDbDate(input.date),
         amount: input.amount,
         ...disbursementData(loan, input.accountId),
@@ -189,7 +195,7 @@ export async function lendMore(userId: string, input: z.output<typeof loanMoveme
  * Registra un abono (me pagan o pago): una `TRANSFER` que paga primero los intereses pendientes y luego el capital.
  * No puede pasar de lo que se debía en esa fecha. Devuelve el reparto.
  */
-export async function recordLoanPayment(userId: string, input: z.output<typeof loanMovementInput>) {
+export async function recordLoanPayment(userId: string, input: z.output<typeof loanMovementInput>, meta: Meta = {}) {
   const today = todayIso();
   return db.$transaction(async (tx) => {
     const loan = await assertLoan(tx, userId, input.id);
@@ -201,6 +207,7 @@ export async function recordLoanPayment(userId: string, input: z.output<typeof l
       data: {
         userId,
         type: "TRANSFER",
+        source: meta.source ?? "WEB",
         date: toDbDate(input.date),
         amount: input.amount,
         ...paymentData(loan, input.accountId),

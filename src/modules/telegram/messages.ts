@@ -18,6 +18,7 @@ export const BOT_COMMANDS = [
   { command: "categorias", description: "Categorías que puedes usar con #" },
   { command: "tarjetas", description: "Deuda, cupo, corte y pago mínimo de tus tarjetas" },
   { command: "pagar", description: "Pagar una tarjeta: /pagar visa minimo @nomina" },
+  { command: "prestamos", description: "Lo que te deben y lo que debes (préstamos)" },
   { command: "vincular", description: "Vincular este chat: /vincular CODIGO" },
   { command: "desvincular", description: "Desvincular este chat" },
   { command: "ayuda", description: "Cómo usar el bot" },
@@ -57,8 +58,15 @@ export const HELP_TEXT = [
   "• <code>pago tarjeta visa 200k</code> → abono",
   "Siempre te pido confirmar antes de pagar.",
   "",
+  "<b>Préstamos</b>",
+  "• <code>juan me pagó 200k @nequi</code> → abono de lo que te debe",
+  "• <code>le pagué a mamá 300k</code> → abono de lo que debes",
+  "• <code>le presté 500k a juan</code> → préstamo (nuevo o más)",
+  "• <code>mamá me prestó 1M al 2%</code> → te prestan",
+  "También te pido confirmar.",
+  "",
   "<b>Comandos</b>",
-  "/saldo · /resumen · /ultimos · /cuentas · /categorias · /tarjetas · /pagar · /deshacer",
+  "/saldo · /resumen · /ultimos · /cuentas · /categorias · /tarjetas · /pagar · /prestamos · /deshacer",
 ].join("\n");
 
 export function startText(linkedName: string | null): string {
@@ -451,4 +459,125 @@ export function cardReminderText(items: CardReminderItem[], today: IsoDate, appU
       .join("\n"),
   );
   return blocks.join("\n\n");
+}
+
+// ───────────── Préstamos entre personas (D-34) ─────────────
+
+export type LoanChatKind = "PAYMENT_IN" | "PAYMENT_OUT" | "LEND" | "BORROW";
+
+export type LoanChatSummary = {
+  kind: LoanChatKind;
+  /** Un préstamo nuevo (no "prestar más"). */
+  isNew: boolean;
+  counterparty: string;
+  amount: number;
+  accountName: string;
+  date: IsoDate;
+  /** Abonos: cuánto va a intereses y cuánto a capital. */
+  split: { toInterest: number; toPrincipal: number } | null;
+  /** Lo que se debe después del movimiento. */
+  owedAfter: number | null;
+  /** Préstamo nuevo: la tasa ("Sin interés", "2 % mensual sobre el saldo"). */
+  terms: string | null;
+};
+
+/** Me deben (abono que recibo o préstamo que hago) o debo. */
+const receivableKind = (kind: LoanChatKind) => kind === "PAYMENT_IN" || kind === "LEND";
+
+function loanLines(s: LoanChatSummary, today: IsoDate, done: boolean): string {
+  const money = (n: number) => `<b>${escapeHtml(formatMoney(n))}</b>`;
+  const who = escapeHtml(s.counterparty);
+  const head = {
+    PAYMENT_IN: `💵 ${who} te ${done ? "abonó" : "abona"}: ${money(s.amount)}`,
+    PAYMENT_OUT: `💵 ${done ? "Le abonaste" : "Le abonas"} a ${who}: ${money(s.amount)}`,
+    LEND: `🤝 ${done ? "Le prestaste" : "Le prestas"}${s.isNew ? "" : " más"} a ${who}: ${money(s.amount)}`,
+    BORROW: `🤝 ${who} te ${done ? "prestó" : "presta"}${s.isNew ? "" : " más"}: ${money(s.amount)}`,
+  }[s.kind];
+  const incoming = s.kind === "PAYMENT_IN" || s.kind === "BORROW";
+  const lines = [
+    head,
+    `🏦 ${incoming ? "Llega a" : "Sale de"} ${escapeHtml(s.accountName)}`,
+    `📅 ${dateLabel(s.date, today)}`,
+  ];
+  if (s.split) {
+    lines.push(
+      `🧮 ${escapeHtml(formatMoney(s.split.toInterest))} a intereses · ${escapeHtml(formatMoney(s.split.toPrincipal))} a capital`,
+    );
+  }
+  if (s.isNew && s.terms) lines.push(`📄 Préstamo nuevo: ${escapeHtml(s.terms)}, cuando se pueda`);
+  if (s.owedAfter !== null) {
+    const owed = escapeHtml(formatMoney(Math.max(0, s.owedAfter)));
+    lines.push(
+      receivableKind(s.kind)
+        ? `💰 ${done ? `${who} te debe` : `${who} te quedaría debiendo`} ${owed}`
+        : `💰 ${done ? `Le debes a ${who}` : `Le quedarías debiendo a ${who}`} ${owed}`,
+    );
+  }
+  return lines.join("\n");
+}
+
+export function loanDraftText(s: LoanChatSummary, today: IsoDate, notes: string[] = []): string {
+  const extra = notes.length ? `\n\n${notes.map((n) => `⚠️ ${escapeHtml(n)}`).join("\n")}` : "";
+  return `<b>🤝 ¿Lo registro?</b>\n${loanLines(s, today, false)}${extra}\n\nPrestar y abonar no son gasto ni ingreso: es una transferencia.`;
+}
+
+export function loanRecordedText(s: LoanChatSummary, today: IsoDate): string {
+  const title = s.kind === "PAYMENT_IN" || s.kind === "PAYMENT_OUT" ? "✅ Abono registrado" : "✅ Préstamo registrado";
+  return `<b>${title}</b>\n${loanLines(s, today, true)}`;
+}
+
+export function loanUndoneText(s: LoanChatSummary, today: IsoDate): string {
+  return `<b>↩️ ${s.isNew ? "Préstamo eliminado" : "Movimiento eliminado"}</b>\n<s>${loanLines(s, today, true)}</s>`;
+}
+
+export const LOAN_HELP_TEXT = [
+  "Dime la persona y el monto 🤝, por ejemplo:",
+  "• <code>juan me pagó 200k @nequi</code> → abono de lo que te debe",
+  "• <code>le pagué a mamá 300k</code> → abono de lo que debes",
+  "• <code>le presté 500k a juan</code> → préstamo (nuevo o más)",
+  "• <code>mamá me prestó 1M al 2%</code> → te prestan (al 2 % mensual)",
+].join("\n");
+
+export type LoanLine = {
+  name: string;
+  counterparty: string;
+  direction: "RECEIVABLE" | "PAYABLE";
+  owed: number;
+  pendingInterest: number;
+  /** "2 % mensual sobre el saldo" o "Sin interés". */
+  rate: string;
+  nextDue: { date: IsoDate; amount: number; installment: number | null } | null;
+  overdue: boolean;
+};
+
+function loanLine(l: LoanLine): string {
+  const money = (n: number) => escapeHtml(formatMoney(n));
+  const interest = l.pendingInterest > 0 ? ` (incluye ${money(l.pendingInterest)} de intereses)` : "";
+  const lines = [`• ${escapeHtml(l.counterparty)}: <b>${money(l.owed)}</b>${interest} · ${escapeHtml(l.rate)}`];
+  if (l.nextDue) {
+    const what = l.nextDue.installment !== null ? `cuota ${l.nextDue.installment}` : "se espera";
+    lines.push(`  Próximo: ${money(l.nextDue.amount)} (${what}) el ${formatDate(l.nextDue.date)}`);
+  }
+  if (l.overdue) lines.push("  ⚠️ Atrasado");
+  return lines.join("\n");
+}
+
+/** /prestamos: lo que me deben y lo que debo, con intereses pendientes, tasa, próximo cobro o pago y atrasos. */
+export function loansText(loans: LoanLine[]): string {
+  if (!loans.length) {
+    return "No tienes préstamos con saldo 🤝. Regístralos en la app (Préstamos) o escribe <code>le presté 500k a juan</code>.";
+  }
+  const block = (direction: LoanLine["direction"], title: string) => {
+    const items = loans.filter((l) => l.direction === direction);
+    if (!items.length) return null;
+    const total = items.reduce((sum, l) => sum + l.owed, 0);
+    return [`<b>${title}</b> · ${escapeHtml(formatMoney(total))}`, ...items.map(loanLine)].join("\n");
+  };
+  const blocks = [block("RECEIVABLE", "Te deben"), block("PAYABLE", "Debes")].filter(Boolean);
+  const first = loans[0];
+  const example =
+    first.direction === "RECEIVABLE"
+      ? `${chatAlias(first.counterparty)} me pagó 100k`
+      : `le pagué a ${chatAlias(first.counterparty)} 100k`;
+  return `<b>🤝 Tus préstamos</b>\n\n${blocks.join("\n\n")}\n\nPara registrar un abono: <code>${escapeHtml(example)}</code>`;
 }

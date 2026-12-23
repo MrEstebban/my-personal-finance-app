@@ -1815,7 +1815,7 @@ todas como la recomendación):
 | 19.4 | **Pantalla Préstamos** (`/prestamos`, en `NAV_ITEMS` después de Tarjetas): arriba **Me deben**, **Debo** y **Próximo cobro / pago**; dos listas (me deben / debo) con persona, saldo (capital + intereses pendientes), tasa y base, forma de pago, próxima cuota o fecha esperada y estado (texto + ícono, no solo color). Diálogos: *Nuevo préstamo* (presté / me prestaron, con vista previa de la cuota o del interés del primer mes), *Registrar abono* (con el reparto interés/capital antes de guardar), *Prestar más*, *Editar condiciones*, *Saldar / dar por perdido*. Detalle `/prestamos/[id]`: condiciones, saldo y su evolución mes a mes (gráfica con "Ver como tabla"), calendario de cuotas (si aplica), intereses causados y movimientos | ✅ (ver detalle abajo) |
 | 19.5 | **Integración con lo existente**: Cuentas (préstamos que debo junto a las deudas de tarjetas, y lo que me deben como activo, enlazados a su pantalla); Movimientos (los tipos nuevos en filtros, rutas y CSV; prestar o abonar desde una transferencia normal); patrimonio (me deben = activo, debo = pasivo, distribución por tipo y por entidad sin descuadres, historial); Recurrentes (abono mensual fijo a un préstamo como transferencia programada, si el modelo lo permite, o queda anotado en §12) | ✅ (ver detalle abajo) |
 | 19.6 | **Resumen y Tableros**: widget "Préstamos" en Resumen (me deben, debo, próximo cobro y pago, atrasados); Tableros: intereses cobrados vs. pagados por mes, evolución de lo que me deben y de lo que debo, y los préstamos que me deben con interés en "Rendimiento por producto"; flujo de caja sin contar préstamos como ingreso o gasto (verificado con una prueba); tablas alternativas en cada gráfica nueva | ✅ (ver detalle abajo) |
-| 19.7 | **Telegram**: persona del préstamo en la coincidencia difusa (como `@tarjeta`); `/prestamos` (me deben / debo, saldos, próximo cobro o pago); registrar con **borrador y confirmación**: `juan me pagó 200k @nequi`, `le pagué a mamá 300k @nomina`, `le presté 500k a juan @nequi`; "↩️ Deshacer"; préstamos en el contexto de la IA; `BOT_COMMANDS`, `HELP_TEXT` y pruebas del parser y los mensajes | ⬜ |
+| 19.7 | **Telegram**: persona del préstamo en la coincidencia difusa (como `@tarjeta`); `/prestamos` (me deben / debo, saldos, próximo cobro o pago); registrar con **borrador y confirmación**: `juan me pagó 200k @nequi`, `le pagué a mamá 300k @nomina`, `le presté 500k a juan @nequi`; "↩️ Deshacer"; préstamos en el contexto de la IA; `BOT_COMMANDS`, `HELP_TEXT` y pruebas del parser y los mensajes | ✅ |
 | 19.8 | **Cron y recordatorios**: en `runDailyJobs`, causar los intereses del día (idempotente, recupera días perdidos); recordatorio por Telegram N días antes de una cuota o fecha esperada (de cobro y de pago, configurable en Preferencias) y aviso de atraso, marcado antes de enviar (`LoanDetails.lastReminderOn`) para no duplicar; pruebas (incluida la de corridas repetidas) | ⬜ |
 | 19.9 | **Pruebas E2E y plan de pruebas**: prueba de humo (prestar con interés → ver el saldo en Préstamos y el patrimonio sin cambiar → registrar un abono y ver el reparto); `docs/PLAN_DE_PRUEBAS.md`: sección "Fase 19 — Préstamos" (PRE-01…: crear los dos tipos, las dos bases, las dos formas de pago, abonos, intereses causados, atrasos, saldar y dar por perdido, Telegram, recordatorios, Resumen/Tableros, celular y modo oscuro) y tabla resumen recalculada | ⬜ |
 | 19.10 | **Documentación**: `DATA_MODEL.md`, `ARCHITECTURE.md` (módulo `loans`, ER, cron), `FINANCIAL_CALCULATIONS.md` (interés mensual con las dos bases, reparto de abonos, cuotas fijas, ejemplos calculados con las funciones reales), `USER_GUIDE.md` (pantalla Préstamos, glosario, preguntas frecuentes como "¿por qué prestar no es un gasto?"), `TELEGRAM_BOT.md`, `DESIGN_SYSTEM.md`, `README.md` y este plan (secciones 3, 6, 8, 9 y 10). Comprobar enlaces y anclas | ⬜ |
@@ -1991,6 +1991,33 @@ la tabla compartida):
   distribución con "Préstamo que me deben" y el widget con el próximo cobro; Tableros con la sección y sus tablas
   (intereses 20.000 por mes, saldos 1.000.000 → 1.060.000 y 2.000.000 → 2.040.000) y "Préstamos (1 activos) 26,82 %".
 - Verificación: `npm run check` (445 unitarias, build), `npm run test:integration` (118) y `npm run test:e2e` (2).
+
+**Resultado de 19.7 (2026-12-23).** Préstamos en el bot de Telegram:
+- **Registrar** (`parseLoanMessage` en `telegram/parser.ts`): `juan me pagó 200k @nequi` (abono que recibo),
+  `le pagué a mamá 300k @nomina` (abono que hago), `le presté 500k a juan @nequi` (presto) y
+  `mamá me prestó 1M al 2%` (me prestan); también "abonó", "devolvió", fecha y tasa ("2 %", "1,5%"). Sin persona,
+  prestar pide los datos (ayuda); un abono sin persona o a alguien sin préstamo sigue siendo un movimiento normal
+  ("me pagaron 500k", "le pagué a la señora 20k").
+- **Persona** con coincidencia difusa (`matchLoan` en `matching.ts`, solo sobre la persona y dentro del lado: me
+  deben / debo; los cerrados no cuentan). Una pista con más palabras es otra persona ("Juan Pablo" no es "Juan"); si
+  empatan dos préstamos, el bot los lista y pide el nombre completo. Cuenta `@…` entre las de banco, billetera, efectivo y
+  cajitas en pesos (o la predeterminada).
+- **Borrador y confirmación** (`loanDraftSchema`, 🤝 "¿Lo registro?"): monto, de qué cuenta sale o a cuál llega, el
+  reparto **intereses / capital** del abono y lo que **quedaría debiendo**; para un préstamo nuevo, sus condiciones
+  ("Sin interés" o "2 % mensual sobre el saldo", cuando se pueda). Prestar más a alguien con préstamo usa el mismo (la
+  tasa no cambia, con aviso). Abonos que superan lo debido, cuentas no encontradas y fechas futuras dan error claro.
+- Al confirmar: `createLoan`, `lendMore` o `recordLoanPayment` con origen **TELEGRAM** (nuevo `meta.source` en el
+  servicio; `createLoan` devuelve también el id de la transferencia). **"↩️ Deshacer"** (`undoloan:<id>`) y
+  `/deshacer` borran el movimiento, o el préstamo entero si era nuevo.
+- **`/prestamos`**: "Te deben" y "Debes" con totales, saldo por persona (intereses incluidos), tasa, próximo cobro o
+  pago y "⚠️ Atrasado"; ejemplo con la primera persona. `BOT_COMMANDS` y `HELP_TEXT` (sección "Préstamos").
+- **IA**: el contexto lleva las personas con préstamos y el prompt indica que prestar, recibir prestado o abonar a un
+  préstamo personal no es un movimiento (lo atiende el parser).
+- Pruebas: `parser-loans.test.ts` (6), `matching-loans.test.ts` (4), `messages-loans.test.ts` (7), `ai.test.ts`
+  ajustada y `telegram-loans.int.test.ts` (6: préstamo nuevo, prestar más y abono con deshacer, me prestan al 2 % con
+  `/deshacer`, abono sin préstamo y errores, persona ambigua, `/prestamos`). Mutaciones: 8 de 8 detectadas. Sin
+  prueba con Telegram real (la red lo bloquea): el servicio se prueba contra la BD.
+- Verificación: `npm run check` (462 unitarias, build), `npm run test:integration` (124) y `npm run test:e2e` (2).
 
 *Aceptación de la fase:* se puede registrar un préstamo que hice y uno que me hicieron, con y sin interés, con
 interés sobre el saldo o sobre el monto prestado, pagado cuando se pueda o en cuotas fijas; los intereses se causan

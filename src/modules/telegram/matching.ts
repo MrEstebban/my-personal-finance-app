@@ -260,3 +260,27 @@ export function matchCard<C extends MatchableCard>(cards: C[], hint: string | nu
 export function cardAliases(card: MatchableCard): string[] {
   return [chatAlias(card.name), ...(card.last4 ? [card.last4] : [])];
 }
+
+// ───────────── Préstamos ─────────────
+
+export type MatchableLoan = { id: string; name: string; counterparty: string };
+
+/** Puntaje mínimo para que una persona coincida: la palabra exacta (o mejor), no un tipeo suelto. */
+export const MIN_LOAN_SCORE = 50;
+
+/**
+ * El préstamo cuya persona mejor coincide con la pista. Una pista con más palabras que el nombre de la persona es
+ * otra persona ("Juan Pablo" no es "Juan"). `ambiguous` trae los empatados si hay más de uno (p. ej. dos préstamos
+ * con "Juan"); sin coincidencia suficiente, `loan` es null.
+ */
+export function matchLoan<L extends MatchableLoan>(loans: L[], hint: string): { loan: L | null; ambiguous: L[] } {
+  const hintWords = words(hint).length;
+  const scored = loans
+    .filter((loan) => hintWords <= words(loan.counterparty).length)
+    .map((loan) => ({ loan, score: scoreText(hint, loan.counterparty) }))
+    .filter((s) => s.score >= MIN_LOAN_SCORE)
+    .sort((a, b) => b.score - a.score);
+  if (!scored.length) return { loan: null, ambiguous: [] };
+  const top = scored.filter((s) => s.score === scored[0].score).map((s) => s.loan);
+  return top.length > 1 ? { loan: null, ambiguous: top } : { loan: top[0], ambiguous: [] };
+}

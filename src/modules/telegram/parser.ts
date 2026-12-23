@@ -409,3 +409,126 @@ export function parseCardPayment(input: string, today: IsoDate): CardPaymentPars
     },
   };
 }
+
+// ───────────── Préstamos entre personas (D-34) ─────────────
+
+/**
+ *   juan me pagó 200k @nequi        → abono a lo que me debe Juan (llega a Nequi)
+ *   le pagué a mamá 300k @nomina    → abono a lo que le debo a Mamá (sale de Nómina)
+ *   le presté 500k a juan @nequi    → le presto a Juan (préstamo nuevo o más)
+ *   mamá me prestó 1M al 2%         → me presta Mamá (al 2 % mensual si es nuevo)
+ *
+ * El verbo decide el tipo; lo demás: la persona, el monto, `@cuenta`, la fecha y, en un préstamo, la tasa ("al 2%").
+ */
+
+export type LoanMessageKind = "PAYMENT_IN" | "PAYMENT_OUT" | "LEND" | "BORROW";
+
+export type ParsedLoanMessage = {
+  kind: LoanMessageKind;
+  personHint: string;
+  amount: number;
+  accountHint: string | null;
+  date: IsoDate;
+  /** Tasa mensual en % ("al 2%"), solo para un préstamo nuevo. */
+  monthlyRatePct: number | null;
+};
+
+export type LoanMessageParse =
+  | { ok: true; loan: ParsedLoanMessage }
+  | { ok: false; reason: "not_loan" | "no_amount" | "no_person" | "invalid_date"; kind?: LoanMessageKind };
+
+/** Verbos después de "me" (me pagó, me prestó) y de "le" (le pagué, le presté). */
+const LOAN_VERBS_ME: Record<string, LoanMessageKind> = {
+  pago: "PAYMENT_IN",
+  abono: "PAYMENT_IN",
+  devolvio: "PAYMENT_IN",
+  presto: "BORROW",
+};
+const LOAN_VERBS_LE: Record<string, LoanMessageKind> = {
+  pague: "PAYMENT_OUT",
+  abone: "PAYMENT_OUT",
+  devolvi: "PAYMENT_OUT",
+  preste: "LEND",
+};
+const LOAN_FILLERS = new Set(["a", "al", "de", "del", "la", "el", "mi", "desde", "en", "con", "interes", "mensual"]);
+
+/** Encuentra el verbo de préstamo (y dónde está) o null si el mensaje no habla de un préstamo. */
+function findLoanVerb(words: string[]): { kind: LoanMessageKind; start: number; length: number } | null {
+  for (let i = 0; i < words.length - 1; i++) {
+    if (words[i] === "me" && words[i + 1] in LOAN_VERBS_ME)
+      return { kind: LOAN_VERBS_ME[words[i + 1]], start: i, length: 2 };
+    if (words[i] === "le" && words[i + 1] in LOAN_VERBS_LE)
+      return { kind: LOAN_VERBS_LE[words[i + 1]], start: i, length: 2 };
+  }
+  // "presté 500k a juan" (sin "le") también es prestar.
+  if (words[0] === "preste") return { kind: "LEND", start: 0, length: 1 };
+  return null;
+}
+
+/** ¿El mensaje es de un préstamo? Si no hay un verbo de préstamo, `not_loan` (se trata como movimiento). */
+export function parseLoanMessage(input: string, today: IsoDate): LoanMessageParse {
+  const tokens = input.replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+  const words = tokens.map((t) => stripAccents(t.toLowerCase()).replace(/[.,;:!?]+$/, ""));
+  const verb = findLoanVerb(words);
+  if (!verb) return { ok: false, reason: "not_loan" };
+
+  let amount: number | null = null;
+  let accountHint: string | null = null;
+  let date: IsoDate | null = null;
+  let invalidDate = false;
+  let monthlyRatePct: number | null = null;
+  const person: string[] = [];
+
+  for (let i = 0; i < tokens.length; i++) {
+    if (i >= verb.start && i < verb.start + verb.length) continue;
+    const token = tokens[i];
+    const word = words[i];
+    if (token.length > 1 && token.startsWith("@")) {
+      accountHint ??= cleanHint(token);
+      continue;
+    }
+    // Tasa: "2%", "1,5%" o "2 %".
+    const rate =
+      word.match(/^(\d+(?:[.,]\d+)?)%$/) ?? (words[i + 1] === "%" ? word.match(/^(\d+(?:[.,]\d+)?)$/) : null);
+    if (rate) {
+      monthlyRatePct ??= Number(rate[1].replace(",", "."));
+      if (words[i + 1] === "%") i++;
+      continue;
+    }
+    if (LOAN_FILLERS.has(word)) continue;
+    if (amount === null) {
+      const read = readAmount(tokens, i);
+      if (read) {
+        amount = read.value;
+        if (read.consumedNext) i++;
+        continue;
+      }
+    }
+    if (date === null) {
+      const parsed = parseDateToken(token, today);
+      if (parsed === null) {
+        invalidDate = true;
+        continue;
+      }
+      if (parsed !== undefined) {
+        date = parsed;
+        continue;
+      }
+    }
+    person.push(token.replace(/[.,;:!?]+$/, ""));
+  }
+
+  const personHint = person.join(" ").trim();
+  // "me pagaron 500k" sin persona es un ingreso normal; prestar sin persona necesita saber a quién.
+  if (!personHint) {
+    return verb.kind === "LEND" || verb.kind === "BORROW"
+      ? { ok: false, reason: "no_person", kind: verb.kind }
+      : { ok: false, reason: "not_loan" };
+  }
+  if (invalidDate && date === null) return { ok: false, reason: "invalid_date", kind: verb.kind };
+  if (amount === null || amount <= 0) return { ok: false, reason: "no_amount", kind: verb.kind };
+  return {
+    ok: true,
+    loan: { kind: verb.kind, personHint, amount, accountHint, date: date ?? today, monthlyRatePct },
+  };
+}
