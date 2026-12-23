@@ -1,4 +1,6 @@
-import { addDays, addMonths, monthKey, monthRange, type IsoDate, type MonthKey } from "@/lib/dates";
+import { addDays, addMonths, dayInMonth, monthKey, type IsoDate } from "@/lib/dates";
+
+export { dayInMonth };
 
 /**
  * Ciclo de facturación de una tarjeta de crédito (D-28). Puro: sin BD.
@@ -47,12 +49,6 @@ export function validateCycleRule(rule: Omit<CycleRule, "effectiveFrom">): strin
     return `Los días después del corte deben estar entre 1 y ${MAX_DUE_DAYS_AFTER_CLOSING}`;
   }
   return null;
-}
-
-/** El día `day` de un mes, o el último día si el mes es más corto. */
-export function dayInMonth(month: MonthKey, day: number): IsoDate {
-  const last = monthRange(month).to;
-  return Number(last.slice(8, 10)) < day ? last : `${month}-${String(day).padStart(2, "0")}`;
 }
 
 function sorted(cycles: readonly CycleRule[]): CycleRule[] {

@@ -1,3 +1,4 @@
+import { amortize, type AmortizationRow } from "@/lib/amortization";
 import { addDays, type IsoDate } from "@/lib/dates";
 import { monthlyRateFromEa } from "@/lib/finance";
 import { round2 } from "@/lib/money";
@@ -22,16 +23,7 @@ export const INSTALLMENT_METHOD_LABELS: Record<InstallmentMethod, string> = {
 export const MIN_INSTALLMENTS = 2;
 export const MAX_INSTALLMENTS = 48;
 
-export type InstallmentRow = {
-  number: number;
-  /** Capital de la cuota. */
-  principal: number;
-  interest: number;
-  /** Capital + intereses. */
-  payment: number;
-  /** Capital que queda por pagar después de esta cuota. */
-  balance: number;
-};
+export type InstallmentRow = AmortizationRow;
 
 export type AmortizationInput = {
   amount: number;
@@ -42,26 +34,13 @@ export type AmortizationInput = {
 };
 
 /**
- * Tabla de amortización:
+ * Tabla de amortización con la tasa M.V. equivalente a la E.A. de la compra (`amortize` en `lib/amortization.ts`):
  * - Abono fijo a capital: capital = monto / cuotas; la cuota baja a medida que bajan los intereses.
  * - Cuota fija (sistema francés): cuota = monto × i / (1 − (1 + i)^−n); al principio es casi toda intereses.
  * La última cuota salda el capital que quede (absorbe el redondeo a centavos).
  */
 export function amortizationSchedule({ amount, installments, rateEa, method }: AmortizationInput): InstallmentRow[] {
-  const n = Math.max(1, Math.floor(installments));
-  const i = monthlyRateFromEa(rateEa);
-  const total = round2(amount);
-  const fixedPayment = i === 0 ? total / n : (total * i) / (1 - Math.pow(1 + i, -n));
-  const rows: InstallmentRow[] = [];
-  let balance = total;
-  for (let k = 1; k <= n; k++) {
-    const interest = round2(balance * i);
-    const scheduled = method === "FIXED_PRINCIPAL" ? total / n : fixedPayment - interest;
-    const principal = k === n ? balance : round2(Math.min(balance, Math.max(0, scheduled)));
-    balance = round2(balance - principal);
-    rows.push({ number: k, principal, interest, payment: round2(principal + interest), balance });
-  }
-  return rows;
+  return amortize({ amount, installments, monthlyRate: monthlyRateFromEa(rateEa), method });
 }
 
 export type InstallmentPlanInput = AmortizationInput & {

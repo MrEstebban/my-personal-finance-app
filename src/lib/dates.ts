@@ -82,6 +82,12 @@ export function monthRange(key: MonthKey): { from: IsoDate; to: IsoDate } {
   return { from, to };
 }
 
+/** El día `day` (1–31) de un mes, o el último día si el mes es más corto (31 → 30/04, 28/02). */
+export function dayInMonth(month: MonthKey, day: number): IsoDate {
+  const last = monthRange(month).to;
+  return Number(last.slice(8, 10)) < day ? last : `${month}-${String(day).padStart(2, "0")}`;
+}
+
 /** Lista de `count` meses terminando en `end` (incluido), del más antiguo al más reciente. */
 export function lastMonths(end: MonthKey, count: number): MonthKey[] {
   return Array.from({ length: count }, (_, i) => addMonths(end, i - count + 1));

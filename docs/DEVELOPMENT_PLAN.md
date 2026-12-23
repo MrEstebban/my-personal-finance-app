@@ -1810,7 +1810,7 @@ todas como la recomendación):
 |---|---|---|
 | 19.0 | **Decisiones y ADR**: confirmar con el usuario la tabla de arriba; `docs/adr/0017-prestamos-en-el-libro-contable.md` (contexto, decisión, alternativas: cuenta por préstamo vs. tabla aparte, intereses causados vs. calculados al vuelo, tipo de cuenta único vs. dos tipos); D-31 a D-34 en la sección 6; requisito 14 en la sección 3; índice de `docs/adr/README.md` | ✅ (ver detalle abajo) |
 | 19.1 | **Modelo de datos y migración**: `AccountType.LOAN_RECEIVABLE` y `LOAN_PAYABLE` (el segundo en `LIABILITY_TYPES`); enums `LoanInterestBase` (`OUTSTANDING`, `ORIGINAL`) y `LoanRepayment` (`FLEXIBLE`, `INSTALLMENTS`); tabla `LoanDetails` (accountId PK, counterparty, startDate, monthlyRate `Decimal(9,4)`, interestBase, interestDay 1–31, repayment, installments?, firstDueDate?, expectedPayoffDate?, settledAt?, writtenOffAt?, lastReminderOn?) y `LoanInterestCharge` (accountId, periodEnd, transactionId? `SetNull`, único `(accountId, periodEnd)`); `onDelete: Cascade` desde la cuenta. `ledger.ts`: etiquetas y rutas de los tipos nuevos (no entran en `BASIC_ACCOUNT_TYPES`). Verificación: `npm run db:migrate` (ya corre `prisma generate`), `prisma validate`, tipos y pruebas existentes | ✅ (ver detalle abajo) |
-| 19.2 | **Dominio puro con pruebas** (`modules/loans/domain/`): periodos de interés (día 29–31 en meses cortos → último día), interés del mes según la base (capital pendiente o monto prestado) y la tasa, reparto de cada abono (primero intereses pendientes, luego capital) sobre la línea de tiempo de desembolsos, intereses y abonos, estado del préstamo (capital, intereses pendientes, total pagado, al día / atrasado / saldado), calendario de cuotas fijas (reutilizar `amortizationSchedule` de 18.13, moviéndolo a un lugar compartido; con base "monto prestado", cuota = capital / n + tasa × monto) y estado de cada cuota; validaciones (tasa ≥ 0, abono > 0 y ≤ lo que se debe). Meta: ≥ 30 pruebas con ejemplos calculados a mano | ⬜ |
+| 19.2 | **Dominio puro con pruebas** (`modules/loans/domain/`): periodos de interés (día 29–31 en meses cortos → último día), interés del mes según la base (capital pendiente o monto prestado) y la tasa, reparto de cada abono (primero intereses pendientes, luego capital) sobre la línea de tiempo de desembolsos, intereses y abonos, estado del préstamo (capital, intereses pendientes, total pagado, al día / atrasado / saldado), calendario de cuotas fijas (reutilizar `amortizationSchedule` de 18.13, moviéndolo a un lugar compartido; con base "monto prestado", cuota = capital / n + tasa × monto) y estado de cada cuota; validaciones (tasa ≥ 0, abono > 0 y ≤ lo que se debe). Meta: ≥ 30 pruebas con ejemplos calculados a mano | ✅ (ver detalle abajo) |
 | 19.3 | **Servicio de préstamos**: crear (persona, tipo, monto, fecha, cuenta de origen o de destino → `TRANSFER`, o saldo inicial si ya existía; condiciones), editar condiciones, prestar más / recibir más, **registrar abono** (`TRANSFER` con su reparto en la respuesta), causar intereses (`accrueLoanInterest`, idempotente, recupera meses atrasados) y **recalcular** los causados desde la fecha de un abono, desembolso o cambio con fecha anterior (como `clearInstallmentCharges`); una transferencia hecha desde Movimientos hacia o desde un préstamo también recalcula; saldar, dar por perdido / me la perdonaron (según 19.0), archivar y borrar (solo sin movimientos). Queries `listLoans`, `getLoanDetail` y contrato `getLoansOverview(userId)` para Resumen. `schemas.ts` + `actions.ts` con `authedAction`. Pruebas de integración (`loans/loans.int.test.ts`): con y sin interés, las dos bases, abono parcial que no cubre los intereses, abono con fecha pasada, cuotas fijas y atrasos, nada a medias si algo falla, otro usuario | ⬜ |
 | 19.4 | **Pantalla Préstamos** (`/prestamos`, en `NAV_ITEMS` después de Tarjetas): arriba **Me deben**, **Debo** y **Próximo cobro / pago**; dos listas (me deben / debo) con persona, saldo (capital + intereses pendientes), tasa y base, forma de pago, próxima cuota o fecha esperada y estado (texto + ícono, no solo color). Diálogos: *Nuevo préstamo* (presté / me prestaron, con vista previa de la cuota o del interés del primer mes), *Registrar abono* (con el reparto interés/capital antes de guardar), *Prestar más*, *Editar condiciones*, *Saldar / dar por perdido*. Detalle `/prestamos/[id]`: condiciones, saldo y su evolución mes a mes (gráfica con "Ver como tabla"), calendario de cuotas (si aplica), intereses causados y movimientos | ⬜ |
 | 19.5 | **Integración con lo existente**: Cuentas (préstamos que debo junto a las deudas de tarjetas, y lo que me deben como activo, enlazados a su pantalla); Movimientos (los tipos nuevos en filtros, rutas y CSV; prestar o abonar desde una transferencia normal); patrimonio (me deben = activo, debo = pasivo, distribución por tipo y por entidad sin descuadres, historial); Recurrentes (abono mensual fijo a un préstamo como transferencia programada, si el modelo lo permite, o queda anotado en §12) | ⬜ |
@@ -1859,6 +1859,34 @@ la fase y las demás como la recomendación):
   genera un cargo más y el ajuste del 10/12 no lo incluía); ahora cuadra a la fecha de hoy. El build necesitó
   `NODE_OPTIONS=--use-system-ca` para descargar la fuente (riesgo 3 de la §12).
 - Verificación: `npm run check` (378 unitarias, build), `npm run test:integration` (92) y `npm run test:e2e` (2).
+
+**Resultado de 19.2 (2026-12-23).** Dominio puro de préstamos en `src/modules/loans/domain/` (**44 pruebas**, más 4 de
+la tabla compartida):
+- `loan.ts`: condiciones (`LoanTerms`) y `validateLoanTerms` (tasa mensual 0–50 %, día de pago 1–31, cuotas 1–120 con
+  primera cuota después del préstamo y en el día de pago, fecha esperada después del préstamo); línea de tiempo de
+  eventos (`DISBURSEMENT`, `INTEREST`, `PAYMENT`, `WRITE_OFF`; el mismo día: desembolso → interés → abono → cierre);
+  `loanState` (capital, intereses pendientes, lo que se debe, prestado, causado, abonado y su reparto, cerrado sin
+  pagar, pagado de más) con **cada abono primero a intereses y luego a capital**; `splitPayment` (vista previa del
+  reparto), `checkLoanPayment` (> 0 y ≤ lo que se debe) y `loanStatus` (al día, atrasado, saldado, cerrado sin pagar).
+- `interest.ts`: días de causación (`interestDates`; día 29–31 → último día del mes) con la primera fecha **al menos
+  15 días** después del préstamo (con cuotas fijas, la primera cuota); `monthlyInterest` (base: capital pendiente o
+  monto prestado, nunca intereses) y `accrueInterest`: cada periodo se cobra como un mes completo con la base **al
+  cierre del día en que empieza el periodo**, y respeta los intereses ya registrados (uno borrado cuenta como 0).
+- `installments.ts`: `loanInstallmentSchedule` (sobre el saldo: cuota fija por el sistema francés; sobre el monto:
+  capital / n + tasa × monto) e `installmentStates` (lo abonado cubre las cuotas en orden; vencida desde el día
+  siguiente), `nextInstallment`.
+- Reutilización: la tabla de amortización de 18.13 pasó a `src/lib/amortization.ts` (`amortize`, tasa mensual, con el
+  método nuevo `FLAT`) y `dayInMonth` a `src/lib/dates.ts`; tarjetas las usa igual (sus 65 pruebas sin cambios).
+- Ejemplos verificados: $ 1.000.000 al 2 % con un abono de $ 420.000 el 10/11 → $ 20.000 a intereses y $ 400.000 a
+  capital; intereses 20.000 / 20.000 / 12.000 sobre el saldo y 20.000 cada mes sobre el monto; con cuotas fijas
+  pagadas a tiempo, los intereses causados coinciden con la tabla (20.000 / 13.464,91 / 6.799,11).
+- **Precisión del diseño:** si el día de pago es distinto al del préstamo, el primer periodo puede ser más corto o más
+  largo que un mes (mínimo 15 días) y se cobra como un mes completo. Un cierre ("dar por perdido") a mitad de periodo
+  no quita los intereses de ese periodo (empezó con capital); desde el siguiente ya no hay.
+- Mutaciones: 12 de 12 detectadas (orden del reparto, base al final del periodo, base y anatocismo, vencimiento el
+  mismo día, mínimo de 15 días, orden del mismo día, método de las cuotas, saldo a favor, intereses registrados, cierre
+  como pago).
+- Verificación: `npm run check` (426 unitarias, build) y `npm run test:integration` (92).
 
 *Aceptación de la fase:* se puede registrar un préstamo que hice y uno que me hicieron, con y sin interés, con
 interés sobre el saldo o sobre el monto prestado, pagado cuando se pueda o en cuotas fijas; los intereses se causan
