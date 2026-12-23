@@ -8,6 +8,7 @@ import { GoalBar } from "@/modules/pockets/components/goal-bar";
 import { goalProgress } from "@/modules/pockets/domain/goal";
 import type { TransactionRow } from "@/modules/transactions/queries";
 import type { CardsOverview } from "@/modules/cards/queries";
+import type { LoansOverview } from "@/modules/loans/queries";
 import { accountDelta, TRANSACTION_TYPE_LABELS } from "@/modules/transactions/domain/ledger";
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -249,6 +250,59 @@ export function CardsWidget({ overview }: { overview: CardsOverview }) {
       ) : (
         <p className="text-sm text-muted-foreground">Sin pagos pendientes: tus extractos están al día.</p>
       )}
+    </div>
+  );
+}
+
+/** Un próximo cobro o pago de un préstamo (cuota o fecha esperada). */
+function LoanDue({ title, due }: { title: string; due: NonNullable<LoansOverview["nextCollection"]> }) {
+  const today = todayIso();
+  return (
+    <div className="rounded-lg border p-3 text-sm">
+      <p className="text-xs text-muted-foreground">{title}</p>
+      <p className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <Link href={`/prestamos/${due.loanId}`} className="font-medium hover:underline">
+          {due.name}
+        </Link>
+        <Amount value={due.amount} className="font-semibold" />
+      </p>
+      <p className="text-xs text-muted-foreground">
+        {due.installment !== null ? `Cuota ${due.installment}` : "Fecha esperada"}{" "}
+        {due.date < today ? `vencida el ${formatDate(due.date)}` : `el ${formatDate(due.date)}`}
+      </p>
+    </div>
+  );
+}
+
+/** Préstamos (paso 19.6): lo que me deben, lo que debo, atrasados y el próximo cobro y pago. */
+export function LoansWidget({ overview }: { overview: LoansOverview }) {
+  const { receivable, payable, nextCollection, nextPayment, overdueCount } = overview;
+  return (
+    <div className="grid gap-4">
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <p className="text-xs text-muted-foreground">Te deben</p>
+          <Amount value={receivable.total} className="text-xl font-semibold tracking-tight" />
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground">Debes</p>
+          <Amount value={payable.total} className="text-xl font-semibold tracking-tight" />
+        </div>
+      </div>
+      {overdueCount ? (
+        <p
+          role="status"
+          className="flex items-start gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive"
+        >
+          <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          {overdueCount === 1 ? "1 préstamo atrasado" : `${overdueCount} préstamos atrasados`}
+        </p>
+      ) : null}
+      {nextCollection ? <LoanDue title="Próximo cobro" due={nextCollection} /> : null}
+      {nextPayment ? <LoanDue title="Próximo pago" due={nextPayment} /> : null}
+      {!nextCollection && !nextPayment ? (
+        <p className="text-sm text-muted-foreground">Ningún préstamo con cuotas o fecha esperada.</p>
+      ) : null}
     </div>
   );
 }

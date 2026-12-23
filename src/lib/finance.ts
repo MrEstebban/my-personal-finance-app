@@ -20,6 +20,11 @@ export function monthlyRateFromEa(eaPct: number): number {
   return Math.pow(1 + eaPct / 100, 1 / 12) - 1;
 }
 
+/** Tasa E.A. (en %) equivalente a una tasa mensual en %: (1 + m)^12 − 1. 2 % M.V. ≈ 26,82 % E.A. */
+export function eaFromMonthlyPct(monthlyPct: number): number {
+  return (Math.pow(1 + monthlyPct / 100, 12) - 1) * 100;
+}
+
 /** Factor de crecimiento en `days` días: (1 + EA)^(days/365) */
 export function growthFactor(eaPct: number, days: number): number {
   return Math.pow(1 + eaPct / 100, days / DAYS_PER_YEAR);

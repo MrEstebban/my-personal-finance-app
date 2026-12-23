@@ -14,6 +14,7 @@ import { addMonths, isMonthKey, monthKey, todayIso } from "@/lib/dates";
 import { formatMoney, formatMoneyCompact, formatPct } from "@/lib/money";
 import { requireUser } from "@/modules/auth/session";
 import { getCardsOverview } from "@/modules/cards/queries";
+import { getLoansOverview } from "@/modules/loans/queries";
 import { listUpcomingMaturities } from "@/modules/cdts/queries";
 import { getPocketsOverview } from "@/modules/pockets/queries";
 import { listRecentTransactions } from "@/modules/transactions/queries";
@@ -26,6 +27,7 @@ import {
 import { CashflowChart, NetWorthChart } from "@/modules/dashboard/components/dashboard-charts";
 import {
   CardsWidget,
+  LoansWidget,
   MissingRateNote,
   MonthPicker,
   monthTitle,
@@ -45,17 +47,35 @@ export default async function SummaryPage({ searchParams }: PageProps<"/resumen"
   const month = typeof mes === "string" && isMonthKey(mes) && mes <= current ? mes : current;
   const previousMonth = addMonths(month, -1);
 
-  const [cashflow, categories, netWorth, history, maturities, pockets, recent, cardsOverview] = await Promise.all([
-    getMonthlyCashflow(user.id, { end: month, count: 12 }),
-    getExpensesByCategory(user.id, month),
-    getNetWorth(user.id),
-    getNetWorthHistory(user.id, { end: month, count: 12 }),
-    listUpcomingMaturities(user.id, 60),
-    getPocketsOverview(user.id),
-    listRecentTransactions(user.id, 8),
-    getCardsOverview(user.id),
-  ]);
+  const [cashflow, categories, netWorth, history, maturities, pockets, recent, cardsOverview, loansOverview] =
+    await Promise.all([
+      getMonthlyCashflow(user.id, { end: month, count: 12 }),
+      getExpensesByCategory(user.id, month),
+      getNetWorth(user.id),
+      getNetWorthHistory(user.id, { end: month, count: 12 }),
+      listUpcomingMaturities(user.id, 60),
+      getPocketsOverview(user.id),
+      listRecentTransactions(user.id, 8),
+      getCardsOverview(user.id),
+      getLoansOverview(user.id),
+    ]);
   const hasCreditCards = cardsOverview.cards.length > 0;
+  const hasLoans = loansOverview.receivable.count + loansOverview.payable.count > 0;
+  // Tres widgets fijos más tarjetas y préstamos si los hay.
+  const widgetCount = 3 + (hasCreditCards ? 1 : 0) + (hasLoans ? 1 : 0);
+  const widgetGrid =
+    widgetCount === 3
+      ? "grid gap-6 lg:grid-cols-3"
+      : widgetCount === 4
+        ? "grid gap-6 md:grid-cols-2 xl:grid-cols-4"
+        : "grid gap-6 md:grid-cols-2 xl:grid-cols-3";
+  // Qué deudas hay (tarjetas, préstamos o las dos) para nombrarlas bien.
+  const debtKinds = [
+    netWorth.byType.some((t) => t.type === "CREDIT_CARD" && t.value < 0) ? "tarjetas de crédito" : null,
+    netWorth.byType.some((t) => t.type === "LOAN_PAYABLE" && t.value < 0) ? "préstamos" : null,
+  ]
+    .filter(Boolean)
+    .join(" y ");
   // Con deudas, la distribución reparte los activos (la deuda va aparte y resta del patrimonio).
   const distributionCenter =
     netWorth.liabilities > 0
@@ -225,8 +245,8 @@ export default async function SummaryPage({ searchParams }: PageProps<"/resumen"
                 </TabsContent>
                 {netWorth.liabilities > 0 ? (
                   <p className="text-xs text-muted-foreground">
-                    Deudas de tarjetas de crédito: <Amount value={-netWorth.liabilities} signed /> · Patrimonio:{" "}
-                    <Amount value={netWorth.total} className="font-medium text-foreground" />
+                    Deudas{debtKinds ? ` de ${debtKinds}` : ""}: <Amount value={-netWorth.liabilities} signed /> ·
+                    Patrimonio: <Amount value={netWorth.total} className="font-medium text-foreground" />
                   </p>
                 ) : null}
               </Tabs>
@@ -237,7 +257,7 @@ export default async function SummaryPage({ searchParams }: PageProps<"/resumen"
         </Card>
       </div>
 
-      <div className={hasCreditCards ? "grid gap-6 md:grid-cols-2 xl:grid-cols-4" : "grid gap-6 lg:grid-cols-3"}>
+      <div className={widgetGrid}>
         {hasCreditCards ? (
           <Card>
             <CardHeader className="flex-row items-start justify-between gap-3">
@@ -251,6 +271,22 @@ export default async function SummaryPage({ searchParams }: PageProps<"/resumen"
             </CardHeader>
             <CardContent>
               <CardsWidget overview={cardsOverview} />
+            </CardContent>
+          </Card>
+        ) : null}
+        {hasLoans ? (
+          <Card>
+            <CardHeader className="flex-row items-start justify-between gap-3">
+              <div className="space-y-1.5">
+                <CardTitle>Préstamos</CardTitle>
+                <CardDescription>Lo que te deben y lo que debes a otras personas.</CardDescription>
+              </div>
+              <Button asChild size="sm" variant="ghost">
+                <Link href="/prestamos">Ver préstamos</Link>
+              </Button>
+            </CardHeader>
+            <CardContent>
+              <LoansWidget overview={loansOverview} />
             </CardContent>
           </Card>
         ) : null}

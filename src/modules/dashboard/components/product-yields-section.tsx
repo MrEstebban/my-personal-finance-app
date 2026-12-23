@@ -10,6 +10,7 @@ const KIND_SINGULAR: Record<ProductKind, string> = {
   POCKET: "Cajita",
   CDT: "CDT",
   FUND: "Fondo",
+  LOAN: "Préstamo",
 };
 /** Barras máximas en la gráfica; la tabla muestra todos. */
 const CHART_ROWS = 12;
@@ -17,12 +18,13 @@ const CHART_ROWS = 12;
 function productHref(p: ProductYield) {
   if (p.kind === "POCKET") return `/cajitas/${p.id}`;
   if (p.kind === "FUND") return `/fondos/${p.id}`;
+  if (p.kind === "LOAN") return `/prestamos/${p.id}`;
   return "/cdts";
 }
 
 const rate = (value: number | null) => (value === null ? "—" : `${formatPct(value)}`);
 
-/** Rentabilidad E.A. comparada y rendimientos acumulados de cajitas, CDTs y fondos. */
+/** Rentabilidad E.A. comparada y rendimientos acumulados de cajitas, CDTs, fondos y préstamos que me deben. */
 export function ProductYieldsSection({ data }: { data: ProductYields }) {
   const { active, closed, byKind, totals } = data;
   const charted = active.filter((p) => p.rateEa !== null).slice(0, CHART_ROWS);
@@ -33,8 +35,8 @@ export function ProductYieldsSection({ data }: { data: ProductYields }) {
       <CardHeader>
         <CardTitle>Rentabilidad de tus productos</CardTitle>
         <CardDescription>
-          Cajitas, CDTs y fondos. E.A. de cajita = tasa vigente; de CDT = tasa pactada; de fondo = la del último
-          extracto.
+          Cajitas, CDTs, fondos y préstamos con interés que te deben. E.A. de cajita = tasa vigente; de CDT = tasa
+          pactada; de fondo = la del último extracto; de préstamo = su tasa mensual llevada a E.A.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-6">

@@ -2,19 +2,21 @@ import { round2 } from "@/lib/money";
 
 /**
  * Rentabilidad comparada de los productos de ahorro e inversión de renta fija:
- * cajitas, CDTs y fondos. La E.A. de cada uno significa algo distinto (cajita:
- * la tasa vigente; CDT: la pactada; fondo: la del último extracto), pero son
- * comparables como "cuánto rinde al año".
+ * cajitas, CDTs y fondos, y los préstamos con interés que me deben (paso 19.6).
+ * La E.A. de cada uno significa algo distinto (cajita: la tasa vigente; CDT: la
+ * pactada; fondo: la del último extracto; préstamo: su tasa mensual llevada a
+ * E.A.), pero son comparables como "cuánto rinde al año".
  */
 
-export type ProductKind = "POCKET" | "CDT" | "FUND";
+export type ProductKind = "POCKET" | "CDT" | "FUND" | "LOAN";
 
 export const PRODUCT_KIND_LABELS: Record<ProductKind, string> = {
   POCKET: "Cajitas",
   CDT: "CDTs",
   FUND: "Fondos",
+  LOAN: "Préstamos",
 };
-export const PRODUCT_KINDS: ProductKind[] = ["POCKET", "CDT", "FUND"];
+export const PRODUCT_KINDS: ProductKind[] = ["POCKET", "CDT", "FUND", "LOAN"];
 
 export type ProductYield = {
   id: string;
@@ -72,7 +74,9 @@ export function summarizeProductYields(products: ProductYield[]): {
   const sum = (items: ProductYield[], pick: (p: ProductYield) => number) =>
     round2(items.reduce((s, p) => s + pick(p), 0));
 
-  const byKind = PRODUCT_KINDS.map((kind): KindSummary => {
+  // Los préstamos solo aparecen si hay alguno con interés (no todos prestan con interés).
+  const kinds = PRODUCT_KINDS.filter((kind) => kind !== "LOAN" || products.some((p) => p.kind === "LOAN"));
+  const byKind = kinds.map((kind): KindSummary => {
     const all = products.filter((p) => p.kind === kind);
     const live = all.filter((p) => p.active);
     return {

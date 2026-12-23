@@ -47,6 +47,10 @@ import {
 } from "./domain/cashflow-range";
 import { summarizeProductYields, type ProductYield } from "./domain/product-yields";
 import { cardSeries, monthlyByCard, monthlyDebt, type CardMonthRow } from "./domain/card-report";
+import { monthlyLoanInterest, monthlyLoanOwed } from "./domain/loan-report";
+import { eaFromMonthlyPct } from "@/lib/finance";
+import type { LoanDirection } from "@/modules/loans/domain/ledger-events";
+import { listLoans } from "@/modules/loans/queries";
 
 /** Ingresos y gastos por mes y moneda (la moneda es la de la cuenta). */
 async function flowRows(userId: string, from: MonthKey, to: MonthKey): Promise<FlowRow[]> {
@@ -267,22 +271,24 @@ export async function getCategoryComparison(
 }
 
 /**
- * Rentabilidad de cajitas, CDTs y fondos (activos y cerrados). Rendimientos
- * registrados = YIELD − TAX − FEE de cada cuenta (en un CDT liquidado: intereses
- * menos retención). Todo en COP (estos productos solo existen en pesos).
+ * Rentabilidad de cajitas, CDTs, fondos y préstamos con interés que me deben (activos y
+ * cerrados). Rendimientos registrados = YIELD − TAX − FEE de cada cuenta (en un CDT
+ * liquidado: intereses menos retención; en un préstamo: los intereses causados). Todo en
+ * COP (estos productos solo existen en pesos).
  */
 export async function getProductYields(userId: string) {
-  const [pockets, cdts, funds, net] = await Promise.all([
+  const [pockets, cdts, funds, loans, net] = await Promise.all([
     listPockets(userId, { includeArchived: true }),
     listCdts(userId),
     listFunds(userId, { includeArchived: true }),
+    listLoans(userId, { includeArchived: true }),
     db.$queryRaw<{ accountId: string; net: number }[]>`
       SELECT t."accountId" AS "accountId",
              SUM(CASE WHEN t.type = 'YIELD' THEN t.amount ELSE -t.amount END)::float8 AS net
       FROM "Transaction" t
       JOIN "Account" a ON a.id = t."accountId"
       WHERE t."userId" = ${userId}
-        AND a.type IN ('POCKET', 'CDT', 'FUND')
+        AND a.type IN ('POCKET', 'CDT', 'FUND', 'LOAN_RECEIVABLE')
         AND t.type IN ('YIELD', 'TAX', 'FEE')
       GROUP BY 1`,
   ]);
@@ -321,6 +327,23 @@ export async function getProductYields(userId: string) {
       registeredYield: registered.get(f.id) ?? 0,
       pendingYield: 0,
     })),
+    // Préstamos que me deben con interés: rinden su tasa mensual (en E.A. para comparar) sobre lo que se debe.
+    ...loans
+      .filter((l) => l.direction === "RECEIVABLE" && l.terms.monthlyRatePct > 0)
+      .map((l) => {
+        const active = !l.archived && l.writtenOffAt === null && l.owed > 0;
+        return {
+          id: l.id,
+          name: l.name,
+          kind: "LOAN" as const,
+          institution: l.counterparty,
+          active,
+          balance: active ? l.owed : 0,
+          rateEa: round2(eaFromMonthlyPct(l.terms.monthlyRatePct)),
+          registeredYield: registered.get(l.id) ?? 0,
+          pendingYield: active ? l.unrecordedInterest : 0,
+        };
+      }),
   ];
   return summarizeProductYields(products);
 }
@@ -465,6 +488,64 @@ export async function getCardsReport(userId: string, { from, to }: { from: Month
 
 export type CardsReport = Awaited<ReturnType<typeof getCardsReport>>;
 
+/**
+ * Préstamos en un rango de meses (`from`..`to`, AAAA-MM): intereses causados a mi favor (préstamos que me deben,
+ * `YIELD`) y a mi cargo (préstamos que debo, `FEE`) por mes, y lo que me deben y lo que debo al cierre de cada mes.
+ */
+export async function getLoansReport(userId: string, { from, to }: { from: MonthKey; to: MonthKey }) {
+  const today = todayIso();
+  const dates = rangeDates(from, to, today);
+  const months = lastMonths(to, monthsBetween(from, to) + 1);
+  const [accounts, interestRows, deltas] = await Promise.all([
+    db.account.findMany({
+      where: { userId, type: { in: ["LOAN_RECEIVABLE", "LOAN_PAYABLE"] } },
+      select: { id: true, type: true, openingBalance: true, openingDate: true },
+    }),
+    db.$queryRaw<{ month: MonthKey; type: string; total: number }[]>`
+      SELECT to_char(t.date, 'YYYY-MM') AS month, a.type::text AS type, SUM(t.amount)::float8 AS total
+      FROM "Transaction" t
+      JOIN "Account" a ON a.id = t."accountId"
+      WHERE t."userId" = ${userId}
+        AND ((a.type = 'LOAN_RECEIVABLE' AND t.type = 'YIELD') OR (a.type = 'LOAN_PAYABLE' AND t.type = 'FEE'))
+        AND t.date BETWEEN ${toDbDate(dates.from)}::date AND ${toDbDate(dates.to)}::date
+      GROUP BY 1, 2`,
+    monthlyLedgerDeltas(userId),
+  ]);
+  const direction = (type: string) => (type === "LOAN_RECEIVABLE" ? "RECEIVABLE" : "PAYABLE") as LoanDirection;
+  const interest = monthlyLoanInterest(
+    interestRows.map((r) => ({ month: r.month, direction: direction(r.type), total: r.total })),
+    months,
+  );
+  const owed = monthlyLoanOwed({
+    accounts: accounts.map((a) => ({
+      accountId: a.id,
+      direction: direction(a.type),
+      openingBalance: toNumber(a.openingBalance),
+      openingDate: fromDbDate(a.openingDate),
+    })),
+    monthlyDeltas: deltas,
+    months,
+    today,
+  });
+  const sum = (pick: (p: (typeof interest)[number]) => number) => round2(interest.reduce((s, p) => s + pick(p), 0));
+  const last = owed.at(-1);
+  return {
+    hasLoans: accounts.length > 0,
+    hasReceivable: accounts.some((a) => a.type === "LOAN_RECEIVABLE"),
+    hasPayable: accounts.some((a) => a.type === "LOAN_PAYABLE"),
+    interest,
+    owed,
+    totals: {
+      earned: sum((p) => p.earned),
+      paid: sum((p) => p.paid),
+      receivableNow: last?.receivable ?? 0,
+      payableNow: last?.payable ?? 0,
+    },
+  };
+}
+
+export type LoansReport = Awaited<ReturnType<typeof getLoansReport>>;
+
 export type CategoryComparison = Awaited<ReturnType<typeof getCategoryComparison>>;
 
 /**
@@ -478,7 +559,7 @@ export async function hasDashboardData(userId: string): Promise<boolean> {
       take: 1,
     }),
     db.account.count({
-      where: { userId, type: { in: ["POCKET", "CDT", "FUND"] } },
+      where: { userId, type: { in: ["POCKET", "CDT", "FUND", "LOAN_RECEIVABLE", "LOAN_PAYABLE"] } },
       take: 1,
     }),
   ]);

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { compoundInterest, dailyRateFromEa, eaFromDailyRate, impliedEa } from "./finance";
+import {
+  compoundInterest,
+  dailyRateFromEa,
+  eaFromDailyRate,
+  eaFromMonthlyPct,
+  impliedEa,
+  monthlyRateFromEa,
+} from "./finance";
 
 describe("finance", () => {
   it("convierte E.A. a diaria y de vuelta", () => {
@@ -19,5 +26,13 @@ describe("finance", () => {
   it("E.A. implícita entre dos saldos", () => {
     expect(impliedEa(100, 110, 365)).toBeCloseTo(10, 8);
     expect(impliedEa(0, 110, 365)).toBeNull();
+  });
+});
+
+describe("tasa mensual ↔ E.A.", () => {
+  it("2 % mensual ≈ 26,82 % E.A. y de vuelta", () => {
+    expect(eaFromMonthlyPct(2)).toBeCloseTo(26.8242, 4);
+    expect(monthlyRateFromEa(eaFromMonthlyPct(2))).toBeCloseTo(0.02, 12);
+    expect(eaFromMonthlyPct(0)).toBe(0);
   });
 });

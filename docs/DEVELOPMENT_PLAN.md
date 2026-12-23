@@ -1814,7 +1814,7 @@ todas como la recomendación):
 | 19.3 | **Servicio de préstamos**: crear (persona, tipo, monto, fecha, cuenta de origen o de destino → `TRANSFER`, o saldo inicial si ya existía; condiciones), editar condiciones, prestar más / recibir más, **registrar abono** (`TRANSFER` con su reparto en la respuesta), causar intereses (`accrueLoanInterest`, idempotente, recupera meses atrasados) y **recalcular** los causados desde la fecha de un abono, desembolso o cambio con fecha anterior (como `clearInstallmentCharges`); una transferencia hecha desde Movimientos hacia o desde un préstamo también recalcula; saldar, dar por perdido / me la perdonaron (según 19.0), archivar y borrar (solo sin movimientos). Queries `listLoans`, `getLoanDetail` y contrato `getLoansOverview(userId)` para Resumen. `schemas.ts` + `actions.ts` con `authedAction`. Pruebas de integración (`loans/loans.int.test.ts`): con y sin interés, las dos bases, abono parcial que no cubre los intereses, abono con fecha pasada, cuotas fijas y atrasos, nada a medias si algo falla, otro usuario | ✅ (ver detalle abajo) |
 | 19.4 | **Pantalla Préstamos** (`/prestamos`, en `NAV_ITEMS` después de Tarjetas): arriba **Me deben**, **Debo** y **Próximo cobro / pago**; dos listas (me deben / debo) con persona, saldo (capital + intereses pendientes), tasa y base, forma de pago, próxima cuota o fecha esperada y estado (texto + ícono, no solo color). Diálogos: *Nuevo préstamo* (presté / me prestaron, con vista previa de la cuota o del interés del primer mes), *Registrar abono* (con el reparto interés/capital antes de guardar), *Prestar más*, *Editar condiciones*, *Saldar / dar por perdido*. Detalle `/prestamos/[id]`: condiciones, saldo y su evolución mes a mes (gráfica con "Ver como tabla"), calendario de cuotas (si aplica), intereses causados y movimientos | ✅ (ver detalle abajo) |
 | 19.5 | **Integración con lo existente**: Cuentas (préstamos que debo junto a las deudas de tarjetas, y lo que me deben como activo, enlazados a su pantalla); Movimientos (los tipos nuevos en filtros, rutas y CSV; prestar o abonar desde una transferencia normal); patrimonio (me deben = activo, debo = pasivo, distribución por tipo y por entidad sin descuadres, historial); Recurrentes (abono mensual fijo a un préstamo como transferencia programada, si el modelo lo permite, o queda anotado en §12) | ✅ (ver detalle abajo) |
-| 19.6 | **Resumen y Tableros**: widget "Préstamos" en Resumen (me deben, debo, próximo cobro y pago, atrasados); Tableros: intereses cobrados vs. pagados por mes, evolución de lo que me deben y de lo que debo, y los préstamos que me deben con interés en "Rendimiento por producto"; flujo de caja sin contar préstamos como ingreso o gasto (verificado con una prueba); tablas alternativas en cada gráfica nueva | ⬜ |
+| 19.6 | **Resumen y Tableros**: widget "Préstamos" en Resumen (me deben, debo, próximo cobro y pago, atrasados); Tableros: intereses cobrados vs. pagados por mes, evolución de lo que me deben y de lo que debo, y los préstamos que me deben con interés en "Rendimiento por producto"; flujo de caja sin contar préstamos como ingreso o gasto (verificado con una prueba); tablas alternativas en cada gráfica nueva | ✅ (ver detalle abajo) |
 | 19.7 | **Telegram**: persona del préstamo en la coincidencia difusa (como `@tarjeta`); `/prestamos` (me deben / debo, saldos, próximo cobro o pago); registrar con **borrador y confirmación**: `juan me pagó 200k @nequi`, `le pagué a mamá 300k @nomina`, `le presté 500k a juan @nequi`; "↩️ Deshacer"; préstamos en el contexto de la IA; `BOT_COMMANDS`, `HELP_TEXT` y pruebas del parser y los mensajes | ⬜ |
 | 19.8 | **Cron y recordatorios**: en `runDailyJobs`, causar los intereses del día (idempotente, recupera días perdidos); recordatorio por Telegram N días antes de una cuota o fecha esperada (de cobro y de pago, configurable en Preferencias) y aviso de atraso, marcado antes de enviar (`LoanDetails.lastReminderOn`) para no duplicar; pruebas (incluida la de corridas repetidas) | ⬜ |
 | 19.9 | **Pruebas E2E y plan de pruebas**: prueba de humo (prestar con interés → ver el saldo en Préstamos y el patrimonio sin cambiar → registrar un abono y ver el reparto); `docs/PLAN_DE_PRUEBAS.md`: sección "Fase 19 — Préstamos" (PRE-01…: crear los dos tipos, las dos bases, las dos formas de pago, abonos, intereses causados, atrasos, saldar y dar por perdido, Telegram, recordatorios, Resumen/Tableros, celular y modo oscuro) y tabla resumen recalculada | ⬜ |
@@ -1968,6 +1968,29 @@ la tabla compartida):
   y "Hacia" de una transferencia con "Préstamo a Juan" y "Deuda con Mamá".
 - El texto "Deudas de tarjetas de crédito" de Resumen (que ya incluye lo que debo en préstamos) se corrige en 19.6.
 - Verificación: `npm run check` (440 unitarias, build), `npm run test:integration` (113) y `npm run test:e2e` (2).
+
+**Resultado de 19.6 (2026-12-23).** Préstamos en Resumen y Tableros:
+- **Resumen**: widget **"Préstamos"** (solo si hay préstamos con saldo): te deben, debes, aviso de atrasados y el
+  **próximo cobro** y **próximo pago** (cuota o fecha esperada, "vencida el …" si pasó), enlazados al préstamo. La
+  rejilla de widgets se adapta a 3, 4 o 5. La línea bajo la distribución pasa de "Deudas de tarjetas de crédito" a
+  nombrar lo que hay: "Deudas de tarjetas de crédito", "de préstamos" o "de tarjetas de crédito y préstamos".
+- **Tableros → "Préstamos"** (`getLoansReport`, mismo rango que el flujo de caja; en la navegación interna solo si
+  hay préstamos): intereses a tu favor y a tu cargo en el rango, lo que te deben y lo que debes al final; gráficas de
+  **intereses por mes** (a favor / a cargo, barras) y **saldo al cierre de cada mes** (te deben / debes), cada una con
+  "Ver como tabla" (`dashboard/domain/loan-report.ts`, 3 pruebas).
+- **Rentabilidad de tus productos**: los préstamos que me deben **con interés** son un tipo más ("Préstamos", con su
+  tasa mensual llevada a E.A. —`eaFromMonthlyPct` en `lib/finance.ts`—, saldo, intereses causados como rendimientos y
+  los aún sin registrar); el tipo solo aparece si hay alguno (prueba nueva en `product-yields.test.ts`). Color fijo
+  `CHART_COLORS[3]` en la gráfica de E.A.
+- **Flujo de caja**: prestar, abonar y los intereses no son ingreso ni gasto; "dar por perdido" sí es gasto
+  (verificado). Los tableros aparecen aunque solo haya préstamos (`hasDashboardData`).
+- Pruebas: `loans/loans-dashboard.int.test.ts` (5: tableros con solo préstamos, flujo de caja, reporte con intereses y
+  saldos por mes calculados a mano, rentabilidad sin los préstamos sin interés, resumen). Mutaciones: 7 de 7
+  detectadas (la primera versión mutaba `CASHFLOW_TYPES`, que la consulta no usa: se repitió sobre el filtro real).
+- Navegador (usuario temporal, sin capturas): Resumen con ingresos y gastos en $ 0, "Deudas de préstamos", la
+  distribución con "Préstamo que me deben" y el widget con el próximo cobro; Tableros con la sección y sus tablas
+  (intereses 20.000 por mes, saldos 1.000.000 → 1.060.000 y 2.000.000 → 2.040.000) y "Préstamos (1 activos) 26,82 %".
+- Verificación: `npm run check` (445 unitarias, build), `npm run test:integration` (118) y `npm run test:e2e` (2).
 
 *Aceptación de la fase:* se puede registrar un préstamo que hice y uno que me hicieron, con y sin interés, con
 interés sobre el saldo o sobre el monto prestado, pagado cuando se pueda o en cuotas fijas; los intereses se causan

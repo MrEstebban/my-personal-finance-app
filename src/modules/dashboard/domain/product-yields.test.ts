@@ -130,3 +130,24 @@ describe("rentabilidad por producto", () => {
     });
   });
 });
+
+describe("rentabilidad con préstamos que me deben (paso 19.6)", () => {
+  it("los préstamos con interés salen como un tipo más; sin ellos no aparece el tipo", () => {
+    const juan: ProductYield = {
+      id: "juan",
+      name: "Préstamo a Juan",
+      kind: "LOAN",
+      institution: null,
+      active: true,
+      balance: 600_000,
+      rateEa: 26.82,
+      registeredYield: 52_000,
+      pendingYield: 12_000,
+    };
+    const r = summarizeProductYields([...products, juan]);
+    expect(r.byKind.map((k) => k.kind)).toEqual(["POCKET", "CDT", "FUND", "LOAN"]);
+    expect(r.byKind.at(-1)).toMatchObject({ label: "Préstamos", count: 1, balance: 600_000, weightedRate: 26.82 });
+    expect(r.active[0].id).toBe("juan");
+    expect(summarizeProductYields(products).byKind.map((k) => k.kind)).toEqual(["POCKET", "CDT", "FUND"]);
+  });
+});

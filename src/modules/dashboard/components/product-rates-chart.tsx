@@ -12,8 +12,9 @@ const KIND_COLOR = {
   POCKET: CHART_COLORS[0],
   CDT: CHART_COLORS[1],
   FUND: CHART_COLORS[2],
+  LOAN: CHART_COLORS[3],
 } as const;
-const KIND_LABEL = { POCKET: "Cajitas", CDT: "CDTs", FUND: "Fondos" } as const;
+const KIND_LABEL = { POCKET: "Cajitas", CDT: "CDTs", FUND: "Fondos", LOAN: "Préstamos" } as const;
 
 /** E.A. de cada producto activo (barras horizontales, de mayor a menor), coloreada por tipo. */
 export function ProductRatesChart({
