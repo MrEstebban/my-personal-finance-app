@@ -102,7 +102,8 @@ Requisitos funcionales (solicitados por el usuario):
     (`@tarjeta`, `/tarjetas`, pagar con confirmación) y recordatorios de pago.
 14. **Préstamos entre personas** (pedido el 2026-12-23): llevar lo que le presto a otras personas y lo que me
     prestan, con o sin **interés mensual** (sobre el saldo que queda —por defecto— o sobre el monto inicial),
-    pagados **cuando se pueda** (por defecto) o en **cuotas fijas**. Por construir en la **Fase 19**.
+    pagados **cuando se pueda** (por defecto) o en **cuotas fijas**. Por construir en la **Fase 19**; decisiones
+    confirmadas en 19.0 (D-31 a D-34 y [ADR 0017](adr/0017-prestamos-en-el-libro-contable.md)).
 
 Referencia visual: app con pestañas Resumen / Registrar / Historial / Configuración, KPIs en tarjetas,
 dona de gastos por categoría, barras ingresos vs gastos, línea de saldo y metas de ahorro con barra de
@@ -117,7 +118,7 @@ Decisiones tomadas con el usuario al planear:
 | Usuarios | **Un solo usuario** creado por script, sin registro público; todo lleva `userId` |
 | Precios ETFs/acciones | **Manuales** ahora, con interfaz `PriceProvider` lista para una API |
 | Tarjetas | Crédito = cuenta de **deuda** dentro del mismo libro contable; débito = medio de pago de una cuenta. Las 8 preguntas de diseño se respondieron el 2026-12-15 (paso 18.0): D-27 a D-30 y [ADR 0016](adr/0016-tarjetas-en-el-libro-contable.md) |
-| Préstamos | Cada préstamo = una cuenta del libro (me deben = activo, debo = pasivo); prestar y abonar son transferencias; intereses mensuales causados solos. Interés sobre el saldo por defecto (o sobre el monto inicial) y pago cuando se pueda por defecto (o cuotas fijas), respondido el 2026-12-23; el resto se confirma en 19.0 |
+| Préstamos | Cada préstamo = una cuenta del libro (me deben = activo, debo = pasivo); prestar y abonar son transferencias; interés mensual causado solo, sobre el saldo (por defecto) o el monto prestado, sin intereses sobre intereses; abonos primero a intereses; pago cuando se pueda (por defecto) o en cuotas fijas. Las 10 preguntas se respondieron el 2026-12-23 (paso 19.0): D-31 a D-34 y [ADR 0017](adr/0017-prestamos-en-el-libro-contable.md) |
 
 ---
 
@@ -359,6 +360,31 @@ se hizo: sus intereses también son `FEE`, causados solos el día de cada corte)
 *Al implementar (18.7):* en el patrimonio las tarjetas son **pasivos** (restan del total, se reportan en `liabilities` y
 no achican la entidad en la distribución); el reporte de Tableros suma intereses, cuota de manejo y otros cargos juntos
 (la app no guarda cuál es cuál).
+
+**D-31. Préstamos entre personas dentro del libro contable** (ADR 0017). Cada préstamo es una cuenta de tipo
+`LOAN_RECEIVABLE` (*me deben*: activo) o `LOAN_PAYABLE` (*debo*: pasivo, saldo **negativo**, en `LIABILITY_TYPES` como
+las tarjetas), con una ficha `LoanDetails` (persona y condiciones). Prestar, recibir dinero prestado y abonar son
+`TRANSFER` (no son gasto ni ingreso); un préstamo que ya existía entra con su saldo inicial. Solo en pesos (dólares al
+backlog).
+
+**D-32. Intereses de los préstamos.** Tasa **mensual** en % (0 = sin interés), causada **sola** cada mes en el día
+pactado, **sobre el capital pendiente** (por defecto) o **sobre el monto prestado**, con el capital **al inicio del
+periodo** (un abono o desembolso cuenta desde el mes siguiente) y **nunca sobre intereses atrasados**. Me deben →
+`YIELD`; debo → `FEE`: los dos aparte de "Ingresos/Gastos del mes" (D-9, D-30), `source = SYSTEM`. Un registro por
+préstamo y periodo (`LoanInterestCharge`, como `CardInstallmentCharge`) evita duplicarlos; un movimiento o cambio con
+fecha anterior recalcula los causados desde esa fecha.
+
+**D-33. Abonos y forma de pago.** Cada abono paga **primero los intereses pendientes** y luego el capital (art. 1653
+del Código Civil); el reparto, el capital pendiente y el estado (al día, atrasado, saldado) se derivan de los
+movimientos. Forma de pago **cuando se pueda** (por defecto, con fecha esperada opcional) o **cuotas fijas** (base
+saldo: cuota fija por el sistema francés, la tabla de 18.13; base monto prestado: capital / n + tasa × monto), con el
+estado de cada cuota derivado. Si no se va a pagar: **"Dar por perdido"** (me deben) = `EXPENSE` en "Préstamos
+incobrables"; **"Me la perdonaron"** (debo) = `INCOME` en "Deudas perdonadas"; en los dos el saldo queda en 0.
+
+**D-34. Préstamos en Telegram y recordatorios.** `/prestamos` para consultar, y abonos y préstamos nuevos desde el chat
+**siempre con borrador y confirmación** (como los pagos de tarjeta, D-29), con "↩️ Deshacer". Recordatorios de
+**cobro** (me deben) y de **pago** (debo) antes de una cuota o fecha esperada y al atrasarse, configurables o apagados
+en Preferencias, con el esquema idempotente de D-25 (marca por préstamo antes de enviar).
 
 ---
 
@@ -1738,7 +1764,8 @@ los intereses causados cada mes sin registrarlos a mano, los abonos con su repar
 recordatorios de cobro y de pago; integrado con Movimientos, Cuentas, el patrimonio, Resumen, Tableros, el cron y el
 bot de Telegram.
 
-**Diseño propuesto** (se confirma en 19.0 con D-31 a D-34 y el ADR 0017; sigue el patrón de las tarjetas, D-27):
+**Diseño** (confirmado en 19.0: D-31 a D-34 y [ADR 0017](adr/0017-prestamos-en-el-libro-contable.md); sigue el
+patrón de las tarjetas, D-27):
 - **Cada préstamo es una cuenta del libro contable** (D-5) con un tipo nuevo: `LOAN_RECEIVABLE` (*me deben*: activo,
   saldo positivo) o `LOAN_PAYABLE` (*debo*: pasivo, saldo **negativo**, entra en `LIABILITY_TYPES` como las tarjetas).
   Así el historial, los filtros, el CSV, los saldos y el patrimonio funcionan sin casos especiales, y una ficha
@@ -1763,25 +1790,25 @@ bot de Telegram.
   confirmación** (como los pagos de tarjeta, D-29); recordatorios de cobro y de pago con el esquema idempotente de
   los de CDT y tarjetas (D-25).
 
-**Decisiones** (las dos primeras las respondió el usuario el 2026-12-23; el resto se confirma en 19.0, con la
-recomendación entre paréntesis):
+**Decisiones confirmadas con el usuario el 2026-12-23** (las dos primeras al pedir la fase; el resto en el paso 19.0,
+todas como la recomendación):
 
 | # | Pregunta | Respuesta |
 |---|---|---|
 | 1 | ¿El interés se calcula sobre el saldo que queda o sobre el monto inicial? | **Las dos opciones**; por defecto sobre el saldo que queda (el capital pendiente) |
 | 2 | ¿Cuotas fijas o se paga cuando se puede? | **Las dos opciones**; por defecto cuando se puede |
-| 3 | ¿Los intereses que me pagan cuentan en "Ingresos del mes"? | Por confirmar (recomendado: no; van aparte como rendimiento, D-9, y se ven en Tableros) |
-| 4 | ¿Cómo se calcula el interés de un mes en que cambió el capital (abono o nuevo desembolso)? | Por confirmar (recomendado: sobre el capital al inicio del periodo; el cambio cuenta desde el mes siguiente) |
-| 5 | ¿Un abono paga primero intereses o capital? | Por confirmar (recomendado: primero los intereses pendientes, como dice la ley) |
-| 6 | ¿Se pueden tener intereses sobre intereses atrasados? | Por confirmar (recomendado: no) |
-| 7 | ¿Qué pasa si un préstamo no se va a pagar (o perdono una deuda)? | Por confirmar (recomendado: "Dar por perdido" → gasto en "Préstamos incobrables"; "Me la perdonaron" → ingreso) |
-| 8 | ¿Préstamos en dólares? | Por confirmar (recomendado: solo pesos al inicio; USD al backlog) |
-| 9 | ¿Registrar abonos y préstamos nuevos desde Telegram? | Por confirmar (recomendado: sí, con borrador y confirmación) |
-| 10 | ¿Recordatorios de cobro (me deben) además de los de pago (debo)? | Por confirmar (recomendado: sí, configurables o apagados en Preferencias) |
+| 3 | ¿Los intereses que me pagan cuentan en "Ingresos del mes"? | No: aparte, como rendimiento (`YIELD`, D-9); los que pago, como gasto financiero (`FEE`); se ven en Tableros |
+| 4 | ¿Cómo se calcula el interés de un mes en que cambió el capital (abono o nuevo desembolso)? | Sobre el capital al inicio del periodo; el cambio cuenta desde el mes siguiente |
+| 5 | ¿Un abono paga primero intereses o capital? | Primero los intereses pendientes, luego el capital (art. 1653 del Código Civil) |
+| 6 | ¿Se pueden tener intereses sobre intereses atrasados? | No |
+| 7 | ¿Qué pasa si un préstamo no se va a pagar (o perdono una deuda)? | "Dar por perdido" (me deben) → gasto en "Préstamos incobrables"; "Me la perdonaron" (debo) → ingreso en "Deudas perdonadas"; el saldo queda en 0 |
+| 8 | ¿Préstamos en dólares? | Solo pesos; dólares al backlog |
+| 9 | ¿Registrar abonos y préstamos nuevos desde Telegram? | Sí: consultar y registrar, siempre con borrador y confirmación |
+| 10 | ¿Recordatorios de cobro (me deben) además de los de pago (debo)? | Sí, los dos, configurables o apagados en Preferencias |
 
 | Paso | Descripción | Estado |
 |---|---|---|
-| 19.0 | **Decisiones y ADR**: confirmar con el usuario la tabla de arriba; `docs/adr/0017-prestamos-en-el-libro-contable.md` (contexto, decisión, alternativas: cuenta por préstamo vs. tabla aparte, intereses causados vs. calculados al vuelo, tipo de cuenta único vs. dos tipos); D-31 a D-34 en la sección 6; requisito 14 en la sección 3; índice de `docs/adr/README.md` | ⬜ |
+| 19.0 | **Decisiones y ADR**: confirmar con el usuario la tabla de arriba; `docs/adr/0017-prestamos-en-el-libro-contable.md` (contexto, decisión, alternativas: cuenta por préstamo vs. tabla aparte, intereses causados vs. calculados al vuelo, tipo de cuenta único vs. dos tipos); D-31 a D-34 en la sección 6; requisito 14 en la sección 3; índice de `docs/adr/README.md` | ✅ (ver detalle abajo) |
 | 19.1 | **Modelo de datos y migración**: `AccountType.LOAN_RECEIVABLE` y `LOAN_PAYABLE` (el segundo en `LIABILITY_TYPES`); enums `LoanInterestBase` (`OUTSTANDING`, `ORIGINAL`) y `LoanRepayment` (`FLEXIBLE`, `INSTALLMENTS`); tabla `LoanDetails` (accountId PK, counterparty, startDate, monthlyRate `Decimal(9,4)`, interestBase, interestDay 1–31, repayment, installments?, firstDueDate?, expectedPayoffDate?, settledAt?, writtenOffAt?, lastReminderOn?) y `LoanInterestCharge` (accountId, periodEnd, transactionId? `SetNull`, único `(accountId, periodEnd)`); `onDelete: Cascade` desde la cuenta. `ledger.ts`: etiquetas y rutas de los tipos nuevos (no entran en `BASIC_ACCOUNT_TYPES`). Verificación: `npm run db:migrate` (ya corre `prisma generate`), `prisma validate`, tipos y pruebas existentes | ⬜ |
 | 19.2 | **Dominio puro con pruebas** (`modules/loans/domain/`): periodos de interés (día 29–31 en meses cortos → último día), interés del mes según la base (capital pendiente o monto prestado) y la tasa, reparto de cada abono (primero intereses pendientes, luego capital) sobre la línea de tiempo de desembolsos, intereses y abonos, estado del préstamo (capital, intereses pendientes, total pagado, al día / atrasado / saldado), calendario de cuotas fijas (reutilizar `amortizationSchedule` de 18.13, moviéndolo a un lugar compartido; con base "monto prestado", cuota = capital / n + tasa × monto) y estado de cada cuota; validaciones (tasa ≥ 0, abono > 0 y ≤ lo que se debe). Meta: ≥ 30 pruebas con ejemplos calculados a mano | ⬜ |
 | 19.3 | **Servicio de préstamos**: crear (persona, tipo, monto, fecha, cuenta de origen o de destino → `TRANSFER`, o saldo inicial si ya existía; condiciones), editar condiciones, prestar más / recibir más, **registrar abono** (`TRANSFER` con su reparto en la respuesta), causar intereses (`accrueLoanInterest`, idempotente, recupera meses atrasados) y **recalcular** los causados desde la fecha de un abono, desembolso o cambio con fecha anterior (como `clearInstallmentCharges`); una transferencia hecha desde Movimientos hacia o desde un préstamo también recalcula; saldar, dar por perdido / me la perdonaron (según 19.0), archivar y borrar (solo sin movimientos). Queries `listLoans`, `getLoanDetail` y contrato `getLoansOverview(userId)` para Resumen. `schemas.ts` + `actions.ts` con `authedAction`. Pruebas de integración (`loans/loans.int.test.ts`): con y sin interés, las dos bases, abono parcial que no cubre los intereses, abono con fecha pasada, cuotas fijas y atrasos, nada a medias si algo falla, otro usuario | ⬜ |
@@ -1792,6 +1819,17 @@ recomendación entre paréntesis):
 | 19.8 | **Cron y recordatorios**: en `runDailyJobs`, causar los intereses del día (idempotente, recupera días perdidos); recordatorio por Telegram N días antes de una cuota o fecha esperada (de cobro y de pago, configurable en Preferencias) y aviso de atraso, marcado antes de enviar (`LoanDetails.lastReminderOn`) para no duplicar; pruebas (incluida la de corridas repetidas) | ⬜ |
 | 19.9 | **Pruebas E2E y plan de pruebas**: prueba de humo (prestar con interés → ver el saldo en Préstamos y el patrimonio sin cambiar → registrar un abono y ver el reparto); `docs/PLAN_DE_PRUEBAS.md`: sección "Fase 19 — Préstamos" (PRE-01…: crear los dos tipos, las dos bases, las dos formas de pago, abonos, intereses causados, atrasos, saldar y dar por perdido, Telegram, recordatorios, Resumen/Tableros, celular y modo oscuro) y tabla resumen recalculada | ⬜ |
 | 19.10 | **Documentación**: `DATA_MODEL.md`, `ARCHITECTURE.md` (módulo `loans`, ER, cron), `FINANCIAL_CALCULATIONS.md` (interés mensual con las dos bases, reparto de abonos, cuotas fijas, ejemplos calculados con las funciones reales), `USER_GUIDE.md` (pantalla Préstamos, glosario, preguntas frecuentes como "¿por qué prestar no es un gasto?"), `TELEGRAM_BOT.md`, `DESIGN_SYSTEM.md`, `README.md` y este plan (secciones 3, 6, 8, 9 y 10). Comprobar enlaces y anclas | ⬜ |
+
+**Resultado de 19.0 (2026-12-23).** El usuario respondió las 10 preguntas (tabla de arriba; las dos primeras al pedir
+la fase y las demás como la recomendación):
+- `docs/adr/0017-prestamos-en-el-libro-contable.md`: contexto con las respuestas, la decisión (tabla de qué movimiento
+  genera cada operación de un préstamo, intereses, reparto de abonos, formas de pago, Telegram), consecuencias a
+  vigilar (los tipos nuevos en cada lista de tipos; recalcular intereses ante movimientos con fecha anterior; el
+  interés no es exacto por días) y alternativas descartadas (cuenta de efectivo, tabla aparte, un solo tipo `LOAN`,
+  intereses calculados al vuelo, interés proporcional por días).
+- Sección 6: **D-31** (préstamos en el libro), **D-32** (intereses), **D-33** (abonos y forma de pago), **D-34**
+  (Telegram y recordatorios). Sección 3: requisito 14 y decisión cerrada. Índice de `docs/adr/README.md`.
+- Sin cambios de código. Siguiente: 19.1 (modelo de datos y migración).
 
 *Aceptación de la fase:* se puede registrar un préstamo que hice y uno que me hicieron, con y sin interés, con
 interés sobre el saldo o sobre el monto prestado, pagado cuando se pueda o en cuotas fijas; los intereses se causan
