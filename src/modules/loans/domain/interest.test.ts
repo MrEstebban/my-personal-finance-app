@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { amortize } from "@/lib/amortization";
-import { accrueInterest, firstInterestDate, interestDates, monthlyInterest, projectLoan } from "./interest";
+import {
+  accrueInterest,
+  firstInterestDate,
+  interestDates,
+  monthlyInterest,
+  owedByMonth,
+  projectLoan,
+} from "./interest";
 import type { LoanEvent, LoanTerms } from "./loan";
 
 const TERMS: LoanTerms = {
@@ -172,5 +179,19 @@ describe("projectLoan: el estado de hoy con los intereses causados", () => {
     );
     expect(projection.state.owed).toBe(500_000);
     expect(projection.unrecordedInterest).toBe(0);
+  });
+});
+
+describe("owedByMonth: lo que se debía al cierre de cada mes", () => {
+  it("con intereses y un abono, hasta el mes actual (a hoy)", () => {
+    const events = [lend("2026-10-05", 1_000_000), pay("2026-11-10", 420_000)];
+    const periods = accrueInterest(TERMS, events, "2026-12-23");
+    expect(owedByMonth(events, periods, "2026-10-05", "2026-12-23")).toEqual([
+      { month: "2026-10", owed: 1_000_000 },
+      // + 20.000 del 5/11 − 420.000 del 10/11.
+      { month: "2026-11", owed: 600_000 },
+      // + 20.000 del 5/12 (el capital al empezar el periodo, el 5/11, aún era 1.000.000).
+      { month: "2026-12", owed: 620_000 },
+    ]);
   });
 });

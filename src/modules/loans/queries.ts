@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { todayIso, type IsoDate } from "@/lib/dates";
+import { todayIso, type IsoDate, type MonthKey } from "@/lib/dates";
 import { round2 } from "@/lib/money";
 import { listAccountTransactions, type TransactionRow } from "@/modules/transactions/queries";
 import {
@@ -9,7 +9,7 @@ import {
   nextInstallment,
   type LoanInstallmentState,
 } from "./domain/installments";
-import { projectLoan, type InterestPeriod } from "./domain/interest";
+import { owedByMonth, projectLoan, type InterestPeriod } from "./domain/interest";
 import type { LoanDirection } from "./domain/ledger-events";
 import { loanStatus, type LoanStatus, type LoanTerms, type PaymentSplit } from "./domain/loan";
 import { loadLoans, type LoadedLoan } from "./ledger";
@@ -113,6 +113,8 @@ export type LoanDetail = LoanSummary & {
   installments: LoanInstallmentState[];
   /** Reparto de cada abono y del cierre entre intereses y capital. */
   payments: PaymentSplit[];
+  /** Lo que se debía al cierre de cada mes (el actual, a hoy). */
+  owedSeries: { month: MonthKey; owed: number }[];
   transactions: TransactionRow[];
 };
 
@@ -126,6 +128,7 @@ export async function getLoanDetail(userId: string, loanId: string): Promise<Loa
     interestPeriods: periods,
     installments,
     payments: splits,
+    owedSeries: owedByMonth(loan.events, periods, loan.terms.startDate, today),
     transactions: await listAccountTransactions(userId, loanId, 200),
   };
 }
@@ -141,7 +144,12 @@ export type LoansOverview = {
 
 /** Contrato para Resumen (paso 19.6): me deben, debo, próximos cobro y pago y préstamos atrasados (activos con saldo). */
 export async function getLoansOverview(userId: string): Promise<LoansOverview> {
-  const loans = (await listLoans(userId)).filter((l) => l.owed > 0);
+  return summarizeLoans(await listLoans(userId));
+}
+
+/** El resumen de `getLoansOverview` a partir de préstamos ya cargados (los archivados no cuentan). */
+export function summarizeLoans(all: readonly LoanSummary[]): LoansOverview {
+  const loans = all.filter((l) => !l.archived && l.owed > 0);
   const side = (direction: LoanDirection) => loans.filter((l) => l.direction === direction);
   const next = (direction: LoanDirection) =>
     side(direction)

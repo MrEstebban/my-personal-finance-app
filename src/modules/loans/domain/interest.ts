@@ -1,4 +1,4 @@
-import { addMonths, dayInMonth, diffDays, monthKey, type IsoDate } from "@/lib/dates";
+import { addMonths, dayInMonth, diffDays, monthKey, monthRange, type IsoDate, type MonthKey } from "@/lib/dates";
 import { round2 } from "@/lib/money";
 import { loanState, type LoanEvent, type LoanState, type LoanTerms } from "./loan";
 
@@ -122,4 +122,20 @@ export function projectLoan(
     state: loanState([...base, ...interestEvents(periods)]),
     unrecordedInterest: round2(periods.filter((p) => !p.recorded).reduce((sum, p) => sum + p.amount, 0)),
   };
+}
+
+/** Lo que se debía al cierre de cada mes, desde el mes del préstamo hasta el de `today` (el actual, a hoy). */
+export function owedByMonth(
+  events: readonly LoanEvent[],
+  periods: readonly InterestPeriod[],
+  startDate: IsoDate,
+  today: IsoDate,
+): { month: MonthKey; owed: number }[] {
+  const all = [...events.filter((e) => e.kind !== "INTEREST"), ...interestEvents(periods)];
+  const series: { month: MonthKey; owed: number }[] = [];
+  for (let month = monthKey(startDate); month <= monthKey(today); month = addMonths(month, 1)) {
+    const end = monthRange(month).to;
+    series.push({ month, owed: loanState(all, end < today ? end : today).owed });
+  }
+  return series;
 }
