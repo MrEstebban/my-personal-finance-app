@@ -121,10 +121,12 @@ describe("Tarjetas: integración con movimientos", () => {
   });
 
   it("cuadrar la deuda con la del banco crea un ajuste por la diferencia", async () => {
+    // La deuda de hoy (con todo lo que generaron los recurrentes hasta hoy) se cuadra a la fecha de hoy.
+    const today = todayIso();
     const before = await debtOf(visaId);
     const up = await adjustCardDebt(
       ctx.userId,
-      adjustCardDebtInput.parse({ cardId: visaId, debt: before + 12_000, date: "2026-12-10" }),
+      adjustCardDebtInput.parse({ cardId: visaId, debt: before + 12_000, date: today }),
     );
     expect(up.debtChange).toBe(12_000);
     expect(await debtOf(visaId)).toBe(before + 12_000);
@@ -133,17 +135,14 @@ describe("Tarjetas: integración con movimientos", () => {
     });
     expect(adjustment.note).toBe("Ajuste de deuda · Visa");
 
-    const down = await adjustCardDebt(
-      ctx.userId,
-      adjustCardDebtInput.parse({ cardId: visaId, debt: 0, date: "2026-12-10" }),
-    );
+    const down = await adjustCardDebt(ctx.userId, adjustCardDebtInput.parse({ cardId: visaId, debt: 0, date: today }));
     expect(down.debtChange).toBe(-(before + 12_000));
     expect(await debtOf(visaId)).toBe(0);
     await expect(
-      adjustCardDebt(ctx.userId, adjustCardDebtInput.parse({ cardId: visaId, debt: 0, date: "2026-12-10" })),
+      adjustCardDebt(ctx.userId, adjustCardDebtInput.parse({ cardId: visaId, debt: 0, date: today })),
     ).rejects.toThrow("ya coincide");
     await expect(
-      adjustCardDebt(ctx.userId, adjustCardDebtInput.parse({ cardId: debitId, debt: 1, date: "2026-12-10" })),
+      adjustCardDebt(ctx.userId, adjustCardDebtInput.parse({ cardId: debitId, debt: 1, date: today })),
     ).rejects.toThrow("solo para tarjetas de crédito");
   });
 });

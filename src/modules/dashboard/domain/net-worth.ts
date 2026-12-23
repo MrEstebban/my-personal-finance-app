@@ -7,13 +7,14 @@ import { toCop } from "@/modules/fx/domain/convert";
  * en cajitas el estimado de hoy; en inversiones efectivo + posiciones) y se
  * convierte con la TRM vigente. Sin TRM, lo que está en USD se omite y se avisa.
  *
- * Las tarjetas de crédito son **pasivos** (D-27): restan del total y se reportan aparte en `liabilities`; no
- * entran en la distribución por entidad (si no, la deuda de una tarjeta "achicaría" el saldo del banco). En la
- * distribución por tipo quedan con valor negativo, para que el historial por tipo cuadre con el total.
+ * Las tarjetas de crédito (D-27) y los préstamos que debo (D-31) son **pasivos**: restan del total y se reportan aparte
+ * en `liabilities`; no entran en la distribución por entidad (si no, la deuda de una tarjeta "achicaría" el saldo del
+ * banco). En la distribución por tipo quedan con valor negativo, para que el historial por tipo cuadre con el total.
+ * Los préstamos que me deben son un activo más.
  */
 
 /** Tipos de cuenta que son deudas. */
-export const LIABILITY_TYPES: readonly AccountType[] = ["CREDIT_CARD"];
+export const LIABILITY_TYPES: readonly AccountType[] = ["CREDIT_CARD", "LOAN_PAYABLE"];
 
 export type NetWorthItem = {
   accountId: string;

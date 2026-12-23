@@ -1809,7 +1809,7 @@ todas como la recomendación):
 | Paso | Descripción | Estado |
 |---|---|---|
 | 19.0 | **Decisiones y ADR**: confirmar con el usuario la tabla de arriba; `docs/adr/0017-prestamos-en-el-libro-contable.md` (contexto, decisión, alternativas: cuenta por préstamo vs. tabla aparte, intereses causados vs. calculados al vuelo, tipo de cuenta único vs. dos tipos); D-31 a D-34 en la sección 6; requisito 14 en la sección 3; índice de `docs/adr/README.md` | ✅ (ver detalle abajo) |
-| 19.1 | **Modelo de datos y migración**: `AccountType.LOAN_RECEIVABLE` y `LOAN_PAYABLE` (el segundo en `LIABILITY_TYPES`); enums `LoanInterestBase` (`OUTSTANDING`, `ORIGINAL`) y `LoanRepayment` (`FLEXIBLE`, `INSTALLMENTS`); tabla `LoanDetails` (accountId PK, counterparty, startDate, monthlyRate `Decimal(9,4)`, interestBase, interestDay 1–31, repayment, installments?, firstDueDate?, expectedPayoffDate?, settledAt?, writtenOffAt?, lastReminderOn?) y `LoanInterestCharge` (accountId, periodEnd, transactionId? `SetNull`, único `(accountId, periodEnd)`); `onDelete: Cascade` desde la cuenta. `ledger.ts`: etiquetas y rutas de los tipos nuevos (no entran en `BASIC_ACCOUNT_TYPES`). Verificación: `npm run db:migrate` (ya corre `prisma generate`), `prisma validate`, tipos y pruebas existentes | ⬜ |
+| 19.1 | **Modelo de datos y migración**: `AccountType.LOAN_RECEIVABLE` y `LOAN_PAYABLE` (el segundo en `LIABILITY_TYPES`); enums `LoanInterestBase` (`OUTSTANDING`, `ORIGINAL`) y `LoanRepayment` (`FLEXIBLE`, `INSTALLMENTS`); tabla `LoanDetails` (accountId PK, counterparty, startDate, monthlyRate `Decimal(9,4)`, interestBase, interestDay 1–31, repayment, installments?, firstDueDate?, expectedPayoffDate?, settledAt?, writtenOffAt?, lastReminderOn?) y `LoanInterestCharge` (accountId, periodEnd, transactionId? `SetNull`, único `(accountId, periodEnd)`); `onDelete: Cascade` desde la cuenta. `ledger.ts`: etiquetas y rutas de los tipos nuevos (no entran en `BASIC_ACCOUNT_TYPES`). Verificación: `npm run db:migrate` (ya corre `prisma generate`), `prisma validate`, tipos y pruebas existentes | ✅ (ver detalle abajo) |
 | 19.2 | **Dominio puro con pruebas** (`modules/loans/domain/`): periodos de interés (día 29–31 en meses cortos → último día), interés del mes según la base (capital pendiente o monto prestado) y la tasa, reparto de cada abono (primero intereses pendientes, luego capital) sobre la línea de tiempo de desembolsos, intereses y abonos, estado del préstamo (capital, intereses pendientes, total pagado, al día / atrasado / saldado), calendario de cuotas fijas (reutilizar `amortizationSchedule` de 18.13, moviéndolo a un lugar compartido; con base "monto prestado", cuota = capital / n + tasa × monto) y estado de cada cuota; validaciones (tasa ≥ 0, abono > 0 y ≤ lo que se debe). Meta: ≥ 30 pruebas con ejemplos calculados a mano | ⬜ |
 | 19.3 | **Servicio de préstamos**: crear (persona, tipo, monto, fecha, cuenta de origen o de destino → `TRANSFER`, o saldo inicial si ya existía; condiciones), editar condiciones, prestar más / recibir más, **registrar abono** (`TRANSFER` con su reparto en la respuesta), causar intereses (`accrueLoanInterest`, idempotente, recupera meses atrasados) y **recalcular** los causados desde la fecha de un abono, desembolso o cambio con fecha anterior (como `clearInstallmentCharges`); una transferencia hecha desde Movimientos hacia o desde un préstamo también recalcula; saldar, dar por perdido / me la perdonaron (según 19.0), archivar y borrar (solo sin movimientos). Queries `listLoans`, `getLoanDetail` y contrato `getLoansOverview(userId)` para Resumen. `schemas.ts` + `actions.ts` con `authedAction`. Pruebas de integración (`loans/loans.int.test.ts`): con y sin interés, las dos bases, abono parcial que no cubre los intereses, abono con fecha pasada, cuotas fijas y atrasos, nada a medias si algo falla, otro usuario | ⬜ |
 | 19.4 | **Pantalla Préstamos** (`/prestamos`, en `NAV_ITEMS` después de Tarjetas): arriba **Me deben**, **Debo** y **Próximo cobro / pago**; dos listas (me deben / debo) con persona, saldo (capital + intereses pendientes), tasa y base, forma de pago, próxima cuota o fecha esperada y estado (texto + ícono, no solo color). Diálogos: *Nuevo préstamo* (presté / me prestaron, con vista previa de la cuota o del interés del primer mes), *Registrar abono* (con el reparto interés/capital antes de guardar), *Prestar más*, *Editar condiciones*, *Saldar / dar por perdido*. Detalle `/prestamos/[id]`: condiciones, saldo y su evolución mes a mes (gráfica con "Ver como tabla"), calendario de cuotas (si aplica), intereses causados y movimientos | ⬜ |
@@ -1830,6 +1830,35 @@ la fase y las demás como la recomendación):
 - Sección 6: **D-31** (préstamos en el libro), **D-32** (intereses), **D-33** (abonos y forma de pago), **D-34**
   (Telegram y recordatorios). Sección 3: requisito 14 y decisión cerrada. Índice de `docs/adr/README.md`.
 - Sin cambios de código. Siguiente: 19.1 (modelo de datos y migración).
+
+**Resultado de 19.1 (2026-12-23).** Migración `20261223201904_loans` (**solo agrega**: dos enums, dos valores de
+`AccountType`, una columna opcional y dos tablas; no toca datos existentes):
+- `AccountType.LOAN_RECEIVABLE` (me deben) y `LOAN_PAYABLE` (debo), con etiquetas "Préstamo que me deben" / "Préstamo
+  que debo" y ruta `/prestamos` en `ledger.ts` (la página llega en 19.4; mientras tanto no puede existir un préstamo);
+  `LOAN_ACCOUNT_TYPES` en `ledger.ts`; **no** entran en `BASIC_ACCOUNT_TYPES`. `LOAN_PAYABLE` entra en `LIABILITY_TYPES`:
+  resta del patrimonio, se reporta en `liabilities` y no achica ninguna entidad; lo que me deben es un activo más (en la
+  distribución por entidad, "Sin entidad").
+- Enums `LoanInterestBase` (`OUTSTANDING` por defecto, `ORIGINAL`) y `LoanRepayment` (`FLEXIBLE` por defecto,
+  `INSTALLMENTS`). `LoanDetails` (1:1 con la cuenta, `Cascade`): persona, `startDate`, `monthlyRate` `Decimal(9,4)` (0
+  por defecto), base, `interestDay` (1–31), forma de pago, `installments`/`firstDueDate` (cuotas fijas),
+  `expectedPayoffDate` (cuando se pueda), `writtenOffAt` + `writeOffTransactionId` (dar por perdido / me la perdonaron;
+  `SetNull` si se borra ese movimiento) y `lastReminderOn`. `LoanInterestCharge` (único `(accountId, periodEnd)`,
+  `transactionId` único con `SetNull`, como `CardInstallmentCharge`). `User.loanReminderDays` (3 por defecto) incluido ya
+  para no hacer otra migración en 19.8.
+- **Desvío del plan:** no se guarda `settledAt`: "saldado" se deriva del saldo (D-33), como el estado de un extracto.
+  Rangos y combinaciones (día 1–31, cuotas solo con `INSTALLMENTS`, tasa ≥ 0) se validan en el código (19.2–19.3).
+- `npm run db:migrate` se quedó esperando una confirmación interactiva (Prisma advierte al agregar dos valores a un
+  enum en una migración, algo que solo falla en Postgres ≤ 11; local y CI usan 17): se creó con
+  `prisma migrate dev --create-only` y se aplicó con `npm run db:deploy`.
+- Pruebas: `loans/loans-schema.int.test.ts` (7, contra la BD: prestar, interés y abono sobre el libro —saldo 720.000—,
+  deuda negativa con interés y abono —−1.540.000—, patrimonio con activo y pasivo, unicidad del interés por periodo y
+  marca que queda al borrar su movimiento, enlace del "dar por perdido", borrado en cascada, preferencia de
+  recordatorios) y 2 unitarias del patrimonio con préstamos. Mutación: sacar `LOAN_PAYABLE` de los pasivos rompe 3
+  pruebas.
+- De paso: `cards-ledger.int.test.ts` (cuadrar deuda) dependía de la fecha (desde el 20/12 el recurrente de prueba
+  genera un cargo más y el ajuste del 10/12 no lo incluía); ahora cuadra a la fecha de hoy. El build necesitó
+  `NODE_OPTIONS=--use-system-ca` para descargar la fuente (riesgo 3 de la §12).
+- Verificación: `npm run check` (378 unitarias, build), `npm run test:integration` (92) y `npm run test:e2e` (2).
 
 *Aceptación de la fase:* se puede registrar un préstamo que hice y uno que me hicieron, con y sin interés, con
 interés sobre el saldo o sobre el monto prestado, pagado cuando se pueda o en cuotas fijas; los intereses se causan

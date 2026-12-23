@@ -32,6 +32,8 @@ model User {
   defaultAccountId String?
   /// Días antes de la fecha límite de una tarjeta para el recordatorio por Telegram (null = sin recordatorios).
   cardReminderDays Int?     @default(3)
+  /// Días antes de una cuota o fecha esperada de un préstamo para el recordatorio por Telegram (null = sin recordatorios).
+  loanReminderDays Int?     @default(3)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -115,6 +117,8 @@ enum AccountType {
   FUND // fondo de inversión colectiva (FIC)
   BROKERAGE // cuenta en plataforma de inversión (ETFs, acciones)
   CREDIT_CARD // tarjeta de crédito: el saldo es negativo cuando hay deuda (D-27)
+  LOAN_RECEIVABLE // préstamo que me deben: activo, saldo positivo (D-31)
+  LOAN_PAYABLE // préstamo que debo: pasivo, saldo negativo (D-31)
 }
 
 enum Currency {
@@ -156,6 +160,7 @@ model Account {
   recurringRules RecurringRule[]
   /// Crédito: su ficha (una). Débito: las tarjetas que debitan de esta cuenta.
   cards          Card[]
+  loan           LoanDetails?
 
   @@index([userId, type])
 }
@@ -234,6 +239,8 @@ model Transaction {
   cardPayment        CardPayment?
   installmentPlan    CardInstallmentPlan?
   installmentCharge  CardInstallmentCharge?
+  loanInterestCharge LoanInterestCharge?
+  loanWriteOff       LoanDetails?           @relation("LoanWriteOff")
 
   @@index([userId, date])
   @@index([accountId, date])
@@ -604,6 +611,67 @@ model CardInstallmentCharge {
   transaction Transaction?        @relation(fields: [transactionId], references: [id], onDelete: SetNull)
 
   @@unique([planId, number])
+}
+
+// ───────────────────────────── Préstamos (Fase 19, D-31 a D-34) ─────────────────────────────
+
+enum LoanInterestBase {
+  OUTSTANDING // sobre el capital pendiente (por defecto)
+  ORIGINAL // sobre el monto prestado
+}
+
+enum LoanRepayment {
+  FLEXIBLE // cuando se pueda (por defecto), con fecha esperada opcional
+  INSTALLMENTS // cuotas fijas
+}
+
+/// Ficha de un préstamo entre personas (D-31): 1:1 con su cuenta `LOAN_RECEIVABLE` (me deben) o `LOAN_PAYABLE`
+/// (debo). Lo que se debe sale del libro contable: desembolsos y abonos son `TRANSFER`, intereses `YIELD`/`FEE`.
+/// El capital pendiente, el reparto de los abonos y el estado se derivan de esos movimientos (D-33), no se guardan.
+model LoanDetails {
+  accountId             String           @id
+  /// La otra persona ("Juan", "Mamá").
+  counterparty          String
+  /// Día del primer desembolso; de él salen el día de los intereses y el primer periodo.
+  startDate             DateTime         @db.Date
+  /// Tasa mensual en porcentaje (2 = 2 % mensual; 0 = sin interés).
+  monthlyRate           Decimal          @default(0) @db.Decimal(9, 4)
+  interestBase          LoanInterestBase @default(OUTSTANDING)
+  /// Día del mes en que se causan los intereses (1–31; en meses más cortos, el último día).
+  interestDay           Int
+  repayment             LoanRepayment    @default(FLEXIBLE)
+  /// Cuotas fijas: número de cuotas y fecha de la primera (las demás, cada mes).
+  installments          Int?
+  firstDueDate          DateTime?        @db.Date
+  /// Cuando se pueda: fecha en que se espera el pago total (opcional, para recordatorios).
+  expectedPayoffDate    DateTime?        @db.Date
+  /// "Dar por perdido" / "Me la perdonaron" (D-33): fecha y el movimiento que dejó el saldo en 0.
+  writtenOffAt          DateTime?        @db.Date
+  writeOffTransactionId String?          @unique
+  /// Último día en que se envió el recordatorio por Telegram (evita duplicados).
+  lastReminderOn        DateTime?        @db.Date
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+
+  account         Account              @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  writeOff        Transaction?         @relation("LoanWriteOff", fields: [writeOffTransactionId], references: [id], onDelete: SetNull)
+  interestCharges LoanInterestCharge[]
+}
+
+/// Intereses de un periodo ya causados (D-32): un `YIELD` (me deben) o `FEE` (debo) en la cuenta del préstamo el día
+/// del periodo. La fila queda aunque se borre el movimiento (`transactionId` null), así la causación no lo vuelve a crear.
+model LoanInterestCharge {
+  id            String   @id @default(cuid())
+  accountId     String
+  /// Último día del periodo (el día de causación).
+  periodEnd     DateTime @db.Date
+  transactionId String?  @unique
+  createdAt     DateTime @default(now())
+
+  loan        LoanDetails  @relation(fields: [accountId], references: [accountId], onDelete: Cascade)
+  transaction Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+
+  @@unique([accountId, periodEnd])
 }
 
 // ───────────────────────────── Telegram ─────────────────────────────

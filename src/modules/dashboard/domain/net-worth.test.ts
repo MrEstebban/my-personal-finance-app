@@ -141,3 +141,32 @@ describe("buildNetWorth con tarjetas de crédito", () => {
     expect(buildNetWorth(items, 4000, ACCOUNT_TYPE_LABELS).liabilities).toBe(0);
   });
 });
+
+describe("buildNetWorth con préstamos entre personas (D-31)", () => {
+  const withLoans: NetWorthItem[] = [
+    { accountId: "bank", type: "BANK", currency: "COP", institution: bancolombia, value: 3_000_000 },
+    { accountId: "juan", type: "LOAN_RECEIVABLE", currency: "COP", institution: null, value: 500_000 },
+    { accountId: "mama", type: "LOAN_PAYABLE", currency: "COP", institution: null, value: -1_200_000 },
+    { accountId: "card", type: "CREDIT_CARD", currency: "COP", institution: bancolombia, value: -300_000 },
+  ];
+
+  it("lo que me deben es un activo; lo que debo, un pasivo junto con las tarjetas", () => {
+    const nw = buildNetWorth(withLoans, null, ACCOUNT_TYPE_LABELS);
+    expect(nw.total).toBe(3_000_000 + 500_000 - 1_200_000 - 300_000);
+    expect(nw.assets).toBe(3_500_000);
+    expect(nw.liabilities).toBe(1_500_000);
+    expect(nw.byType.find((t) => t.type === "LOAN_RECEIVABLE")).toMatchObject({
+      name: "Préstamo que me deben",
+      value: 500_000,
+    });
+    expect(nw.byType.find((t) => t.type === "LOAN_PAYABLE")?.value).toBe(-1_200_000);
+  });
+
+  it("lo que debo no entra en la distribución por entidad; lo que me deben sí (sin entidad)", () => {
+    const nw = buildNetWorth(withLoans, null, ACCOUNT_TYPE_LABELS);
+    expect(nw.byInstitution.map((i) => [i.name, i.value])).toEqual([
+      ["Bancolombia", 3_000_000],
+      ["Sin entidad", 500_000],
+    ]);
+  });
+});

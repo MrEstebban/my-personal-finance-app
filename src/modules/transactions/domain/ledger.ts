@@ -55,10 +55,15 @@ export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
   FUND: "Fondo (FIC)",
   BROKERAGE: "Inversiones",
   CREDIT_CARD: "Tarjeta de crédito",
+  LOAN_RECEIVABLE: "Préstamo que me deben",
+  LOAN_PAYABLE: "Préstamo que debo",
 };
 
 /** Tipos de cuenta que se gestionan en "Cuentas"; el resto tiene su propia sección. */
 export const BASIC_ACCOUNT_TYPES = ["BANK", "WALLET", "CASH"] as const satisfies AccountType[];
+
+/** Cuentas de préstamos entre personas (D-31): me deben (activo) y debo (pasivo, saldo negativo). */
+export const LOAN_ACCOUNT_TYPES = ["LOAN_RECEIVABLE", "LOAN_PAYABLE"] as const satisfies AccountType[];
 
 export const ACCOUNT_TYPE_ROUTES: Record<AccountType, string> = {
   BANK: "/cuentas",
@@ -69,4 +74,6 @@ export const ACCOUNT_TYPE_ROUTES: Record<AccountType, string> = {
   FUND: "/fondos",
   BROKERAGE: "/inversiones",
   CREDIT_CARD: "/tarjetas",
+  LOAN_RECEIVABLE: "/prestamos",
+  LOAN_PAYABLE: "/prestamos",
 };
