@@ -1813,7 +1813,7 @@ todas como la recomendación):
 | 19.2 | **Dominio puro con pruebas** (`modules/loans/domain/`): periodos de interés (día 29–31 en meses cortos → último día), interés del mes según la base (capital pendiente o monto prestado) y la tasa, reparto de cada abono (primero intereses pendientes, luego capital) sobre la línea de tiempo de desembolsos, intereses y abonos, estado del préstamo (capital, intereses pendientes, total pagado, al día / atrasado / saldado), calendario de cuotas fijas (reutilizar `amortizationSchedule` de 18.13, moviéndolo a un lugar compartido; con base "monto prestado", cuota = capital / n + tasa × monto) y estado de cada cuota; validaciones (tasa ≥ 0, abono > 0 y ≤ lo que se debe). Meta: ≥ 30 pruebas con ejemplos calculados a mano | ✅ (ver detalle abajo) |
 | 19.3 | **Servicio de préstamos**: crear (persona, tipo, monto, fecha, cuenta de origen o de destino → `TRANSFER`, o saldo inicial si ya existía; condiciones), editar condiciones, prestar más / recibir más, **registrar abono** (`TRANSFER` con su reparto en la respuesta), causar intereses (`accrueLoanInterest`, idempotente, recupera meses atrasados) y **recalcular** los causados desde la fecha de un abono, desembolso o cambio con fecha anterior (como `clearInstallmentCharges`); una transferencia hecha desde Movimientos hacia o desde un préstamo también recalcula; saldar, dar por perdido / me la perdonaron (según 19.0), archivar y borrar (solo sin movimientos). Queries `listLoans`, `getLoanDetail` y contrato `getLoansOverview(userId)` para Resumen. `schemas.ts` + `actions.ts` con `authedAction`. Pruebas de integración (`loans/loans.int.test.ts`): con y sin interés, las dos bases, abono parcial que no cubre los intereses, abono con fecha pasada, cuotas fijas y atrasos, nada a medias si algo falla, otro usuario | ✅ (ver detalle abajo) |
 | 19.4 | **Pantalla Préstamos** (`/prestamos`, en `NAV_ITEMS` después de Tarjetas): arriba **Me deben**, **Debo** y **Próximo cobro / pago**; dos listas (me deben / debo) con persona, saldo (capital + intereses pendientes), tasa y base, forma de pago, próxima cuota o fecha esperada y estado (texto + ícono, no solo color). Diálogos: *Nuevo préstamo* (presté / me prestaron, con vista previa de la cuota o del interés del primer mes), *Registrar abono* (con el reparto interés/capital antes de guardar), *Prestar más*, *Editar condiciones*, *Saldar / dar por perdido*. Detalle `/prestamos/[id]`: condiciones, saldo y su evolución mes a mes (gráfica con "Ver como tabla"), calendario de cuotas (si aplica), intereses causados y movimientos | ✅ (ver detalle abajo) |
-| 19.5 | **Integración con lo existente**: Cuentas (préstamos que debo junto a las deudas de tarjetas, y lo que me deben como activo, enlazados a su pantalla); Movimientos (los tipos nuevos en filtros, rutas y CSV; prestar o abonar desde una transferencia normal); patrimonio (me deben = activo, debo = pasivo, distribución por tipo y por entidad sin descuadres, historial); Recurrentes (abono mensual fijo a un préstamo como transferencia programada, si el modelo lo permite, o queda anotado en §12) | ⬜ |
+| 19.5 | **Integración con lo existente**: Cuentas (préstamos que debo junto a las deudas de tarjetas, y lo que me deben como activo, enlazados a su pantalla); Movimientos (los tipos nuevos en filtros, rutas y CSV; prestar o abonar desde una transferencia normal); patrimonio (me deben = activo, debo = pasivo, distribución por tipo y por entidad sin descuadres, historial); Recurrentes (abono mensual fijo a un préstamo como transferencia programada, si el modelo lo permite, o queda anotado en §12) | ✅ (ver detalle abajo) |
 | 19.6 | **Resumen y Tableros**: widget "Préstamos" en Resumen (me deben, debo, próximo cobro y pago, atrasados); Tableros: intereses cobrados vs. pagados por mes, evolución de lo que me deben y de lo que debo, y los préstamos que me deben con interés en "Rendimiento por producto"; flujo de caja sin contar préstamos como ingreso o gasto (verificado con una prueba); tablas alternativas en cada gráfica nueva | ⬜ |
 | 19.7 | **Telegram**: persona del préstamo en la coincidencia difusa (como `@tarjeta`); `/prestamos` (me deben / debo, saldos, próximo cobro o pago); registrar con **borrador y confirmación**: `juan me pagó 200k @nequi`, `le pagué a mamá 300k @nomina`, `le presté 500k a juan @nequi`; "↩️ Deshacer"; préstamos en el contexto de la IA; `BOT_COMMANDS`, `HELP_TEXT` y pruebas del parser y los mensajes | ⬜ |
 | 19.8 | **Cron y recordatorios**: en `runDailyJobs`, causar los intereses del día (idempotente, recupera días perdidos); recordatorio por Telegram N días antes de una cuota o fecha esperada (de cobro y de pago, configurable en Preferencias) y aviso de atraso, marcado antes de enviar (`LoanDetails.lastReminderOn`) para no duplicar; pruebas (incluida la de corridas repetidas) | ⬜ |
@@ -1946,6 +1946,29 @@ la tabla compartida):
   Tarjetas, el menú queda abierto al cerrar un diálogo abierto desde él.
 - Verificación: `npm run check` (440 unitarias, build), `npm run test:integration` (109) y `npm run test:e2e` (2).
 
+**Resultado de 19.5 (2026-12-23).** Los préstamos entran en el resto de la app:
+- **Selectores de cuentas**: `listAccountOptions` ya no ofrece préstamos (se manejan desde Préstamos, D-31) salvo con
+  `includeLoans`, que usan Movimientos y Registrar. Así no se puede fondear un CDT, aportar a un fondo o pagar una
+  tarjeta "desde Préstamo a Juan".
+- **Movimientos**: los préstamos aparecen en el filtro de cuentas, en el CSV (nombre de la cuenta) y como origen o
+  destino de una **transferencia** (prestar o abonar; recalcula los intereses, 19.3). Un ingreso o gasto sobre un
+  préstamo se rechaza ("Un préstamo no lleva ingresos ni gastos…") y el formulario no los ofrece en "Pagar con" ni en
+  "Cuenta" (sus intereses y su cierre los registra Préstamos). Las rutas por tipo apuntan a `/prestamos` (19.1).
+- **Cuentas**: el encabezado suma "Debes $ X en préstamos" y "Te deben $ Y"; secciones **Préstamos que debo (deudas)**
+  y **Préstamos que me deben**, enlazadas a cada préstamo. No suman al disponible.
+- **Patrimonio**: lo que me deben es un activo con su propio grupo **"Préstamos que me deben"** en la distribución por
+  entidad (antes caía en "Sin entidad", mezclado con el efectivo); lo que debo es pasivo (19.1). Por tipo e historial
+  cuadran con el total (probado).
+- **Recurrentes**: el modelo solo tiene ingresos y gastos (sin cuenta destino), así que un abono mensual fijo a un
+  préstamo **no** se puede programar; los préstamos tampoco se ofrecen como cuenta de una regla (queda en §12).
+- Pruebas: `loans/loans-integration.int.test.ts` (4: selectores, Movimientos —transferencias sí, ingresos y gastos
+  no—, patrimonio e historial, recurrentes) y la unitaria del patrimonio con el grupo nuevo. Mutaciones: 3 de 3
+  detectadas.
+- Navegador (usuario temporal): Cuentas con las dos secciones y el encabezado; en Registrar, "Pagar con" sin préstamos
+  y "Hacia" de una transferencia con "Préstamo a Juan" y "Deuda con Mamá".
+- El texto "Deudas de tarjetas de crédito" de Resumen (que ya incluye lo que debo en préstamos) se corrige en 19.6.
+- Verificación: `npm run check` (440 unitarias, build), `npm run test:integration` (113) y `npm run test:e2e` (2).
+
 *Aceptación de la fase:* se puede registrar un préstamo que hice y uno que me hicieron, con y sin interés, con
 interés sobre el saldo o sobre el monto prestado, pagado cuando se pueda o en cuotas fijas; los intereses se causan
 solos cada mes sin duplicarse; cada abono muestra cuánto fue a intereses y cuánto a capital; "me deben" y "debo"
@@ -2029,7 +2052,8 @@ adelantarse si quieres publicar antes).
   los incluye solo al registrarlos. (b) Un movimiento con fecha anterior (o cambiar las condiciones) vuelve a causar
   los intereses de los periodos siguientes, también los que se habían borrado a mano. (c) Un `YIELD`/`FEE` puesto a
   mano en la cuenta de un préstamo (no causado por la app) cuenta como desembolso. (d) La tasa no tiene historial:
-  cambiarla recalcula desde el inicio.
+  cambiarla recalcula desde el inicio. (e) Recurrentes no programa transferencias: un abono mensual fijo a un préstamo
+  se registra a mano (o con el bot, 19.7); opción futura: reglas recurrentes de tipo transferencia.
 - *Tarjetas: compras a cuotas* (18.13): (a) la cuota 1 se causa por un mes completo y el banco puede cobrarla por
   días desde la compra; se corrige borrando el interés en Movimientos (los `FEE` no se editan) y usando "Cargo del
   banco". (b) La guarda contra dos cierres a la vez (`skipDuplicates` + `if (!count) continue`) no se puede probar en

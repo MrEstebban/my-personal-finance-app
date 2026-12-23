@@ -162,11 +162,15 @@ describe("buildNetWorth con préstamos entre personas (D-31)", () => {
     expect(nw.byType.find((t) => t.type === "LOAN_PAYABLE")?.value).toBe(-1_200_000);
   });
 
-  it("lo que debo no entra en la distribución por entidad; lo que me deben sí (sin entidad)", () => {
-    const nw = buildNetWorth(withLoans, null, ACCOUNT_TYPE_LABELS);
+  it("lo que debo no entra en la distribución por entidad; lo que me deben va en su propio grupo", () => {
+    const cash: NetWorthItem = { accountId: "cash", type: "CASH", currency: "COP", institution: null, value: 200_000 };
+    const nw = buildNetWorth([...withLoans, cash], null, ACCOUNT_TYPE_LABELS);
     expect(nw.byInstitution.map((i) => [i.name, i.value])).toEqual([
       ["Bancolombia", 3_000_000],
-      ["Sin entidad", 500_000],
+      ["Préstamos que me deben", 500_000],
+      ["Sin entidad", 200_000],
     ]);
+    // Los porcentajes suman 100 (los pasivos no reparten patrimonio).
+    expect(nw.byInstitution.reduce((s, i) => s + i.pct, 0)).toBeCloseTo(100, 0);
   });
 });

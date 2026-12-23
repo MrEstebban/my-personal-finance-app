@@ -13,7 +13,7 @@ import { QuickAdd } from "@/modules/transactions/components/quick-add";
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
   const [accounts, cards, categories] = await Promise.all([
-    listAccountOptions(user.id),
+    listAccountOptions(user.id, { includeLoans: true }),
     listCardOptions(user.id),
     listCategoryOptions(user.id),
   ]);

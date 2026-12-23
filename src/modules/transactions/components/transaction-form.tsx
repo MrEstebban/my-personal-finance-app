@@ -18,6 +18,7 @@ import { useFormAction } from "@/hooks/use-form-action";
 import { todayIso } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { createTransactionAction, updateTransactionAction } from "../actions";
+import { LOAN_ACCOUNT_TYPES } from "../domain/ledger";
 import { transactionInput, type TransactionInput } from "../schemas";
 
 const TYPES = [
@@ -79,6 +80,8 @@ export function TransactionForm({
   const account = accounts.find((a) => a.id === v.accountId);
   const counterpart = accounts.find((a) => a.id === v.counterpartAccountId);
   const crossCurrency = v.type === "TRANSFER" && account && counterpart && account.currency !== counterpart.currency;
+  // Un préstamo solo recibe transferencias (prestar o abonar); sus ingresos y gastos los registra la app (D-31).
+  const plainAccounts = accounts.filter((a) => !(LOAN_ACCOUNT_TYPES as readonly string[]).includes(a.type));
 
   return (
     <form onSubmit={form.submit} className="grid gap-4">
@@ -123,7 +126,7 @@ export function TransactionForm({
         <Field label="Pagar con" htmlFor="tx-account" error={form.errors.accountId ?? form.errors.cardId}>
           <PaymentMethodSelect
             id="tx-account"
-            accounts={accounts}
+            accounts={plainAccounts}
             cards={cards}
             accountId={v.accountId}
             cardId={v.cardId}
@@ -138,7 +141,7 @@ export function TransactionForm({
         <Field label={v.type === "TRANSFER" ? "Desde" : "Cuenta"} htmlFor="tx-account" error={form.errors.accountId}>
           <AccountSelect
             id="tx-account"
-            accounts={accounts}
+            accounts={v.type === "TRANSFER" ? accounts : plainAccounts}
             value={v.accountId}
             onChange={(id) => set("accountId", id)}
             invalid={Boolean(form.errors.accountId)}

@@ -4,7 +4,7 @@ import type { AccountType, Currency } from "@/generated/prisma/enums";
 import { db, type Tx } from "@/lib/db";
 import { fromDbDate, todayIso, toDbDate, type IsoDate, type MonthKey } from "@/lib/dates";
 import { round2, toNumber } from "@/lib/money";
-import { SQL_ACCOUNT_DELTA } from "@/modules/transactions/domain/ledger";
+import { LOAN_ACCOUNT_TYPES, SQL_ACCOUNT_DELTA } from "@/modules/transactions/domain/ledger";
 
 export type AccountSummary = {
   id: string;
@@ -129,10 +129,18 @@ export async function getAccount(userId: string, accountId: string): Promise<Acc
   return toSummary(account, await ledgerDeltas(userId, asOf), asOf);
 }
 
-/** Opciones livianas para selects de formularios (cuentas donde entra/sale dinero). */
-export async function listAccountOptions(userId: string) {
+/**
+ * Opciones livianas para selects de formularios (cuentas donde entra/sale dinero). Los préstamos entre personas se
+ * manejan desde Préstamos (D-31): solo salen con `includeLoans` (Movimientos y Registrar, para prestar o abonar con
+ * una transferencia).
+ */
+export async function listAccountOptions(userId: string, options: { includeLoans?: boolean } = {}) {
   const accounts = await db.account.findMany({
-    where: { userId, archived: false },
+    where: {
+      userId,
+      archived: false,
+      ...(options.includeLoans ? {} : { type: { notIn: [...LOAN_ACCOUNT_TYPES] } }),
+    },
     select: { id: true, name: true, type: true, currency: true, institution: { select: { name: true } } },
     orderBy: [{ type: "asc" }, { name: "asc" }],
   });

@@ -7,6 +7,7 @@ import { assertOwnedAccount } from "@/modules/accounts/service";
 import { deleteInstallmentFeesOf, syncInstallmentPurchase } from "@/modules/cards/installments";
 import { syncCardPayment } from "@/modules/cards/statements";
 import { syncLoansAfterMovement } from "@/modules/loans/ledger";
+import { LOAN_ACCOUNT_TYPES } from "./domain/ledger";
 import type { TransactionData } from "./schemas";
 
 /**
@@ -57,6 +58,13 @@ async function validate(tx: Tx, userId: string, input: TransactionData): Promise
       throw new UserError(`Escribe cuánto llega a la cuenta destino en ${destination.currency}`, "counterpartAmount");
     }
     return { counterpartAmount: input.counterpartAmount, cardId };
+  }
+  // En un préstamo, prestar y abonar son transferencias; sus intereses y su cierre los registra Préstamos (D-31).
+  if ((LOAN_ACCOUNT_TYPES as readonly string[]).includes(account.type)) {
+    throw new UserError(
+      "Un préstamo no lleva ingresos ni gastos: usa una transferencia para prestar o abonar, o hazlo desde Préstamos",
+      "accountId",
+    );
   }
   const cardId = await resolveCard(tx, userId, account, input.cardId);
   if (input.categoryId) {

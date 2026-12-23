@@ -70,10 +70,12 @@ export function buildNetWorth(
       liabilities -= cop;
       continue;
     }
-    const key = item.institution?.id ?? "none";
+    // Lo que me deben otras personas no está en ninguna entidad: va en su propio grupo, no en "Sin entidad".
+    const lent = item.type === "LOAN_RECEIVABLE";
+    const key = lent ? "loans" : (item.institution?.id ?? "none");
     const current = byInstitution.get(key) ?? {
-      name: item.institution?.name ?? "Sin entidad",
-      color: item.institution?.color ?? null,
+      name: lent ? "Préstamos que me deben" : (item.institution?.name ?? "Sin entidad"),
+      color: lent ? null : (item.institution?.color ?? null),
       value: 0,
     };
     current.value += cop;

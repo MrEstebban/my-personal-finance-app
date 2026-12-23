@@ -26,7 +26,7 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/mov
 
   const [result, accounts, cards, categories, institutions] = await Promise.all([
     listTransactions(user.id, filters),
-    listAccountOptions(user.id),
+    listAccountOptions(user.id, { includeLoans: true }),
     // Con las archivadas, para poder filtrar su historia.
     listCardOptions(user.id, { includeArchived: true }),
     listCategoryOptions(user.id),

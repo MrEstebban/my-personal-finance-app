@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, CreditCard, Landmark, Plus } from "lucide-react";
+import { ChevronRight, CreditCard, HandCoins, Landmark, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,20 +13,27 @@ import { AccountActions } from "@/modules/accounts/components/account-actions";
 import { AccountFormDialog } from "@/modules/accounts/components/account-form-dialog";
 import { listInstitutions } from "@/modules/institutions/service";
 import { listCards } from "@/modules/cards/queries";
+import { listLoans, type LoanSummary } from "@/modules/loans/queries";
 import { ACCOUNT_TYPE_LABELS, BASIC_ACCOUNT_TYPES } from "@/modules/transactions/domain/ledger";
 
 export const metadata: Metadata = { title: "Cuentas" };
 
 export default async function AccountsPage() {
   const user = await requireUser();
-  const [accounts, institutions, cards] = await Promise.all([
+  const [accounts, institutions, cards, loans] = await Promise.all([
     listAccounts(user.id, {
       types: [...BASIC_ACCOUNT_TYPES],
       includeArchived: true,
     }),
     listInstitutions(user.id),
     listCards(user.id),
+    listLoans(user.id),
   ]);
+  // Los préstamos (D-31): lo que debo va con las deudas y lo que me deben aparte; ninguno suma al disponible.
+  const owing = loans.filter((l) => l.direction === "PAYABLE" && l.owed > 0);
+  const lent = loans.filter((l) => l.direction === "RECEIVABLE" && l.owed > 0);
+  const loansDebt = owing.reduce((sum, l) => sum + l.owed, 0);
+  const lentTotal = lent.reduce((sum, l) => sum + l.owed, 0);
   // Las tarjetas de crédito son deudas: se muestran aparte y no se suman al disponible.
   const creditCards = cards.filter((c) => c.credit);
   const cardsDebt = creditCards.reduce((sum, c) => sum + c.credit!.debt, 0);
@@ -74,6 +81,18 @@ export default async function AccountsPage() {
               <>
                 {" "}
                 · Debes <Amount value={cardsDebt} className="font-semibold" /> en tarjetas de crédito
+              </>
+            ) : null}
+            {owing.length ? (
+              <>
+                {" "}
+                · Debes <Amount value={loansDebt} className="font-semibold" /> en préstamos
+              </>
+            ) : null}
+            {lent.length ? (
+              <>
+                {" "}
+                · Te deben <Amount value={lentTotal} className="font-semibold" />
               </>
             ) : null}
           </>
@@ -175,6 +194,9 @@ export default async function AccountsPage() {
         </section>
       ) : null}
 
+      {owing.length ? <LoansSection title="Préstamos que debo (deudas)" loans={owing} /> : null}
+      {lent.length ? <LoansSection title="Préstamos que me deben" loans={lent} /> : null}
+
       {archived.length ? (
         <section className="mt-8">
           <h2 className="mb-3 text-sm font-medium text-muted-foreground">Archivadas</h2>
@@ -197,5 +219,44 @@ export default async function AccountsPage() {
         </section>
       ) : null}
     </>
+  );
+}
+
+/** Préstamos con saldo (lo que debo o lo que me deben), enlazados a su pantalla. */
+function LoansSection({ title, loans }: { title: string; loans: LoanSummary[] }) {
+  return (
+    <section className="mt-8">
+      <h2 className="mb-3 text-sm font-medium text-muted-foreground">{title}</h2>
+      <Card>
+        <CardContent className="divide-y">
+          {loans.map((loan) => (
+            <Link
+              key={loan.id}
+              href={`/prestamos/${loan.id}`}
+              className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0 hover:text-primary"
+            >
+              <span className="flex min-w-0 items-center gap-3">
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-secondary text-secondary-foreground">
+                  <HandCoins className="size-4" aria-hidden />
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">{loan.name}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{loan.counterparty}</span>
+                </span>
+              </span>
+              <span className="flex items-center gap-2 text-right">
+                <span>
+                  <span className="block text-xs text-muted-foreground">
+                    {loan.direction === "PAYABLE" ? "Debes" : "Te debe"}
+                  </span>
+                  <Amount value={loan.owed} className="font-semibold" />
+                </span>
+                <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+              </span>
+            </Link>
+          ))}
+        </CardContent>
+      </Card>
+    </section>
   );
 }
